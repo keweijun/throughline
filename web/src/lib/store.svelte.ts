@@ -751,6 +751,9 @@ class AppStore {
     } else if (event.type === 'turn') {
       const index = turns.findIndex((t) => t.id === event.turn.id);
       if (index >= 0) turns[index] = event.turn;
+      // A new lesson step is published before the lesson that names it. Alone it would read as a finished lesson of its
+      // own for a moment (Practice and Up next flashing under it), so it waits for the state that brings both.
+      else if (event.turn.channel === 'mainline') this.refresh();
       else turns.push(event.turn);
       // A finished background turn is followed by a change event naming what else it changed.
       if (event.turn.status !== 'running' && !BACKGROUND.includes(event.turn.channel)) this.refresh();

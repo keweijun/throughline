@@ -4,6 +4,9 @@
   import { markdown, RENDERED } from '../lib/markdown';
   import { mark, clear, annotationPassage } from '../lib/highlight';
   import { lessonStatus } from '../lib/format';
+  import { fold } from '../lib/motion';
+  import { scrollStage, stageHeight, stageOffset, stageScroll } from '../lib/stage';
+  import { prefersReducedMotion } from 'svelte/motion';
   import type { Turn } from '../lib/types';
   import TurnControls from './TurnControls.svelte';
   import CheckQuestion from './CheckQuestion.svelte';
@@ -43,11 +46,27 @@
     entry?.check && turn.status === 'completed' && (entry.answer || (!replaced && !planned.some((s) => s.turn_id))) ? entry.check : null,
   );
 
+  // Continuing folds away what closes this step (the plan and Continue, an unanswered check), then brings the next
+  // step up to where the reading starts.
+  let revealing = false;
+
   async function next() {
     if (!step || continuing || !continues || app.runningLesson) return;
-    continuing = true;
-    await app.continueLesson(step.lesson.id);
+    continuing = revealing = true;
+    if (!(await app.continueLesson(step.lesson.id))) revealing = false;
     continuing = false;
+  }
+
+  function reveal() {
+    if (!revealing || !step) return;
+    revealing = false;
+    const id = step.lesson.steps[step.number]?.turn_id;
+    const element = id ? document.getElementById(`turn-${id}`) : null;
+    if (!element) return;
+    // Scrolled no further than the page goes, and only down: a step already near the top of the view stays put.
+    const top = stageOffset(element.getBoundingClientRect().top) - parseFloat(getComputedStyle(element).scrollMarginTop || '0');
+    if (top - stageScroll() < stageHeight() / 3) return;
+    scrollStage(top, prefersReducedMotion.current ? 'instant' : 'smooth');
   }
   const asked = $derived(
     (app.state?.questions ?? []).filter((q) => q.selection && (q.selected_turn_id ?? q.main_turn_id) === turn.id),
@@ -194,11 +213,13 @@
   {/if}
 
   {#if check && step && entry}
-    <CheckQuestion lessonId={step.lesson.id} turnId={turn.id} {check} answer={entry.answer} more={planned.length > 0} oncorrect={next} />
+    <div class="check-slot" out:fold>
+      <CheckQuestion lessonId={step.lesson.id} turnId={turn.id} {check} answer={entry.answer} more={planned.length > 0} oncorrect={next} />
+    </div>
   {/if}
 
   {#if continues}
-    <div class="next" role="group" aria-label={t("Next step")}>
+    <div class="next" role="group" aria-label={t("Next step")} out:fold onoutroend={reveal}>
       <ol class="plan" start={step!.number + 1}>
         {#each planned as item}
           <li>{item.title}{#if item.added} <span class="chip chip-accent">{t("Added step")}</span>{/if}</li>
@@ -374,6 +395,11 @@
   .step-title {
     animation: enter-fade var(--settle) ease;
     color: var(--ink-soft);
+  }
+
+  /* Holds the check's own margin inside it, so folding it away starts from the height it has. */
+  .check-slot {
+    display: flow-root;
   }
 
   /* The steps still to come on the left, Continue at the bottom right, where the eye ends up after reading them. */

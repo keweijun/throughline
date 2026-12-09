@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.66.3
+
+- **The send button stays at the right end of every writing box.** In narrower boxes, such as an exercise's answer box or a side question, it had slid to the left.
+
 ## 0.66.2
 
 - **In Chinese, Review's line under the drill box now names 课程工坊** (或者让课程工坊做) instead of the English "Studio", as everywhere else in the app.

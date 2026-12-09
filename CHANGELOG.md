@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.66.4
+
+- **A lesson step no longer jumps while it is written.** The line saying the teacher is reading takes the same room as the text that replaces it, and the first words fade in. When a step finishes, its text no longer moves up as the Pause button goes away. The first step is labelled just "Step 1" until the teacher has planned the steps, instead of showing a count and a title that change when it ends.
+
 ## 0.66.3
 
 - **The send button stays at the right end of every writing box.** In narrower boxes, such as an exercise's answer box or a side question, it had slid to the left.

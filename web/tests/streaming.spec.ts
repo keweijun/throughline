@@ -26,3 +26,17 @@ test('streamed text stays whole when the state reloads mid-stream', async ({ pag
   expect(seen).toEqual(seen.map((_, i) => i));
   await expect(lesson.getByRole('button', { name: 'Pause' })).toBeVisible();
 });
+
+test('the lesson text stays where it is when the reply finishes and its Pause button goes', async ({ page, course }) => {
+  const { errors } = await course('demo_course_fixture');
+  await page.getByRole('button', { name: 'Teach again…' }).click();
+  await page.getByRole('button', { name: 'Teach again', exact: true }).click();
+  const lesson = page.locator('.lesson').last();
+  await expect(lesson.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await expect(lesson).toContainText('Streaming paragraph 0');
+  const top = async () => lesson.locator('.lesson-body').evaluate((body) => body.getBoundingClientRect().top - body.closest('.lesson')!.getBoundingClientRect().top);
+  const writing = await top();
+  await expect(lesson.getByRole('button', { name: 'Pause' })).toHaveCount(0);
+  expect(await top()).toBe(writing);
+  expect(errors).toEqual([]);
+});

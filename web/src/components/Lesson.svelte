@@ -21,6 +21,12 @@
   const units = $derived([...new Set(lessons.map((l) => app.stepOf(l.id)?.lesson.id ?? l.id))]);
   const number = $derived(units.indexOf(step?.lesson.id ?? turn.id) + 1);
   const planned = $derived(step ? step.lesson.steps.slice(step.number) : []);
+  // The teacher plans the steps in the first step's reply; until it ends, the lesson holds one placeholder step named
+  // after the section, so the first step is not given a count or a title that would change under the learner.
+  const unplanned = $derived(!!step && step.number === 1 && step.lesson.steps.length === 1 && turn.status === 'running');
+  const position = $derived(
+    !step ? '' : unplanned ? t('Step {number}', { number: 1 }) : t('Step {number} of {total}', { number: step.number, total: step.lesson.steps.length }),
+  );
   // A section's lesson goes on only at the learner's position; a section they are previewing shows it read-only, and so
   // does a chapter recap from before key points replaced them (ADR 0024). A lesson a New lesson replaced (ADR 0023) is
   // kept only to read.
@@ -103,15 +109,15 @@
   id="turn-{turn.id}"
   data-turn-id={turn.id}
   aria-label={turn.id.startsWith('recap:') ? t("Chapter recap")
-    : step ? t('Step {number} of {total}', { number: step.number, total: step.lesson.steps.length })
+    : step ? position
     : units.length > 1 ? t('Lesson {number}', { number }) : t('Lesson')}
 >
   <div class="meta">
     {#if turn.id.startsWith('recap:')}<span class="number">{t("Chapter recap")}</span>
     {:else if units.length > 1}<span class="number">{t('Lesson {number}', { number })}</span>{/if}
     {#if step}
-      <span class="number step-position">{t('Step {number} of {total}', { number: step.number, total: step.lesson.steps.length })}</span>
-      <span class="step-title">{step.lesson.steps[step.number - 1].title}</span>
+      <span class="number step-position">{position}</span>
+      {#if !unplanned}<span class="step-title">{step.lesson.steps[step.number - 1].title}</span>{/if}
       {#if step.lesson.steps[step.number - 1].added}<span class="chip chip-accent">{t("Added step")}</span>{/if}
     {/if}
     {#if turn.status === 'running'}
@@ -350,7 +356,8 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.6rem;
-    min-height: 0;
+    /* As tall as the Pause button, so the text does not move up when the step finishes and the button goes. */
+    min-height: 1.85rem;
     margin-bottom: 0.75rem;
     font-size: var(--step--1);
     color: var(--pencil);
@@ -365,6 +372,7 @@
   }
 
   .step-title {
+    animation: enter-fade var(--settle) ease;
     color: var(--ink-soft);
   }
 
@@ -419,12 +427,19 @@
     font-size: var(--step-0);
   }
 
+  /* Set like the lesson's first line, which takes its place: the step does not change height when the text starts. */
   .waiting {
     animation: enter-fade var(--settle) ease;
     font-family: var(--serif);
     font-style: italic;
     color: var(--pencil);
     font-size: var(--reading);
+    line-height: 1.72;
+  }
+
+  /* The first words fade in where the waiting line was rather than replacing it at once. */
+  .lesson-body {
+    animation: enter-fade var(--settle) ease;
   }
 
   .attempts {

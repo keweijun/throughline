@@ -524,8 +524,4 @@
   .resting .field :global(.cm-content) {
     min-height: 1.5em;
   }
-
-  .keys + .send {
-    margin-left: 0;
-  }
 </style>

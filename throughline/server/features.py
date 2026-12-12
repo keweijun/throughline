@@ -706,6 +706,22 @@ class Practice(Feature):
         return self._launch(self._assessed_section(task), action, task, answer,
                             question=question if action == 'ask' else None, images=images)
 
+    def stop(self, job_id):
+        """Stop a request on an exercise while the teacher is still replying, such as an answer sent too soon: the turn
+        stops and the request is withdrawn with nothing recorded, so the learner can finish it and send it again."""
+        with self.host.lock:
+            job = self.practice_job(job_id)
+            if not job or not job.get('task_id'):
+                raise OperationError('unknown_job', 'Unknown practice request')
+            try:
+                self.host.pause_turn(job_id)
+            except OperationError as exc:
+                if exc.code != 'unknown_turn':
+                    raise
+            result = self.operation({'op': 'practice.withdraw', 'id': job_id})
+            self.host.changed()
+            return result
+
     def _assessed_section(self, task):
         """The section a task's help and assessment are recorded for: its own, or the first section a chapter quiz question
         tests, so evidence and retests land on that section (ADR 0008)."""

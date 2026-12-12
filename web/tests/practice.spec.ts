@@ -189,13 +189,13 @@ test('a wide formula in an earlier answer stays inside the exercise', async ({ p
   }
 });
 
-test('Enter starts a new line in an answer and Ctrl+Enter checks it', async ({ page, course }) => {
+test('Shift+Enter starts a new line in an answer and Ctrl+Enter checks it too', async ({ page, course }) => {
   await course('practice_continuity_browser_fixture');
   const task = page.locator('#practice article').nth(2);
   const box = task.getByRole('textbox', { name: 'Exercise answer' });
-  await expect(task).toContainText('Ctrl+Enter to send');
+  await expect(task).toContainText('Enter to send, Shift+Enter for a new line');
   await box.fill('First line');
-  await box.press('Enter');
+  await box.press('Shift+Enter');
   await box.pressSequentially('Second line');
   await expect.poll(() => editorText(box)).toBe('First line\nSecond line');
   await expect(task.locator('.submitted-answer')).toHaveCount(0);
@@ -296,24 +296,40 @@ test('another like this adds one exercise right after the one it is like', async
   expect(errors).toEqual([]);
 });
 
-test('Enter sends a question but starts a new line in an answer', async ({ page, course }) => {
+test('Enter sends an answer or a question, and Stop puts it back in the box to finish', async ({ page, course }) => {
   const { errors } = await course('practice_continuity_browser_fixture');
   const exercise = page.locator('#practice > article').first();
   const answer = exercise.getByRole('textbox', { name: 'Exercise answer' });
+  const submitted = exercise.getByRole('region', { name: 'Submitted answer' });
   await answer.click();
   await page.keyboard.type('x = 1');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('so y = 2, wait for Stop');
+  // Enter sends an answer too, as in every writing box.
   await page.keyboard.press('Enter');
-  await page.keyboard.type('so y = 2');
-  // An answer is worked over several lines and recorded once checked: Enter is a line break there.
-  await expect.poll(() => editorText(answer)).toBe('x = 1\nso y = 2');
-  await expect(exercise.getByRole('region', { name: 'Submitted answer' })).toHaveCount(0);
+  await expect(submitted).toContainText('so y = 2');
+  await expect(exercise.getByText('The teacher is responding')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Questions', exact: true }).click();
-  const question = page.getByRole('textbox', { name: 'Side question', exact: true });
+  // Sent too soon: Stop takes it back with nothing recorded, and the answer is in the box again to finish.
+  await exercise.getByRole('button', { name: 'Stop' }).click();
+  await expect.poll(() => editorText(answer)).toBe('x = 1\nso y = 2, wait for Stop');
+  await expect(answer).toBeFocused();
+  await expect(submitted).toHaveCount(0);
+  await expect(exercise.locator('.problem')).toHaveCount(0);
+  await expect(exercise.locator('.history')).toHaveCount(0);
+  await page.reload();
+  await expect.poll(() => editorText(page.locator('#practice > article').first().getByRole('textbox', { name: 'Exercise answer' }))).toBe('x = 1\nso y = 2, wait for Stop');
+  await expect(page.locator('#practice > article').first().getByRole('region', { name: 'Submitted answer' })).toHaveCount(0);
+
+  // A question about the exercise goes back to the question box.
+  const again = page.locator('#practice > article').first();
+  await again.getByRole('button', { name: 'Ask about this' }).first().click();
+  const question = again.getByRole('textbox', { name: 'Question about this exercise' });
   await question.click();
-  await page.keyboard.type('Why is the rule true?');
+  await page.keyboard.type('What does it ask? wait for Stop');
   await page.keyboard.press('Enter');
-  // A question sends with Enter, as in a chat.
-  await expect(page.locator('#branch-panel article').first()).toContainText('Why is the rule true?');
+  await again.getByRole('button', { name: 'Stop' }).click();
+  await expect.poll(() => editorText(question)).toBe('What does it ask? wait for Stop');
+  await expect(again.getByRole('region', { name: 'Your question' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

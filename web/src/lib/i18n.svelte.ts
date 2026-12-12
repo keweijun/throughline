@@ -866,7 +866,6 @@ const messages = {
   "Attach images · or paste or drop them here": "附加图片 · 也可以粘贴或拖到这里",
   "Hide math preview": "隐藏公式预览",
   "Show math preview": "显示公式预览",
-  "{keys} to send": "{keys} 发送",
   "What the lesson focuses on · optional": "讲解重点 · 可选",
   "Choose a focus": "指定讲解重点",
   "Start without a focus": "不指定重点",

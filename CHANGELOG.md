@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.67.1
+
+- **A source preview keeps a long file name inside its card.** Hovering a citation whose file has a long name made the name, the page number, the cited text and the footer run past the card's right edge. The name is now cut short with "…", and everything else stays inside the card.
+
 ## 0.67.0
 
 - **A section's preview now has one move: Study from here.** "Study this, then come back" is gone, along with "Go back" and the route's "You go back here". Previewing a section already shows its lessons without moving, and Study from here takes you to any section, earlier or later.

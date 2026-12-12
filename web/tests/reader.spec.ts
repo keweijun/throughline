@@ -83,7 +83,31 @@ test('a citation preview typesets the formulas in its excerpt and keeps long one
   expect(errors).toEqual([]);
 });
 
-test('another citation into the same PDF moves the open reader and keeps its zoom', async ({ page, course }) => {
+test('a citation preview keeps a long source title inside the card and shortens it', async ({ page, course }) => {
+  const { errors } = await course('demo_course_fixture');
+  const title = 'Physical-Chemistry-H1-20261208-with-the-summary-before-the-second-in-class-quiz-and-all-the-worked-examples.pdf';
+  await page.route('**/api/sources/**/page-2', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), title } });
+  });
+  const citation = page.getByRole('button', { name: 'View source p. 2' }).first();
+  const peek = page.getByRole('tooltip');
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await citation.hover();
+    await expect(peek.locator('blockquote')).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  const overflow = await peek.evaluate((card) => {
+    const right = card.getBoundingClientRect().right;
+    const parts = card.querySelectorAll('.title, .where, blockquote, .foot > *');
+    return [...parts].filter((part) => part.getBoundingClientRect().right > right).map((part) => part.className);
+  });
+  expect(overflow).toEqual([]);
+  expect(await peek.locator('.title').evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('another citation into the same PDF moves the open reader and keeps its zoom',async ({ page, course }) => {
   const { errors } = await course('demo_course_fixture');
   await page.getByRole('button', { name: 'View source p. 2' }).first().click();
   await expect(page.locator('.pdf-page.cited canvas')).toBeVisible();

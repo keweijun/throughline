@@ -107,6 +107,8 @@
     position: fixed;
     z-index: 60;
     display: grid;
+    /* A track sized by its content would widen to fit the unwrapped title and push everything past the card. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
     width: min(21rem, calc(100vw - 24px));
     padding: 0.8rem 0.9rem;
@@ -128,6 +130,7 @@
   }
 
   .title {
+    min-width: 0;
     font-weight: 600;
     color: var(--ink);
     overflow: hidden;

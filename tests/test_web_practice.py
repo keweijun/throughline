@@ -110,6 +110,40 @@ class PracticeFlow(unittest.TestCase):
             self.assertFalse(execute(path,{'op':'evidence.view','concept_id':'a'})['independently_verified'])
             app.close()
 
+    def test_stopping_an_answer_withdraws_it_with_nothing_recorded(self):
+        import threading
+        class Runner:
+            gate=threading.Event()
+            assessment=False
+            def run(self,prompt,cwd,emit,cancel):
+                if self.assessment:
+                    self.gate.wait(3)
+                    reply='{"feedback":"Correct","outcome":"passed"}'
+                else: reply='{"questions":[{"question":"Explain energy conservation.","origin":"self_created","source_refs":[]}]}'
+                emit({'kind':'final','text':reply});emit({'kind':'complete'})
+        with tempfile.TemporaryDirectory() as path:
+            execute(path,{'op':'course.init','title':'Physics'})
+            execute(path,{'op':'curriculum.save','concepts':[{'id':'a','title':'A'}],'route':['a'],'coverage':[]})
+            runner=Runner();app=Host(path,runner=runner)
+            turn=app.practice.generate('a')['turn'];app.wait(turn['id'],5)
+            task=app.practice.state()['tasks'][0]
+            runner.assessment=True
+            turn=app.practice.act(task['id'],'assess','Energy is')['turn']
+            job=app.practice.stop(turn['id'])['job']
+            self.assertEqual((job['answer'],job['processed']),('Energy is',True))
+            self.assertIn('withdrawn_at',job)
+            runner.gate.set();app.wait(turn['id'],5)
+            task=app.practice.state()['tasks'][0]
+            self.assertEqual((task['status'],task['history']),('pending',[]))
+            self.assertNotIn('practice-answer:'+turn['id'],[i['id'] for i in app.snapshot()['session']['recent_interactions']])
+            self.assertFalse(execute(path,{'op':'evidence.view','concept_id':'a'})['independently_verified'])
+            # Once the reply is recorded it stands, and the exercise takes a new answer as usual.
+            turn=app.practice.act(task['id'],'assess','Energy is conserved.')['turn'];app.wait(turn['id'],5)
+            with self.assertRaises(OperationError) as raised: app.practice.stop(turn['id'])
+            self.assertEqual(raised.exception.code,'already_answered')
+            self.assertEqual(app.practice.state()['tasks'][0]['history'][-1]['outcome'],'passed')
+            app.close()
+
     def test_original_exercise_reference_with_metadata_is_supported(self):
         import json
         from pathlib import Path

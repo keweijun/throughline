@@ -82,6 +82,8 @@
         })
       : t("Skip to the next chapter? This chapter's remaining sections stay on the route, and you can study them at any time."),
   );
+  // Skipping moves the position, which stops a lesson step being written; the confirmation says so.
+  const skipMessage = $derived(app.moveStops ? `${skipWarning} ${app.moveStops}` : skipWarning);
 
   function skip() {
     confirmSkip = false;
@@ -162,7 +164,7 @@
       {#if isCurrent && following && app.chapterOf(following.id)?.id !== chapterId}
         <section class="actions" class:asking={confirmSkip} aria-label={t("Chapter actions")}>
           {#if confirmSkip}
-            <InlineConfirm message={skipWarning} confirmLabel={t("Skip this chapter")} cancelLabel={t("Keep studying it")} onconfirm={skip} oncancel={() => (confirmSkip = false)} />
+            <InlineConfirm message={skipMessage} confirmLabel={t("Skip this chapter")} cancelLabel={t("Keep studying it")} onconfirm={skip} oncancel={() => (confirmSkip = false)} />
           {:else}
             <!-- What skipping means on the left, the choice on the right. -->
             <p class="note">{t("Sections you skip stay on the route. You can come back and study them at any time.")}</p>

@@ -4,6 +4,7 @@
   import { app } from '../lib/store.svelte';
   import { stageScroll } from '../lib/stage';
   import { highlightAt, occurrenceOf } from '../lib/highlight';
+  import { PASSAGE_AREAS, areaOf, canHighlight, type PassageAnchor } from '../lib/passage.svelte';
   import type { NoteQuote } from '../lib/store.svelte';
   import type { Annotation, AnnotationSource } from '../lib/types';
 
@@ -17,8 +18,8 @@
     taskId?: string;
     /** The section the passage belongs to when it is not the page's, such as an exercise's on a chapter or review page. */
     conceptId?: string;
-    /** A check question's passage can be asked about but not highlighted. */
-    check?: boolean;
+    /** Where a highlight of it is kept; none for text that can only be asked about. */
+    anchor: PassageAnchor | null;
   };
 
   let visible = $state(false);
@@ -33,12 +34,10 @@
   /** A highlight the learner clicked: the toolbar then edits or removes it instead of offering new ones. */
   let target = $state<Annotation | null>(null);
 
-  // Lessons, side-question answers, exercises and sources can all be highlighted, and anything selected can be asked about.
-  const annotatable = $derived(!!pending && !pending.check && (!!pending.turnId || !!pending.unit || !!pending.taskId));
+  // Text that has a place to keep a highlight can be highlighted and noted; anything in a passage area can be asked about (ADR 0029).
+  const annotatable = $derived(!!pending && (!!pending.anchor || !!pending.unit));
 
-  // Keep answer selections attached to their existing side question.
-  const scope = (node: Node | null | undefined) =>
-    (node instanceof Element ? node : node?.parentElement)?.closest<HTMLElement>('.lesson-body, [data-source-label], [data-question-answer], [data-exercise], [data-check]') ?? null;
+  const scope = (node: Node | null | undefined) => (node instanceof Element ? node : node?.parentElement)?.closest<HTMLElement>(PASSAGE_AREAS) ?? null;
 
   function place(rect: DOMRect) {
     anchor = rect;
@@ -94,18 +93,23 @@
       area.dataset.sourceLabel
         ? occurrenceOf(anchor?.closest<HTMLElement>('.textLayer') ?? area, passage, range, { loose: true, skip: '.number, .katex, .citation, .widget' })
         : occurrenceOf(area, passage, range);
-    if (area.dataset.check !== undefined) {
-      // A lesson's check question asks about that lesson; a review's recall question about the question itself.
-      const turnId = area.dataset.task ? null : (area.closest<HTMLElement>('[data-turn-id]')?.dataset.turnId ?? null);
-      pending = { text: text.trim(), occurrence: 0, turnId, taskId: area.dataset.task, conceptId: area.dataset.section, check: true };
-    } else if (area.dataset.exercise) {
-      pending = { text: text.trim(), occurrence: occurrence(text), turnId: null, taskId: area.dataset.exercise, conceptId: area.dataset.section };
-    } else if (area.dataset.sourceLabel) {
+    const declared = areaOf(area);
+    if (area.dataset.sourceLabel) {
       const passage = text.replace(/\s+/g, ' ').trim();
-      pending = { text: passage, occurrence: occurrence(passage), turnId: null, source: area.dataset.sourceLabel, unit: anchor?.closest<HTMLElement>('[data-unit]')?.dataset.unit };
+      pending = { text: passage, occurrence: occurrence(passage), turnId: null, source: area.dataset.sourceLabel, unit: anchor?.closest<HTMLElement>('[data-unit]')?.dataset.unit, anchor: null };
+    } else if (declared) {
+      const kept = canHighlight(declared) ? declared.anchor : null;
+      const on = declared.anchor;
+      // A question about it carries its exercise, or the lesson it is in (a check question's); a side-question answer's
+      // stays in its thread.
+      const taskId = on && 'task_id' in on ? on.task_id : undefined;
+      const lesson = area.closest<HTMLElement>('[data-turn-id]')?.dataset.turnId;
+      const turnId = taskId ? null : on && 'turn_id' in on ? (app.turn(on.turn_id)?.channel === 'mainline' ? on.turn_id : null) : (lesson && app.turn(lesson)?.channel === 'mainline' ? lesson : null);
+      pending = { text: text.trim(), occurrence: kept ? occurrence(text) : 0, turnId, taskId, conceptId: declared.section, anchor: kept,
+                  questionId: area.closest<HTMLElement>('[data-question-id]')?.dataset.questionId };
     } else {
       const turnId = area.closest<HTMLElement>('[data-turn-id]')?.dataset.turnId ?? null;
-      pending = { text: text.trim(), occurrence: occurrence(text), turnId, questionId: area.closest<HTMLElement>('[data-question-id]')?.dataset.questionId };
+      pending = { text: text.trim(), occurrence: occurrence(text), turnId, anchor: turnId ? { turn_id: turnId } : null };
     }
     place(range.getBoundingClientRect());
     visible = true;
@@ -150,13 +154,13 @@
           }
         : undefined;
     // The host takes the section from the lesson, answer or exercise; a source passage belongs to the section being read.
-    const conceptId = (pending.turnId && app.turn(pending.turnId)?.concept_id) || app.viewingId;
+    const conceptId = pending.conceptId || (pending.turnId && app.turn(pending.turnId)?.concept_id) || app.viewingId;
     if (!conceptId) return null;
     return {
       concept_id: conceptId,
       passage: pending.text,
       ...(pending.occurrence ? { occurrence: pending.occurrence } : {}),
-      ...(source ? { source } : pending.taskId ? { task_id: pending.taskId } : { turn_id: pending.turnId }),
+      ...(source ? { source } : pending.anchor),
     };
   }
 

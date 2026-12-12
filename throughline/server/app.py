@@ -111,6 +111,8 @@ class AnnotationRequest(Body):
     turn_id: Optional[str] = None
     task_id: Optional[str] = None
     source: Optional[dict] = None
+    key_points: Optional[bool] = None
+    sheet_id: Optional[str] = None
 
 
 class NoteRequest(Body):

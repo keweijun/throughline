@@ -38,6 +38,8 @@ The learner cannot edit key points. The points are the teacher's summary, and an
 
 A point's **Step N** (or **Lesson**) link opens its section at the lesson turn that taught it. Its citations peek and open like the lesson's own.
 
+Wherever they show, the learner can select a passage in them to highlight it, note it or ask about it, as in a lesson (ADR 0029). A highlight there is anchored to the section's key points (`key_points: true` on the annotation) rather than to a lesson turn, since the points have none of their own. The chapter sheet's paragraph can be asked about but not highlighted.
+
 ### The chapter recap goes
 
 Nothing starts a recap any more: the endpoint and its prompt are gone, and an old recap cannot be regenerated (`recap_retired`). Recaps written before stay on their chapter page, folded under **Earlier chapter recaps**, with their highlights and notes. They are still chapter-owned turns (ADR 0006), so nothing that lists a section's lessons counts them. The chapter quiz is unchanged for now. It moves into the Review place with the rest of the review rework.

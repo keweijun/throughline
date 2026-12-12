@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.68.1
+
+- **A source preview keeps a long file name inside its card.** Hovering a citation whose file has a long name made the name, the page number, the cited text and the footer run past the card's right edge. The name is now cut short with "…", and everything else stays inside the card.
+
 ## 0.68.0
 
 - **Key points can be highlighted, noted and asked about.** Selecting text in a section's key points, at the end of a lesson, on the chapter page or in Review, now offers Highlight, Note and Ask about this passage, as in a lesson. Highlights stay on the points, and Go to in the Notes tab brings you back to them.

@@ -2,6 +2,11 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.68.0
+
+- **Key points can be highlighted, noted and asked about.** Selecting text in a section's key points, at the end of a lesson, on the chapter page or in Review, now offers Highlight, Note and Ask about this passage, as in a lesson. Highlights stay on the points, and Go to in the Notes tab brings you back to them.
+- **So can drill replies and sheets in Review.** The teacher's replies in a drill session and the sheets Studio writes for Review take highlights and notes too, and Go to opens them in Review. The paragraph linking a chapter's key points can be asked about.
+
 ## 0.67.0
 
 - **A section's preview now has one move: Study from here.** "Study this, then come back" is gone, along with "Go back" and the route's "You go back here". Previewing a section already shows its lessons without moving, and Study from here takes you to any section, earlier or later.

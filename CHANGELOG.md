@@ -2,6 +2,13 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.67.0
+
+- **A section's preview now has one move: Study from here.** "Study this, then come back" is gone, along with "Go back" and the route's "You go back here". Previewing a section already shows its lessons without moving, and Study from here takes you to any section, earlier or later.
+- **Moving while a lesson step is being written now asks first.** Study from here, Enter next section and Skip to the next chapter used to stop that step without saying so. Now a note beside the button says the move stops it and that you can regenerate it when you come back, and you move only once you confirm.
+- **Coming back to a lesson with steps left writes the next one ahead again**, so Continue shows it at once instead of making you wait.
+- **Less background work goes to waste when you jump around.** A section that already has a lesson is no longer prepared again, and a section prepared ahead keeps what was prepared until you get there, even if you study somewhere else first.
+
 ## 0.66.5
 
 - **Moving to the next lesson step is animated.** Continue, or a right answer to a check, folds away the list of steps to come and glides the page down to the new step, instead of the page lurching. Practice and Up next no longer flash under the lesson for a moment as the new step appears.

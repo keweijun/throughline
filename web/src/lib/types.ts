@@ -32,8 +32,6 @@ export type Position = {
   goal?: string;
   next_step?: string;
   progress?: string;
-  /** The section to come back to after studying this one out of route order (ADR 0006). */
-  return_to?: string;
 };
 
 export type TurnStatus = 'running' | 'completed' | 'paused' | 'interrupted' | 'failed';

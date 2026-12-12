@@ -24,7 +24,7 @@ STABLE = {
 APP_ONLY = {'practice.complete', 'practice.skip'}
 FROZEN = {'interaction.record', 'sidequestion.open', 'sidequestion.answer', 'sidequestion.continue', 'deferred.create'}
 # Dotted names in the skill that are fields, files or programs, not operations.
-NOT_OPERATIONS = {'converted_from.revision', 'course.position.concept_id', 'position.concept_id', 'position.return_to',
+NOT_OPERATIONS = {'converted_from.revision', 'course.position.concept_id', 'position.concept_id',
                   'powershell.exe', 'readings.unread', 'store.db'}
 
 

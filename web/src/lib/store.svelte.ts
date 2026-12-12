@@ -9,7 +9,7 @@ import { notify } from './notify.svelte';
 import type { Annotation, AnnotationSource, ChangeScope, Channel, Chapter, CheckChoice, ChapterBuild, DrillStart, Handoff, DeltaEvent, HostEvent, LessonKind, Library, Preferences, Question, Ref, Settings, SourceView, State, Task, Turn, UpdateCheck, UpdateInstall, UpdateProgress } from './types';
 
 /** A passage waiting in the Notes box: saving the box highlights it with the note written there. */
-export type NoteQuote = Pick<Annotation, 'passage' | 'concept_id'> & Partial<Pick<Annotation, 'occurrence' | 'turn_id' | 'task_id' | 'source'>>;
+export type NoteQuote = Pick<Annotation, 'passage' | 'concept_id'> & Partial<Pick<Annotation, 'occurrence' | 'turn_id' | 'task_id' | 'source' | 'key_points' | 'sheet_id'>>;
 
 export type PanelTab = 'questions' | 'source' | 'notes';
 /** A tab of the Course page. */
@@ -837,6 +837,19 @@ class AppStore {
     });
   }
 
+  /** Brings the element a passage is in into view (key points, a drill reply or a sheet), at the passage when it is still there. */
+  async #scrollToPassage(selector: string, passage: string | null | undefined, options: { occurrence?: number; flash?: boolean } = {}) {
+    await tick();
+    requestAnimationFrame(() => {
+      const area = document.querySelector<HTMLElement>(selector);
+      if (!area) return;
+      const range = passage ? occurrences(area, passage)[options.occurrence ?? 0] : undefined;
+      if (range) scrollStage(Math.max(0, stageOffset(range.getBoundingClientRect().top) - stageHeight() / 3));
+      else area.scrollIntoView({ block: 'center', behavior: 'instant' });
+      if (range && options.flash) flash(range);
+    });
+  }
+
   /**
    * Brings the reading column back to the passage a question was about, on the page that shows it (its section, a
    * chapter page or the review page), and marks it; without one, back to where the learner was reading.
@@ -906,7 +919,7 @@ class AppStore {
     }
   }
 
-  annotate(annotation: Pick<Annotation, 'kind' | 'concept_id'> & Partial<Pick<Annotation, 'passage' | 'occurrence' | 'note' | 'images' | 'turn_id' | 'task_id' | 'source'>>) {
+  annotate(annotation: Pick<Annotation, 'kind' | 'concept_id'> & Partial<Pick<Annotation, 'passage' | 'occurrence' | 'note' | 'images' | 'turn_id' | 'task_id' | 'source' | 'key_points' | 'sheet_id'>>) {
     const now = Date.now() / 1000;
     // Choosing the ID here keeps the shown annotation the same item once the host has saved it.
     const draft: Annotation = {
@@ -997,14 +1010,30 @@ class AppStore {
 
   /** Brings an annotation's lesson passage or source back into view, or a passage a search found (`flash` marks it). */
   async goTo(
-    annotation: Pick<Annotation, 'concept_id' | 'turn_id' | 'passage'> & Partial<Pick<Annotation, 'task_id' | 'occurrence' | 'source'>>,
+    annotation: Pick<Annotation, 'concept_id' | 'turn_id' | 'passage'> & Partial<Pick<Annotation, 'task_id' | 'occurrence' | 'source' | 'key_points' | 'sheet_id'>>,
     { flash: marked = false } = {},
   ) {
     if (annotation.source) {
       void this.openSource({ ...annotation.source });
       return;
     }
+    const scrollOptions = { occurrence: annotation.occurrence ?? 0, flash: marked };
+    // A sheet and a drill reply are read in Review.
+    if (annotation.sheet_id) {
+      this.showReview();
+      this.showReviewView('sheets', annotation.sheet_id);
+      await this.#scrollToPassage(`[data-sheet="${CSS.escape(annotation.sheet_id)}"] .body`, annotation.passage, scrollOptions);
+      return;
+    }
     const turn = this.turn(annotation.turn_id);
+    if (turn?.channel === 'drill') {
+      const session = this.state?.drills.find((s) => s.turn_ids.includes(turn.id));
+      if (!session) return;
+      this.drillOpen = session.id;
+      this.showReview();
+      await this.#scrollToPassage(`[data-turn-id="${CSS.escape(turn.id)}"]`, annotation.passage, scrollOptions);
+      return;
+    }
     if (turn?.channel === 'sidequestion') {
       const question = this.state?.questions.find(
         (q) => q.turn_id === turn.id || q.supplement_turn_id === turn.id || q.replies?.some((r) => r.turn_id === turn.id),
@@ -1018,6 +1047,10 @@ class AppStore {
     const chapter = this.ownerChapter(annotation);
     if (chapter) this.viewChapter(chapter);
     else this.view(annotation.concept_id);
+    if (annotation.key_points) {
+      await this.#scrollToPassage(`[data-key-points="${CSS.escape(annotation.concept_id)}"]`, annotation.passage, scrollOptions);
+      return;
+    }
     if (annotation.task_id) {
       await this.#scrollToTask(annotation.task_id, annotation.passage, { occurrence: annotation.occurrence ?? 0, flash: marked });
       return;

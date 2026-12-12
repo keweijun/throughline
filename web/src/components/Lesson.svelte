@@ -196,7 +196,7 @@
       class="prose lesson-body"
       bind:clientWidth={width}
       bind:this={body}
-      use:markdown={{ language: locale.language, text: turn.text, refs: turn.source_refs, onSource: (ref) => (app.markSeen('hint-citation'), app.openSource(ref)), streaming: turn.status === 'running' }}
+      use:markdown={{ passage: true, language: locale.language, text: turn.text, refs: turn.source_refs, onSource: (ref) => (app.markSeen('hint-citation'), app.openSource(ref)), streaming: turn.status === 'running' }}
 
     ></div>
   {:else if turn.status === 'running'}
@@ -236,7 +236,7 @@
     <details class="attempts">
       <summary>{t('Earlier unfinished attempts')}</summary>
       {#each turn.attempts as attempt}
-        <div class="prose attempt" use:markdown={{ language: locale.language, text: attempt.text || t("(No text was received.)") }}></div>
+        <div class="prose attempt" use:markdown={{ passage: false, language: locale.language, text: attempt.text || t("(No text was received.)") }}></div>
       {/each}
     </details>
   {/if}

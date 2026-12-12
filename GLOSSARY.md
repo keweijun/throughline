@@ -118,11 +118,8 @@ _Avoid_: Pre-test, gate, the chapter overview.
 **Retrieval question**: A review question answered from memory, without new material or hints in the question: a recall question (multiple choice or a short answer, with instant feedback, not evidence) or an apply question (a written answer to a new situation, assessed by part like an exercise).
 _Avoid_: Flashcard, a repeat of an exercise already seen (a chapter quiz asks earlier exercises again as such, not as new questions).
 
-**Not studied**: A section before the learner's position, or before the section they return to, that has no lesson; worked out from lessons, never stored, and studiable at any time (ADR 0006).
+**Not studied**: A section before the learner's position that has no lesson; worked out from lessons, never stored, and studiable at any time (ADR 0006).
 _Avoid_: Skipped section (retired: passed-over sections are no longer marked), excluded, deferred item.
-
-**Return section**: The section the learner comes back to after choosing to study another section out of route order, kept with the position as `return_to` until they go back to it or move past it (ADR 0006).
-_Avoid_: Mainline restore point (where a side question returns to), bookmark, skipped section.
 
 **Course library**: The learner's Throughline folder holding every course workspace; and the app view that lists courses for opening, with Studio at its top. From the list a course is only renamed, archived or deleted (ADR 0022); changes to what it teaches happen in Studio or a Codex chat.
 _Avoid_: Course manager, a second store of progress, Studio (where courses are changed).

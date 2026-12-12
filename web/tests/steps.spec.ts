@@ -135,7 +135,7 @@ test('a lesson left with steps to go is read-only from elsewhere and goes on onc
   const rail = page.locator('#route');
   await rail.getByRole('button', { name: /Quantum states/ }).click();
   const moved = page.waitForResponse('**/api/sections/enter');
-  await page.getByRole('button', { name: 'Study this, then come back to Wave superposition' }).click();
+  await page.getByRole('button', { name: 'Study from here' }).click();
   await moved;
   await expect(page.getByText("You're previewing this section")).toHaveCount(0);
 
@@ -143,10 +143,43 @@ test('a lesson left with steps to go is read-only from elsewhere and goes on onc
   await expect(page.getByText("You're previewing this section")).toBeVisible();
   await expect(first).toContainText('Each path carries a complex amplitude.');
   await expect(first.getByRole('button', { name: 'Continue' }), 'Continue goes on only in the current section').toHaveCount(0);
-  await page.getByRole('button', { name: 'Return to this section' }).click();
+  await page.getByRole('button', { name: 'Study from here' }).click();
   await expect(page.getByText("You're previewing this section")).toHaveCount(0);
   await first.getByRole('group', { name: 'Next step' }).getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('region', { name: 'Step 2 of 4' })).toContainText('A step that is still being written');
+  expect(errors).toEqual([]);
+});
+
+test('moving while a step is being written says it stops the step, and moves only once confirmed', async ({ page, course }) => {
+  const { errors } = await course('steps_browser_fixture');
+  page.on('dialog', () => errors.push('native dialog'));
+  await page.getByRole('button', { name: 'Start lesson' }).click();
+  const first = page.getByRole('region', { name: 'Step 1 of 4' });
+  await first.getByRole('group', { name: 'Next step' }).getByRole('button', { name: 'Continue' }).click();
+  const second = page.getByRole('region', { name: 'Step 2 of 4' });
+  await expect(second).toContainText('A step that is still being written');
+
+  const rail = page.locator('#route');
+  await rail.getByRole('button', { name: /Quantum states/ }).click();
+  await page.getByRole('button', { name: 'Study from here' }).click();
+  const confirmation = page.getByRole('group', { name: /A lesson in Wave superposition is still being written/ });
+  await expect(confirmation).toContainText('Moving on stops it');
+  await confirmation.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirmation).toHaveCount(0);
+  await expect(page.getByText("You're previewing this section"), 'nothing moved').toBeVisible();
+
+  await page.getByRole('button', { name: 'Study from here' }).click();
+  const moved = page.waitForResponse('**/api/sections/enter');
+  await confirmation.getByRole('button', { name: 'Study from here' }).click();
+  await moved;
+  await expect(page.getByText("You're previewing this section")).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quantum states');
+
+  // Back in its section, the stopped step can be regenerated.
+  await rail.getByRole('button', { name: /Wave superposition/ }).click();
+  await page.getByRole('button', { name: 'Study from here' }).click();
+  await expect(page.getByText("You're previewing this section")).toHaveCount(0);
+  await expect(second.getByRole('button', { name: 'Regenerate step' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -154,12 +187,11 @@ test('an earlier section can be studied again, and its earlier lesson stays', as
   const { errors } = await course('steps_browser_fixture');
   await page.locator('#route').getByRole('button', { name: /Classical waves/ }).click();
   await expect(page.getByText('A long lesson saved as one reply.')).toBeVisible();
-  await page.getByRole('button', { name: 'Study this, then come back to Wave superposition' }).click();
+  await page.getByRole('button', { name: 'Study from here' }).click();
   await expect(page.getByText("You're previewing this section")).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Classical waves');
   await expect(page.getByText('A long lesson saved as one reply.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Teach again…' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Go back' })).toContainText('Wave superposition');
   // A New lesson teaches it again in steps; the lesson saved as one reply folds above it (ADR 0023).
   await page.getByRole('button', { name: 'Teach again…' }).click();
   await page.getByRole('radiogroup', { name: 'What to ask for' }).getByText('New lesson').click();

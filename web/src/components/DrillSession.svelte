@@ -2,6 +2,7 @@
   import { locale, t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { markdown } from '../lib/markdown';
+  import { passage } from '../lib/passage.svelte';
   import type { DrillSession, Task } from '../lib/types';
   import CheckQuestion from './CheckQuestion.svelte';
   import Composer from './Composer.svelte';
@@ -88,7 +89,7 @@
     {@const offer = session.handoffs?.[turn.id]}
     {#if said}<p class="said">{said}</p>{/if}
     {#if turn.text}
-      <div class="prose reply" use:markdown={{ language: locale.language, text: turn.text, streaming: turn.status === 'running' }}></div>
+      <div class="prose reply" data-turn-id={turn.id} use:passage={{ section: session.sections[0], anchor: { turn_id: turn.id } }} use:markdown={{ passage: true, language: locale.language, text: turn.text, streaming: turn.status === 'running' }}></div>
     {:else if turn.status === 'running'}
       <p class="status"><span class="chip"><span class="live-dot"></span>{t("The teacher is choosing questions")}</span></p>
     {/if}

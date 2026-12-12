@@ -93,7 +93,7 @@
         <span class="title">{view.title}</span>
         <span class="where">{view.locator?.page ? t('p. {page}', { page: view.locator.page }) : t('line {line}', { line: view.locator?.line ?? '' })}</span>
       </p>
-      {#if excerpt}<blockquote class="prose" use:markdown={{ language: locale.language, text: excerpt }}></blockquote>{:else}<p class="muted">{t("No text was extracted at this location.")}</p>{/if}
+      {#if excerpt}<blockquote class="prose" use:markdown={{ passage: false, language: locale.language, text: excerpt }}></blockquote>{:else}<p class="muted">{t("No text was extracted at this location.")}</p>{/if}
       <p class="foot">
         <span class="chip chip-{v.tone}">{t(v.label)}</span>
         <span class="muted">{t("Click to open in the reader")}</span>

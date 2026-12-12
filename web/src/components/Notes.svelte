@@ -141,10 +141,10 @@
     {#snippet note(item: Annotation)}
       <article id="annotation-{item.id}" class="item {item.kind}" class:flash={flash === item.id}>
         <p class="kind">
-          {label(item)}{#if item.source?.label}<span class="where"> · {item.source.label}</span>{:else if item.task_id}<span class="where"> · {t("Exercise")}</span>{:else if app.turn(item.turn_id)?.channel === 'sidequestion'}<span class="where"> · {t("Answer to a side question")}</span>{/if}{#if item.from_sender}<span class="where"> · {t("From the shared course")}</span>{/if}
+          {label(item)}{#if item.source?.label}<span class="where"> · {item.source.label}</span>{:else if item.task_id}<span class="where"> · {t("Exercise")}</span>{:else if item.key_points}<span class="where"> · {t("Key points")}</span>{:else if item.sheet_id}<span class="where"> · {app.state?.sheets.find((s) => s.id === item.sheet_id)?.title ?? t("Sheets")}</span>{:else if app.turn(item.turn_id)?.channel === 'drill'}<span class="where"> · {t("Drill session")}</span>{:else if app.turn(item.turn_id)?.channel === 'sidequestion'}<span class="where"> · {t("Answer to a side question")}</span>{/if}{#if item.from_sender}<span class="where"> · {t("From the shared course")}</span>{/if}
         </p>
         {#if item.passage}
-          <blockquote class="prose" use:markdown={{ language: locale.language, text: item.passage }}></blockquote>
+          <blockquote class="prose" use:markdown={{ passage: false, language: locale.language, text: item.passage }}></blockquote>
         {/if}
         {#if editing === item.id}
           <Composer
@@ -164,7 +164,7 @@
             allowEmpty={item.kind !== 'note'}
           />
         {:else}
-          {#if item.note}<div class="text prose" use:markdown={{ language: locale.language, text: item.note, breaks: true }}></div>{/if}
+          {#if item.note}<div class="text prose" use:markdown={{ passage: false, language: locale.language, text: item.note, breaks: true }}></div>{/if}
           <AttachedImages images={item.images ?? []} small />
           {#if confirming === item.id}
             <InlineConfirm compact danger message={t("Delete this note?")} confirmLabel={t("Delete")} onconfirm={() => remove(item)} oncancel={() => (confirming = null)} />

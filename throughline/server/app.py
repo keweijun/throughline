@@ -767,6 +767,10 @@ def create_app(workspace=None, port=8765, runner=None, settings=None, library_ro
         result = host.practice.act(task_id, action, body.answer, body.question, body.reason, body.images, body.note)
         return {**result, 'turn': turn_summary(result['turn'])} if 'turn' in result else result
 
+    @app.post('/api/practice/jobs/{job_id}/stop')
+    def stop_practice(job_id: str):
+        return host.practice.stop(job_id)
+
     @app.get('/api/review')
     def review_state():
         return host.review.state()

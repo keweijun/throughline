@@ -2,6 +2,11 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.67.0
+
+- **Stop an answer sent too soon.** While the teacher is replying to an exercise answer or a question about an exercise, **Stop** beside "The teacher is responding" takes it back: nothing is recorded, and your answer or question is back in the box to finish and send again. Once the teacher's reply is in, it stands.
+- **Enter sends in every writing box, exercise answers included.** Shift+Enter starts a new line, as in Codex and chat apps; Ctrl+Enter (⌘ Enter on a Mac) still sends too. Before, Enter started a new line in an answer and only Ctrl+Enter checked it.
+
 ## 0.66.5
 
 - **Moving to the next lesson step is animated.** Continue, or a right answer to a check, folds away the list of steps to come and glides the page down to the new step, instead of the page lurching. Practice and Up next no longer flash under the lesson for a moment as the new step appears.

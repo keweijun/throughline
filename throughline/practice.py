@@ -517,4 +517,20 @@ def retire(store, request):
     task={**task,'status':'retired','retired_at':time.time(),**({'retire_reason':reason.strip()} if reason and reason.strip() else {})}
     return {'task':store.put('practice_tasks',task['id'],task)}
 
-OPERATIONS={'practice.add':add,'practice.revise':revise,'practice.retire':retire,'practice.list':listing,'practice.quiz_sections':sections_for_quiz,'practice.job':job,'practice.complete':complete,'practice.defer':defer,'practice.skip':skip}
+def withdraw(store, request):
+    """Take back a request the learner stopped before the teacher's reply was recorded, such as an answer sent too soon:
+    the job closes with nothing recorded, and the learner's words saved when it was sent are removed, so neither the
+    teacher nor Codex reads an answer the learner took back. Once the reply is in, it stands."""
+    value=store.get('practice_jobs',teaching.require_text(request,'id'))
+    if not value: raise OperationError('unknown_job','Unknown practice request')
+    if value.get('withdrawn_at'): return {'job':value}
+    turn=store.get('streams',value['id'])
+    if value.get('processed') or (turn and turn['status']=='completed'):
+        raise OperationError('already_answered','The teacher has already replied')
+    for prefix in ('practice-answer:','practice-question:','practice-request:'):
+        if store.get('interactions',prefix+value['id']): store.delete('interactions',prefix+value['id'])
+    value={**value,'processed':True,'withdrawn_at':time.time()}
+    store.put('practice_jobs',value['id'],value)
+    return {'job':value}
+
+OPERATIONS={'practice.add':add,'practice.revise':revise,'practice.retire':retire,'practice.list':listing,'practice.quiz_sections':sections_for_quiz,'practice.job':job,'practice.complete':complete,'practice.defer':defer,'practice.skip':skip,'practice.withdraw':withdraw}

@@ -51,7 +51,6 @@ test('highlight and note a lesson passage, bookmark the section, and find them i
   await page.locator('.notes-panel .item').getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.notes-panel')).toContainText('Edited note');
 
-  // Enter breaks the line and Ctrl+Enter sends, as in every writing box.
   const sectionNote = page.getByRole('textbox', { name: 'Add a note to this section' });
   // Shift+Enter starts a new line; Enter sends.
   await sectionNote.fill('Overall:');

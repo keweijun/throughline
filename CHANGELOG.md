@@ -2,6 +2,11 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.69.0
+
+- **Stop an answer sent too soon.** While the teacher is replying to an exercise answer or a question about an exercise, **Stop** beside "The teacher is responding" takes it back: nothing is recorded, and your answer or question is back in the box to finish and send again. Once the teacher's reply is in, it stands.
+- **Enter sends in every writing box, exercise answers included.** Shift+Enter starts a new line, as in Codex and chat apps; Ctrl+Enter (⌘ Enter on a Mac) still sends too. Before, Enter started a new line in an answer and only Ctrl+Enter checked it.
+
 ## 0.68.1
 
 - **A source preview keeps a long file name inside its card.** Hovering a citation whose file has a long name made the name, the page number, the cited text and the footer run past the card's right edge. The name is now cut short with "…", and everything else stays inside the card.

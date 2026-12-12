@@ -722,7 +722,7 @@ class Practice(Feature):
             target = self.operation({'op': 'curriculum.context', 'concept_id': concept_id})['next_concept_id']
             if not target:
                 return {'finished': True}
-            return self._enter(target, request_id, self._kept_return(current, target))
+            return self._enter(target, request_id)
 
     def _guard_mainline(self):
         session = self.operation({'op': 'session.resume'})
@@ -730,18 +730,9 @@ class Practice(Feature):
             raise OperationError('active_branch', 'Return to the teaching mainline first')
         return session.get('position') or {}
 
-    def _kept_return(self, position, target):
-        """Moving on keeps the section to come back to until the learner reaches or passes it (ADR 0006)."""
-        back = position.get('return_to')
-        route = self.operation({'op': 'curriculum.view'})['route']
-        if back not in route:
-            return None
-        here = position.get('concept_id')
-        if here in route and route.index(here) < route.index(back) <= route.index(target):
-            return None
-        return back
-
-    def _enter(self, concept_id, request_id, return_to=None):
+    def _enter(self, concept_id, request_id):
+        """Move the position. A lesson step still being written where the learner was stops, as the app warned; a lesson
+        left with steps to teach where they arrive gets its next step written ahead again (ADR 0009)."""
         left = (self.operation({'op': 'course.status'})['position'] or {}).get('concept_id')
         self.host.navigation.discard_prepared()
         for turn in self.host.brief_turns():
@@ -749,11 +740,15 @@ class Practice(Feature):
                 self.host.pause_turn(turn['id'])
         concept = self.operation({'op': 'curriculum.context', 'concept_id': concept_id})['concept']
         chinese = self.operation({'op': 'preferences.view'})['preferences']['language'] == 'zh-CN'
-        request = {'op': 'mainline.enter', 'request_id': request_id, 'concept_id': concept_id,
-                   'goal': prompts.section_goal(concept, chinese), 'next_step': '开始本小节讲解' if chinese else 'Begin teaching this section', 'progress': ''}
-        result = self.operation({**request, 'return_to': return_to} if return_to else request)
+        result = self.operation({'op': 'mainline.enter', 'request_id': request_id, 'concept_id': concept_id,
+                                 'goal': prompts.section_goal(concept, chinese),
+                                 'next_step': '开始本小节讲解' if chinese else 'Begin teaching this section', 'progress': ''})
         if left and left != concept_id:
             self.host.memory.consolidate(left)
+        unfinished = next((l for l in self.operation({'op': 'lesson.list', 'concept_id': concept_id})['lessons']
+                           if not l.get('replaced_by') and any(not s.get('turn_id') for s in l['steps'])), None)
+        if unfinished:
+            self.host.navigation.prepare(unfinished)
         self.host.changed()
         return result
 
@@ -769,23 +764,18 @@ class Practice(Feature):
             end = model['route'].index(chapter['concept_ids'][-1])
             if end + 1 >= len(model['route']):
                 raise OperationError('no_next_chapter', 'No later chapter is built yet')
-            target = model['route'][end + 1]
-            return self._enter(target, request_id, self._kept_return(position, target))
+            return self._enter(model['route'][end + 1], request_id)
 
-    def enter(self, concept_id, request_id, then_return=False):
-        """Study any section now, earlier or later. With `then_return` the learner comes back afterwards to the section
-        they leave, or to the one a detour already remembers; without it they go on from here. Nothing is marked: a section
-        before the position without a finished lesson shows as not studied, worked out from its lessons (ADR 0006)."""
+    def enter(self, concept_id, request_id):
+        """Study any section now, earlier or later, and go on from there. Nothing is marked: a section before the position
+        without a lesson shows as not studied, worked out from its lessons (ADR 0006)."""
         with self.host.lock:
             position = self._guard_mainline()
-            route = self.operation({'op': 'curriculum.view'})['route']
-            if concept_id not in route:
+            if concept_id not in self.operation({'op': 'curriculum.view'})['route']:
                 raise OperationError('unknown_concept', 'That section is not on the route')
-            current = position.get('concept_id') or route[0]
             if concept_id == position.get('concept_id'):
                 return {'position': position, 'replayed': True}  # a retried move finds the learner there already
-            back = (position.get('return_to') or current) if then_return else None
-            return self._enter(concept_id, request_id, back if back in route and back != concept_id else None)
+            return self._enter(concept_id, request_id)
 
     def _sources(self, refs):
         return self.operation({'op': 'source.units', 'refs': refs})['sources']

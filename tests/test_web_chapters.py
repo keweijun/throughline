@@ -75,8 +75,8 @@ class Chapters(unittest.TestCase):
     def position(self):
         return self.client.get('/api/state').json()['position']
 
-    def enter(self, concept_id, request_id, then_return=False, status=200):
-        return self.post('/api/sections/enter', {'concept_id': concept_id, 'request_id': request_id, 'then_return': then_return}, status)
+    def enter(self, concept_id, request_id, status=200):
+        return self.post('/api/sections/enter', {'concept_id': concept_id, 'request_id': request_id}, status)
 
     def test_skipping_a_chapter_moves_on_and_marks_nothing(self):
         self.post('/api/chapters/two/skip', {'request_id': 'skip-0'}, status=409)
@@ -100,36 +100,13 @@ class Chapters(unittest.TestCase):
         self.enter('nope', 'enter-3', status=404)
         self.assertEqual(self.host.operation({'op': 'evidence.unresolved'})['deferred'], [], 'no section is deferred')
 
-    def test_a_detour_remembers_where_to_come_back_to(self):
-        self.enter('c', 'detour', then_return=True)
-        self.assertEqual((self.position()['concept_id'], self.position()['return_to']), ('c', 'a'))
-        self.enter('b', 'further', then_return=True)
-        self.assertEqual(self.position()['return_to'], 'a', 'a detour from a detour keeps the first section')
-        self.enter('a', 'back')
-        self.assertNotIn('return_to', self.position(), 'reaching it forgets it')
-
-    def test_next_section_forgets_the_return_once_it_reaches_or_passes_it(self):
-        self.post('/api/sections/next', {'concept_id': 'a', 'request_id': 'next-1'})
-        self.enter('a', 'again', then_return=True)  # back to an earlier section, to return to b
-        self.assertEqual(self.position()['return_to'], 'b')
-        self.post('/api/sections/next', {'concept_id': 'a', 'request_id': 'next-2'})
-        self.assertEqual(self.position()['concept_id'], 'b')
+    def test_moving_drops_a_section_to_come_back_to_from_before(self):
+        # Courses from before 0.67 may remember one; nothing reads it, and the next move leaves it behind.
+        self.enter('b', 'enter-1')
+        execute(self.root, {'op': 'position.save', 'request_id': 'old', 'position': {**self.position(), 'return_to': 'a'}})
+        self.enter('c', 'enter-2')
+        self.assertEqual(self.position()['concept_id'], 'c')
         self.assertNotIn('return_to', self.position())
-
-        # Ahead of the section to come back to, moving on keeps it.
-        self.enter('a', 'start-over')
-        self.enter('b', 'ahead', then_return=True)
-        self.post('/api/sections/next', {'concept_id': 'b', 'request_id': 'next-3'})
-        self.assertEqual((self.position()['concept_id'], self.position()['return_to']), ('c', 'a'))
-
-    def test_a_side_question_keeps_the_section_to_come_back_to(self):
-        self.enter('c', 'detour', then_return=True)
-        execute(self.root, {'op': 'interaction.record', 'id': 'q', 'role': 'user', 'text': 'Why?', 'concept_id': 'c'})
-        execute(self.root, {'op': 'sidequestion.open', 'id': 'side', 'interaction_id': 'q', 'category': 'local', 'depth': 'short',
-                            'rationale': 'r', 'strategy': 's'})
-        execute(self.root, {'op': 'interaction.record', 'id': 'q-answer', 'role': 'assistant', 'text': 'Because.', 'concept_id': 'c'})
-        execute(self.root, {'op': 'sidequestion.answer', 'id': 'side', 'answer_interaction_id': 'q-answer'})
-        self.assertEqual(self.position()['return_to'], 'a')
 
 if __name__ == '__main__':
     unittest.main()

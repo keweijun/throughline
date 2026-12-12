@@ -320,3 +320,17 @@ test('an open thread always offers the way back to all questions, even while its
   await expect(panel.getByRole('textbox', { name: 'Side question' })).toBeVisible();
   await expect(panel.locator('.panel-foot').getByRole('button', { name: 'All questions' })).toHaveCount(0);
 });
+
+test('a narrow writing box keeps its send button at the right end', async ({ page, course }) => {
+  await course('navigation_browser_fixture');
+  await page.getByRole('button', { name: 'Questions', exact: true }).click();
+  const form = page.locator('#branch-panel form.composer');
+  await page.locator('#question-input').fill('Why?');
+  const send = form.getByRole('button', { name: 'Ask', exact: true });
+  // In a box this narrow the key hint is hidden, and Send must not slide left into its place.
+  const gap = await send.evaluate((button) => {
+    const bar = button.parentElement!;
+    return bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight) - button.getBoundingClientRect().right;
+  });
+  expect(Math.abs(gap)).toBeLessThan(1);
+});

@@ -9,6 +9,18 @@ What changed for learners in each release of Throughline, newest first. Each rel
 - **Coming back to a lesson with steps left writes the next one ahead again**, so Continue shows it at once instead of making you wait.
 - **Less background work goes to waste when you jump around.** A section that already has a lesson is no longer prepared again, and a section prepared ahead keeps what was prepared until you get there, even if you study somewhere else first.
 
+## 0.66.5
+
+- **Moving to the next lesson step is animated.** Continue, or a right answer to a check, folds away the list of steps to come and glides the page down to the new step, instead of the page lurching. Practice and Up next no longer flash under the lesson for a moment as the new step appears.
+
+## 0.66.4
+
+- **A lesson step no longer jumps while it is written.** The line saying the teacher is reading takes the same room as the text that replaces it, and the first words fade in. When a step finishes, its text no longer moves up as the Pause button goes away. The first step is labelled just "Step 1" until the teacher has planned the steps, instead of showing a count and a title that change when it ends.
+
+## 0.66.3
+
+- **The send button stays at the right end of every writing box.** In narrower boxes, such as an exercise's answer box or a side question, it had slid to the left.
+
 ## 0.66.2
 
 - **In Chinese, Review's line under the drill box now names 课程工坊** (或者让课程工坊做) instead of the English "Studio", as everywhere else in the app.

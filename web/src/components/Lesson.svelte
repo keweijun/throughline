@@ -4,6 +4,9 @@
   import { markdown, RENDERED } from '../lib/markdown';
   import { mark, clear, annotationPassage } from '../lib/highlight';
   import { lessonStatus } from '../lib/format';
+  import { fold } from '../lib/motion';
+  import { scrollStage, stageHeight, stageOffset, stageScroll } from '../lib/stage';
+  import { prefersReducedMotion } from 'svelte/motion';
   import type { Turn } from '../lib/types';
   import TurnControls from './TurnControls.svelte';
   import CheckQuestion from './CheckQuestion.svelte';
@@ -21,6 +24,12 @@
   const units = $derived([...new Set(lessons.map((l) => app.stepOf(l.id)?.lesson.id ?? l.id))]);
   const number = $derived(units.indexOf(step?.lesson.id ?? turn.id) + 1);
   const planned = $derived(step ? step.lesson.steps.slice(step.number) : []);
+  // The teacher plans the steps in the first step's reply; until it ends, the lesson holds one placeholder step named
+  // after the section, so the first step is not given a count or a title that would change under the learner.
+  const unplanned = $derived(!!step && step.number === 1 && step.lesson.steps.length === 1 && turn.status === 'running');
+  const position = $derived(
+    !step ? '' : unplanned ? t('Step {number}', { number: 1 }) : t('Step {number} of {total}', { number: step.number, total: step.lesson.steps.length }),
+  );
   // A section's lesson goes on only at the learner's position; a section they are previewing shows it read-only, and so
   // does a chapter recap from before key points replaced them (ADR 0024). A lesson a New lesson replaced (ADR 0023) is
   // kept only to read.
@@ -37,11 +46,27 @@
     entry?.check && turn.status === 'completed' && (entry.answer || (!replaced && !planned.some((s) => s.turn_id))) ? entry.check : null,
   );
 
+  // Continuing folds away what closes this step (the plan and Continue, an unanswered check), then brings the next
+  // step up to where the reading starts.
+  let revealing = false;
+
   async function next() {
     if (!step || continuing || !continues || app.runningLesson) return;
-    continuing = true;
-    await app.continueLesson(step.lesson.id);
+    continuing = revealing = true;
+    if (!(await app.continueLesson(step.lesson.id))) revealing = false;
     continuing = false;
+  }
+
+  function reveal() {
+    if (!revealing || !step) return;
+    revealing = false;
+    const id = step.lesson.steps[step.number]?.turn_id;
+    const element = id ? document.getElementById(`turn-${id}`) : null;
+    if (!element) return;
+    // Scrolled no further than the page goes, and only down: a step already near the top of the view stays put.
+    const top = stageOffset(element.getBoundingClientRect().top) - parseFloat(getComputedStyle(element).scrollMarginTop || '0');
+    if (top - stageScroll() < stageHeight() / 3) return;
+    scrollStage(top, prefersReducedMotion.current ? 'instant' : 'smooth');
   }
   const asked = $derived(
     (app.state?.questions ?? []).filter((q) => q.selection && (q.selected_turn_id ?? q.main_turn_id) === turn.id),
@@ -103,15 +128,15 @@
   id="turn-{turn.id}"
   data-turn-id={turn.id}
   aria-label={turn.id.startsWith('recap:') ? t("Chapter recap")
-    : step ? t('Step {number} of {total}', { number: step.number, total: step.lesson.steps.length })
+    : step ? position
     : units.length > 1 ? t('Lesson {number}', { number }) : t('Lesson')}
 >
   <div class="meta">
     {#if turn.id.startsWith('recap:')}<span class="number">{t("Chapter recap")}</span>
     {:else if units.length > 1}<span class="number">{t('Lesson {number}', { number })}</span>{/if}
     {#if step}
-      <span class="number step-position">{t('Step {number} of {total}', { number: step.number, total: step.lesson.steps.length })}</span>
-      <span class="step-title">{step.lesson.steps[step.number - 1].title}</span>
+      <span class="number step-position">{position}</span>
+      {#if !unplanned}<span class="step-title">{step.lesson.steps[step.number - 1].title}</span>{/if}
       {#if step.lesson.steps[step.number - 1].added}<span class="chip chip-accent">{t("Added step")}</span>{/if}
     {/if}
     {#if turn.status === 'running'}
@@ -188,11 +213,13 @@
   {/if}
 
   {#if check && step && entry}
-    <CheckQuestion lessonId={step.lesson.id} turnId={turn.id} {check} answer={entry.answer} more={planned.length > 0} oncorrect={next} />
+    <div class="check-slot" out:fold>
+      <CheckQuestion lessonId={step.lesson.id} turnId={turn.id} {check} answer={entry.answer} more={planned.length > 0} oncorrect={next} />
+    </div>
   {/if}
 
   {#if continues}
-    <div class="next" role="group" aria-label={t("Next step")}>
+    <div class="next" role="group" aria-label={t("Next step")} out:fold onoutroend={reveal}>
       <ol class="plan" start={step!.number + 1}>
         {#each planned as item}
           <li>{item.title}{#if item.added} <span class="chip chip-accent">{t("Added step")}</span>{/if}</li>
@@ -350,7 +377,8 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.6rem;
-    min-height: 0;
+    /* As tall as the Pause button, so the text does not move up when the step finishes and the button goes. */
+    min-height: 1.85rem;
     margin-bottom: 0.75rem;
     font-size: var(--step--1);
     color: var(--pencil);
@@ -365,7 +393,13 @@
   }
 
   .step-title {
+    animation: enter-fade var(--settle) ease;
     color: var(--ink-soft);
+  }
+
+  /* Holds the check's own margin inside it, so folding it away starts from the height it has. */
+  .check-slot {
+    display: flow-root;
   }
 
   /* The steps still to come on the left, Continue at the bottom right, where the eye ends up after reading them. */
@@ -419,12 +453,19 @@
     font-size: var(--step-0);
   }
 
+  /* Set like the lesson's first line, which takes its place: the step does not change height when the text starts. */
   .waiting {
     animation: enter-fade var(--settle) ease;
     font-family: var(--serif);
     font-style: italic;
     color: var(--pencil);
     font-size: var(--reading);
+    line-height: 1.72;
+  }
+
+  /* The first words fade in where the waiting line was rather than replacing it at once. */
+  .lesson-body {
+    animation: enter-fade var(--settle) ease;
   }
 
   .attempts {

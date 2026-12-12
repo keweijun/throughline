@@ -6,7 +6,7 @@
   import { highlights, annotationPassage } from '../lib/highlight';
   import { ANSWER, type Answer } from '../lib/python-cell';
   import { evidenceLabel, helpLabels, partLabels, partStatuses, solved as isSolved } from '../lib/format';
-  import type { SkipReason, Task } from '../lib/types';
+  import type { PracticeJob, SkipReason, Task } from '../lib/types';
   import AttachedImages from './AttachedImages.svelte';
   import SuggestedMemory from './SuggestedMemory.svelte';
   import Composer from './Composer.svelte';
@@ -60,12 +60,14 @@
   }
 
   const jobs = $derived((app.state?.practice.jobs ?? []).filter((j) => j.task_id === task.id));
-  const working = $derived(jobs.some((j) => app.isRunning(j.id)));
+  const running = $derived(jobs.find((j) => app.isRunning(j.id)));
+  const working = $derived(!!running);
   // Preferences suggested in feedback on this exercise; one suggested from repeated skips is asked in Practice.
   const suggestions = $derived(app.suggestedBy(jobs.map((j) => j.id)));
   const latestJob = $derived([...jobs].sort((a, b) => (app.turn(a.id)?.started_at ?? 0) - (app.turn(b.id)?.started_at ?? 0)).at(-1));
   const latestTurn = $derived(latestJob ? app.turn(latestJob.id) : undefined);
-  const failedJob = $derived(latestJob && (latestJob.error || (latestTurn && ['failed', 'interrupted', 'paused'].includes(latestTurn.status))) ? latestJob : undefined);
+  // A request the learner stopped is withdrawn, not failed: what was sent is back in the box.
+  const failedJob = $derived(latestJob && !latestJob.withdrawn_at && (latestJob.error || (latestTurn && ['failed', 'interrupted', 'paused'].includes(latestTurn.status))) ? latestJob : undefined);
   const submittedJob = $derived(latestJob?.action === 'assess' && (!latestJob.processed || latestJob.error) ? latestJob : undefined);
   const submittedQuestion = $derived(latestJob?.action === 'ask' && (!latestJob.processed || latestJob.error) ? latestJob : undefined);
   const lastAssessment = $derived(task.history.filter((h) => h.action === 'assess').at(-1));
@@ -123,6 +125,23 @@
     // Keep anything typed or attached while the answer was being sent.
     if (result && action === 'assess' && app.drafts.get(key) === submitted) app.drafts.set(key, '');
     if (result && action === 'assess' && JSON.stringify(app.drafts.images(key)) === JSON.stringify(attached)) app.drafts.setImages(key, []);
+  }
+
+  // Stop takes back what was sent while the teacher is still replying, such as an answer sent too soon: nothing is
+  // recorded, and the answer or question goes back into the box to finish, unless something was written there meanwhile.
+  async function stop(job: PracticeJob) {
+    if (busy) return;
+    busy = true;
+    const result = await app.act(() => api.post(`/api/practice/jobs/${encodeURIComponent(job.id)}/stop`));
+    busy = false;
+    if (!result || (job.action !== 'assess' && job.action !== 'ask')) return;
+    const key = job.action === 'ask' ? askKey : draftKey;
+    if (!app.drafts.get(key).trim() && !app.drafts.images(key).length) {
+      app.drafts.set(key, (job.action === 'ask' ? job.question : job.answer) ?? '');
+      app.drafts.setImages(key, job.images ?? []);
+    }
+    asking = job.action === 'ask';
+    requestAnimationFrame(() => document.getElementById(inputId)?.focus());
   }
 
   function restoreSubmitted() {
@@ -313,7 +332,10 @@
   {/if}
 
   {#if working}
-    <p class="working"><span class="chip"><span class="live-dot"></span>{t("The teacher is responding")}</span></p>
+    <p class="working">
+      <span class="chip"><span class="live-dot"></span>{t("The teacher is responding")}</span>
+      {#if running}<button class="btn btn-quiet btn-small" disabled={busy} onclick={() => stop(running)}>{t("Stop")}</button>{/if}
+    </p>
   {:else}
     {#if failedJob}
       <p class="problem">{t("The last request did not finish:")} {diagnostic(failedJob.error ?? latestTurn?.error ?? t("The response was interrupted. Please try again."))}</p>
@@ -328,11 +350,8 @@
       </div>
     {:else}
     {#snippet askingAbout()}{t("Question about this exercise · never graded")}{/snippet}
-    <!-- An answer is worked over several lines and recorded once checked, so Enter stays a line break there and
-         Ctrl+Enter checks it; a question about the exercise sends with Enter, as every other question does. -->
     <Composer
       id={inputId}
-      enterSends={asking}
       value={asking ? question : answer}
       onvalue={(value) => app.drafts.set(asking ? askKey : draftKey, value)}
       label={asking ? t("Question about this exercise") : t("Exercise answer")}
@@ -646,6 +665,13 @@
     animation: enter-rise var(--settle) var(--ease-out);
     font-size: var(--step-0);
     color: var(--danger);
+  }
+
+  .working {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
   }
 
   .working,

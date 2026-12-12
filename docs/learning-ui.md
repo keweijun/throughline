@@ -33,7 +33,7 @@ The teacher is the Codex CLI on this computer. In **Settings**, under Teacher, c
 
 ## Keyboard shortcuts
 
-In a writing box, Enter sends and Shift+Enter starts a new line; in an exercise or review answer, Enter starts a new line and Ctrl+Enter (⌘ Enter on a Mac) checks it. Ctrl+Enter sends from any box.
+In every writing box, exercise and review answers included, Enter sends and Shift+Enter starts a new line, as in Codex; Ctrl+Enter (⌘ Enter on a Mac) sends too. An answer or a question about an exercise sent too soon can be taken back with **Stop** while the teacher is still replying: nothing is recorded, and it is back in the box to finish.
 
 `c` continue the lesson · `/` ask a side question · `[` and `]` previous and next section · `s` show or hide the source reader · `n` show or hide your notes · `d` show or hide Studio · `r` fold or unfold the route · `?` open Help: what you can do by level, with "Show me" to point at each control, and these shortcuts · `Esc` close the route drawer, the side panel when it covers the lesson, or **Your courses** back to the open course.
 

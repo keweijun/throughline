@@ -208,6 +208,8 @@ export type PracticeJob = {
   variant_of?: string;
   processed?: boolean;
   error?: string;
+  /** The learner stopped it before the teacher's reply was recorded: nothing was recorded, and what was sent went back to the box. */
+  withdrawn_at?: number;
 };
 
 export type PreparationJob = {

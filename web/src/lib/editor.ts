@@ -205,10 +205,8 @@ export type EditorOptions = {
   /** The height it starts at, in lines; it grows with the text up to the CSS max-height, then scrolls. */
   rows?: number;
   onchange: (value: string) => void;
+  /** Enter sends and Shift+Enter starts a new line, as in Codex and chat apps; Ctrl+Enter sends too. */
   onsend: () => void;
-  /** Enter sends and Shift+Enter starts a new line, as in Codex and chat apps; false where Enter must stay a line break,
-   * as in an exercise answer, worked over several lines and recorded once checked. Ctrl+Enter sends either way. */
-  enterSends?: boolean;
   oncancel?: () => void;
   /** Pasted content; return true when it was taken, such as images being attached. */
   onpaste?: (event: ClipboardEvent) => boolean;
@@ -309,7 +307,7 @@ function extensions(options: () => EditorOptions, placeholder: Compartment): Ext
         { key: 'Mod-Enter', run: () => (options().onsend(), true) },
         // Set after the completion list's own keys, so Enter on an open list still takes a suggestion; an input method
         // that is composing (Chinese, say) keeps its Enter too.
-        { key: 'Enter', run: (view) => (options().enterSends && !view.composing ? (options().onsend(), true) : false) },
+        { key: 'Enter', run: (view) => (!view.composing ? (options().onsend(), true) : false) },
         { key: 'Shift-Enter', run: insertNewlineAndIndent },
         { key: 'Tab', run: acceptCompletion },
       ]),

@@ -39,7 +39,7 @@
     <ul>
       {#each preferences as entry (entry.id)}
         <li class="item">
-          <div class="text prose" use:markdown={{ language: locale.language, text: entry.text }}></div>
+          <div class="text prose" use:markdown={{ passage: false, language: locale.language, text: entry.text }}></div>
           {#if confirming !== entry.id}
             <button class="remove" aria-label={t('Delete')} title={t('Delete')} onclick={() => (confirming = entry.id)}>
               <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>

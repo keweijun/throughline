@@ -264,7 +264,16 @@ export function hasMath(text: string) {
   return [...text.matchAll(MATH)].some((match) => match[2] !== undefined);
 }
 
+/** Which elements are passage areas (ADR 0029): one declared with `use:passage`, a lesson or a source page. */
+export const PASSAGE_AREAS = '[data-passage], .lesson-body, [data-source-label]';
+
 export type MarkdownOptions = {
+  /**
+   * Whether this is teaching text in a passage area, which the learner can select to ask about (and, where it has a place
+   * to keep them, highlight and note), or text that offers none: their own writing, the app's, or a preview of text shown
+   * in full elsewhere (ADR 0029). Required, so that new text says which it is.
+   */
+  passage: boolean;
   language?: Language;
   text: string;
   breaks?: boolean;
@@ -313,6 +322,10 @@ export function markdown(node: HTMLElement, options: MarkdownOptions) {
   let frame = 0;
   let latest = options;
   render(node, options);
+  // Teaching text said to be in a passage area must be in one, or selecting it would offer nothing.
+  if (options.passage) requestAnimationFrame(() => {
+    if (node.isConnected && !node.closest(PASSAGE_AREAS)) throw new Error('Teaching text outside a passage area (ADR 0029): add use:passage around it');
+  });
   live.set(node, options);
   return {
     update(next: MarkdownOptions) {

@@ -191,7 +191,7 @@
 
   {#snippet target()}
     {#if thread}
-      <span aria-hidden="true">↳</span> {t("Follow-up")} · <span class="target-title" use:markdown={{ language: locale.language, text: thread.question }}></span>
+      <span aria-hidden="true">↳</span> {t("Follow-up")} · <span class="target-title" use:markdown={{ passage: false, language: locale.language, text: thread.question }}></span>
     {:else}
       {t("New question")}{#if section} · {app.concept(section)?.title}{/if}
     {/if}

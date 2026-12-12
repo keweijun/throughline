@@ -2,6 +2,7 @@
   import { locale, t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { markdown } from '../lib/markdown';
+  import { passage } from '../lib/passage.svelte';
   import type { Sheet } from '../lib/types';
   import CodexLink from './CodexLink.svelte';
   import InlineConfirm from './InlineConfirm.svelte';
@@ -19,6 +20,10 @@
   );
   const when = $derived(new Intl.DateTimeFormat(locale.language, { dateStyle: 'medium' }).format(new Date(sheet.updated_at * 1000)));
   const course = $derived(app.libraryCourse);
+  // A highlight or question here is filed under the first section the sheet covers, in route order.
+  const section = $derived(
+    sheet.scope.concept_ids?.[0] ?? app.chapters.find((c) => c.id === sheet.scope.chapter_ids?.[0])?.concept_ids[0] ?? app.state?.curriculum.route[0],
+  );
 
   // Printing shows this sheet alone: the page marks it, and the print styles hide everything else.
   function print() {
@@ -45,7 +50,7 @@
   {#if removing}
     <InlineConfirm message={t("Remove this sheet? Studio can write it again.")} confirmLabel={t("Remove")} cancelLabel={t("Keep it")} danger onconfirm={() => app.deleteSheet(sheet.id)} oncancel={() => (removing = false)} />
   {/if}
-  <div class="prose body" use:markdown={{ language: locale.language, text: sheet.markdown }}></div>
+  <div class="prose body" use:passage={{ section, anchor: { sheet_id: sheet.id } }} use:markdown={{ passage: true, language: locale.language, text: sheet.markdown }}></div>
 </article>
 
 <style>

@@ -340,3 +340,95 @@ test('a section note is written in the box at the bottom and lands at the end of
   const composer = (await page.locator('#panel-notes .composer').boundingBox())!;
   expect(list.y).toBeLessThan(composer.y);
 });
+
+test('key points can be highlighted, noted and asked about like a lesson', async ({ page, course }) => {
+  const { base, errors } = await course('chapters_browser_fixture');
+  await page.getByRole('button', { name: 'Start lesson' }).click();
+  const points = page.getByRole('region', { name: 'Key points' });
+  const statement = points.locator('.statement').first();
+  await expect(statement).toContainText('A state assigns an amplitude');
+
+  expect((await dragSelect(page, statement, 160)).trim().length).toBeGreaterThan(5);
+  await page.getByRole('button', { name: 'Highlight', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => CSS.highlights.get('mine')?.size)).toBe(1);
+  const saved = (await (await page.request.get(base + '/api/state')).json()).annotations;
+  expect(saved.map((a: { kind: string; concept_id: string; key_points?: boolean; turn_id: string | null }) => [a.kind, a.concept_id, a.key_points, a.turn_id]))
+    .toEqual([['highlight', 'state', true, null]]);
+
+  // The chapter sheet paints it too; in the Notes tab it says where it is, and Go to opens the section's points.
+  await page.reload();
+  await page.locator('#route').getByRole('button', { name: /Chapter 1 · States/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('States');
+  await expect.poll(() => page.evaluate(() => CSS.highlights.get('mine')?.size), 'painted on the chapter sheet after a reload').toBe(1);
+  await page.getByRole('button', { name: 'Notes', exact: true }).click();
+  const item = page.locator('.notes-panel .item.highlight');
+  await expect(item).toContainText('Key points');
+  await item.getByRole('button', { name: 'Go to' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What a state represents');
+  await expect(statement).toBeInViewport();
+  await expect.poll(() => page.evaluate(() => CSS.highlights.get('mine')?.size)).toBe(1);
+
+  const excerpt = (await dragSelect(page, points.locator('dd').first(), 120)).trim();
+  await page.getByRole('button', { name: 'Ask about this passage' }).click();
+  await expect(page.locator('#branch-selection')).toHaveText(excerpt);
+  await expect(page.getByRole('textbox', { name: 'Side question' })).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('a drill reply takes highlights, and Go to opens its session in Review', async ({ page, course }) => {
+  const { base, errors } = await course('review_browser_fixture');
+  await page.getByRole('button', { name: /^Review/ }).click();
+  await page.getByRole('button', { name: 'Drill me' }).click();
+  const reply = page.getByRole('region', { name: 'Drill session' }).locator('.reply').first();
+  await expect(reply).toContainText('Two quick ones.');
+  expect((await dragSelect(page, reply, 400)).trim()).toContain('quick');
+  await page.getByRole('button', { name: 'Highlight', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => CSS.highlights.get('mine')?.size)).toBe(1);
+  const [saved] = (await (await page.request.get(base + '/api/state')).json()).annotations;
+  expect(saved.turn_id).toBeTruthy();
+
+  await page.getByRole('button', { name: 'Review home' }).click();
+  await expect(reply).toHaveCount(0);
+  await page.getByRole('button', { name: 'Notes', exact: true }).click();
+  const item = page.locator('.notes-panel .item.highlight');
+  await expect(item).toContainText('Drill session');
+  await item.getByRole('button', { name: 'Go to' }).click();
+  await expect(reply).toBeVisible();
+  await expect.poll(() => page.evaluate(() => CSS.highlights.get('mine')?.size)).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('a sheet in Review takes highlights and notes, filed under the section it covers', async ({ page, course }) => {
+  await page.route(/\/api\/studio\/activity/, (route) => route.fulfill({ json: { running: [], waiting: [] } }));
+  const { base, errors } = await course('studio_review_browser_fixture');
+  await page.getByRole('button', { name: /^Review/ }).click();
+  await page.getByRole('region', { name: 'Sessions' }).getByRole('button', { name: /Everything studied/ }).click();
+  await page.getByRole('navigation', { name: 'Ways to review' }).getByRole('button', { name: 'Formula sheet: States' }).click();
+  const body = page.getByRole('article', { name: 'Formula sheet: States' }).locator('.body');
+  const line = body.locator('p').filter({ hasText: 'unchanged by a global phase' });
+  expect((await dragSelect(page, line, 400)).trim()).toContain('unchanged');
+  await page.getByRole('button', { name: 'Note', exact: true }).click();
+  const box = page.getByRole('textbox', { name: 'Note on this passage' });
+  await box.fill('On the exam sheet');
+  await box.press('Control+Enter');
+  await expect.poll(() => page.evaluate(() => CSS.highlights.get('mine')?.size)).toBe(1);
+  const [saved] = (await (await page.request.get(base + '/api/state')).json()).annotations;
+  // A sheet on a chapter files its highlights under the chapter's first section.
+  expect([saved.sheet_id, saved.concept_id]).toEqual(['formulas-states', 'state']);
+  await expect(page.locator('.notes-panel .item.highlight')).toContainText('Formula sheet: States');
+  expect(errors).toEqual([]);
+});
+
+test("the chapter sheet's paragraph can be asked about but not highlighted", async ({ page, course }) => {
+  const { errors } = await course('chapters_browser_fixture');
+  await page.getByRole('button', { name: 'Start lesson' }).click();
+  await page.getByRole('button', { name: 'Enter next section' }).click();
+  await page.getByRole('button', { name: 'Start lesson' }).click();
+  await page.getByRole('button', { name: 'End of chapter: key points and drill →' }).click();
+  const paragraph = page.locator('.connection');
+  await expect(paragraph).toContainText('superposition combines states into new ones', { timeout: 10_000 });
+  await dragSelect(page, paragraph, 160);
+  await expect(page.getByRole('button', { name: 'Ask about this passage' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Highlight', exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

@@ -1,7 +1,7 @@
 <script lang="ts">
     import { panelCoversLesson } from '../lib/media';
   import { fold } from '../lib/motion';
-  import { highlights, annotationPassage } from '../lib/highlight';
+  import { passage } from '../lib/passage.svelte';
   import { locale, t } from '../lib/i18n.svelte';
 
   import { api } from '../lib/api';
@@ -82,7 +82,6 @@
   // The learner's own highlights and notes on this thread's answers.
   const threadTurns = $derived(new Set(questionTurnIds(question)));
   const mine = $derived((app.state?.annotations ?? []).filter((a) => a.turn_id && threadTurns.has(a.turn_id)));
-  const passages = (turnId: string) => mine.filter((a) => a.turn_id === turnId).map(annotationPassage);
   const noted = $derived(mine.filter((a) => a.note));
 
   // A long list stays scannable: each thread shows a one-line summary until it is opened.
@@ -102,7 +101,7 @@
 <!-- Every question the learner asks reads the same way, quote first, so a follow-up looks like the question that opened the thread. -->
 {#snippet answered(turn: Turn)}
   {#if turn.text}
-    <div class="prose answer" data-question-answer data-turn-id={turn.id} use:highlights={{ passages: passages(turn.id), text: turn.text }} use:markdown={{ language: locale.language, text: turn.text, refs: turn.source_refs, onSource: (r) => app.openSource(r), streaming: turn.status === 'running' }}></div>
+    <div class="prose answer" data-turn-id={turn.id} use:passage={{ section: turn.concept_id, anchor: { turn_id: turn.id } }} use:markdown={{ passage: true, language: locale.language, text: turn.text, refs: turn.source_refs, onSource: (r) => app.openSource(r), streaming: turn.status === 'running' }}></div>
   {/if}
   {#if turn.status !== 'completed'}
     <div class="state">
@@ -128,8 +127,8 @@
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="summary" onclick={() => (open = true)}>
       <div class="asked">
-        {#if open && question.selection}<blockquote class="prose asked-passage" use:markdown={{ language: locale.language, text: question.selection }}></blockquote>{/if}
-        <div class="prose title" role="heading" aria-level="4" aria-label={question.question} use:markdown={{ language: locale.language, text: question.question }}></div>
+        {#if open && question.selection}<blockquote class="prose asked-passage" use:markdown={{ passage: false, language: locale.language, text: question.selection }}></blockquote>{/if}
+        <div class="prose title" role="heading" aria-level="4" aria-label={question.question} use:markdown={{ passage: false, language: locale.language, text: question.question }}></div>
         {#if open}<AttachedImages images={question.images ?? []} small />{/if}
       </div>
       <p class="meta">
@@ -151,7 +150,7 @@
   <div class="pin">
     {#if away}
       <button class="pin-bar" onclick={backToQuestion} title={t("Back to the question")}>
-        <span class="pin-title" use:markdown={{ language: locale.language, text: question.question }}></span>
+        <span class="pin-title" use:markdown={{ passage: false, language: locale.language, text: question.question }}></span>
       </button>
     {/if}
   </div>
@@ -191,7 +190,7 @@
         {/if}
       </p>
       {#if supplement.text}
-        <div class="prose" data-question-answer data-turn-id={supplement.id} use:highlights={{ passages: passages(supplement.id), text: supplement.text }} use:markdown={{ language: locale.language, text: supplement.text, refs: supplement.source_refs, onSource: (r) => app.openSource(r), streaming: supplement.status === 'running' }}></div>
+        <div class="prose" data-turn-id={supplement.id} use:passage={{ section: supplement.concept_id, anchor: { turn_id: supplement.id } }} use:markdown={{ passage: true, language: locale.language, text: supplement.text, refs: supplement.source_refs, onSource: (r) => app.openSource(r), streaming: supplement.status === 'running' }}></div>
       {/if}
       <TurnControls turn={supplement} pauseLabel={t("Pause supplement")} regenerateLabel={t("Regenerate supplement")} />
     </section>
@@ -201,8 +200,8 @@
     {@const turn = app.turn(item.turn_id)}
     <section class="reply">
       <div class="asked">
-        {#if item.selection}<blockquote class="prose asked-passage" use:markdown={{ language: locale.language, text: item.selection }}></blockquote>{/if}
-        <div class="prose title" use:markdown={{ language: locale.language, text: item.question }}></div>
+        {#if item.selection}<blockquote class="prose asked-passage" use:markdown={{ passage: false, language: locale.language, text: item.selection }}></blockquote>{/if}
+        <div class="prose title" use:markdown={{ passage: false, language: locale.language, text: item.question }}></div>
         <AttachedImages images={item.images ?? []} small />
       </div>
       {#if turn}

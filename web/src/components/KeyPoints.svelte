@@ -2,6 +2,7 @@
   import { locale, t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { markdown } from '../lib/markdown';
+  import { passage } from '../lib/passage.svelte';
   import type { KeyPoint, SectionKeyPoints } from '../lib/types';
   import CodexLink from './CodexLink.svelte';
 
@@ -14,7 +15,7 @@
 
   const concept = $derived(app.concept(value.concept_id));
   const course = $derived(app.libraryCourse);
-  const md = (text: string, point?: KeyPoint) => ({ language: locale.language, text, refs: point?.source_refs ?? [], onSource: (r: KeyPoint['source_refs'][number]) => app.openSource(r) });
+  const md = (text: string, point?: KeyPoint) => ({ passage: true, language: locale.language, text, refs: point?.source_refs ?? [], onSource: (r: KeyPoint['source_refs'][number]) => app.openSource(r) });
   // The citations a point links, written as the lesson writes them, so they peek and open like the lesson's own.
   const cited = (point: KeyPoint) => point.source_refs.map((r) => `[Source ${r.source_id} / ${r.unit_id}]`).join(' ');
 
@@ -40,7 +41,7 @@
       {/if}
     </header>
   {/if}
-  <ol>
+  <ol data-key-points={value.concept_id} use:passage={{ section: value.concept_id, anchor: { key_points: true } }}>
     {#each value.points as point, index (index)}
       {@const where = taughtIn(point)}
       <li>

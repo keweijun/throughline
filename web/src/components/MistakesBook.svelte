@@ -12,7 +12,7 @@
 
   const open = $derived(entries.filter((e) => !e.right_at));
   const right = $derived(entries.filter((e) => e.right_at));
-  const md = (text: string) => ({ language: locale.language, text });
+  const md = (text: string) => ({ passage: false, language: locale.language, text });
   const date = (at: number | null) => (at ? new Intl.DateTimeFormat(locale.language, { dateStyle: 'medium' }).format(new Date(at * 1000)) : '');
   const kinds = { exercise: "Exercise", quiz: "Chapter quiz", review: "Review question", check: "Check questions" } as const;
   const sections = (entry: Mistake) => entry.concept_ids.map((id) => app.concept(id)?.title ?? id).join(', ');

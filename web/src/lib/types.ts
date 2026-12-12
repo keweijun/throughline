@@ -39,7 +39,7 @@ export type Position = {
 export type TurnStatus = 'running' | 'completed' | 'paused' | 'interrupted' | 'failed';
 
 /** A turn's channel, as `CHANNELS` in throughline/streaming.py: the learner's own requests, then background work. */
-export type Channel = 'mainline' | 'sidequestion' | 'practice' | 'prepared_step' | 'preparation' | 'build' | 'consolidation' | 'memory';
+export type Channel = 'mainline' | 'sidequestion' | 'practice' | 'prepared_step' | 'preparation' | 'build' | 'consolidation' | 'memory' | 'drill';
 
 /** Why an exercise was skipped, as practice.SKIP_REASONS (ADR 0011). */
 export type SkipReason = 'too_easy' | 'too_tedious' | 'not_relevant';
@@ -497,6 +497,10 @@ export type Annotation = {
   turn_id: string | null;
   task_id?: string | null;
   source: AnnotationSource | null;
+  /** In the section's key points, which have no lesson of their own; the passage is found in its current points. */
+  key_points?: boolean;
+  /** In a sheet Studio wrote for Review. */
+  sheet_id?: string;
   passage: string;
   /** Which repeat of the passage in its lesson, answer or exercise; missing means the first. */
   occurrence?: number;

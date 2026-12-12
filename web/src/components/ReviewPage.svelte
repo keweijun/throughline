@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { passage } from '../lib/passage.svelte';
   import { t, type MessageKey } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { markdown } from '../lib/markdown';
@@ -235,7 +236,7 @@
               <button class="tile" onclick={() => app.showReviewView('points')}>
                 <span class="tile-name">{t("Key points")}</span>
                 {#if glimpse}
-                  <span class="glimpse" use:markdown={{ language: locale.language, text: glimpse }}></span>
+                  <span class="glimpse" use:markdown={{ passage: false, language: locale.language, text: glimpse }}></span>
                   <span class="tile-foot">{pointChapters}</span>
                 {:else}<span class="glimpse">{t("Once you finish a lesson")}</span>{/if}
               </button>
@@ -244,7 +245,7 @@
               <button class="tile" onclick={() => app.showReviewView('mistakes')}>
                 <span class="tile-name">{t("Mistakes")}</span>
                 {#if latestMiss}
-                  <span class="glimpse" use:markdown={{ language: locale.language, text: latestMiss.question }}></span>
+                  <span class="glimpse" use:markdown={{ passage: false, language: locale.language, text: latestMiss.question }}></span>
                   <span class="tile-foot">{t("Missed {when}", { when: ago(latestMiss.last_missed_at, now) })} · {titles(latestMiss.concept_ids)}</span>
                 {:else}<span class="glimpse">{t("Nothing missed yet")}</span>{/if}
               </button>
@@ -254,7 +255,7 @@
                 <button class="tile" onclick={() => app.showReviewView('sheets', sheet.id)}>
                   <span class="tile-name">{sheet.title}</span>
                   <!-- The top of the sheet, small, as a page seen from a step back. -->
-                  <span class="glimpse page-glimpse" use:markdown={{ language: locale.language, text: sheet.markdown }}></span>
+                  <span class="glimpse page-glimpse" use:markdown={{ passage: false, language: locale.language, text: sheet.markdown }}></span>
                 </button>
               </li>
             {/each}
@@ -359,7 +360,7 @@
                 {@const sheet = app.chapterSheet(chapter.id)}
                 <section class="chapter" aria-label={chapter.title}>
                   {#if app.chapters.length > 1}<h3 class="chapter-title">{chapter.title}</h3>{/if}
-                  {#if sheet && ids.length > 1}<div class="prose connection" use:markdown={{ language: locale.language, text: sheet.connection }}></div>{/if}
+                  {#if sheet && ids.length > 1}<div class="prose connection" use:passage={{ anchor: null }} use:markdown={{ passage: true, language: locale.language, text: sheet.connection }}></div>{/if}
                   <div class="points">
                     {#each ids as id (id)}
                       <KeyPoints value={app.keyPoints(id)!} section ontest={(point) => test(point, id)} />

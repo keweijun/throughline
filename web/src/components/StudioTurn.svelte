@@ -247,7 +247,7 @@
 
 {#snippet message(item: Extract<StudioItem, { type: 'agentMessage' }>)}
   {#if item.text}
-    <div class="prose said-by-codex" class:commentary={item.phase === 'commentary' && item !== answer} use:markdown={{ language: locale.language, text: item.text, onFile: openFile }}></div>
+    <div class="prose said-by-codex" class:commentary={item.phase === 'commentary' && item !== answer} use:markdown={{ passage: false, language: locale.language, text: item.text, onFile: openFile }}></div>
   {/if}
   {#if item.questions?.length}
     <StudioQuestions item={item.id} questions={item.questions} current={last} />
@@ -277,7 +277,7 @@
   {:else if row.item.type === 'contextCompaction'}
     <p class="compacted">{t("Earlier messages were summarized to make room")}</p>
   {:else if row.item.type === 'plan'}
-    <div class="prose plan-text" use:markdown={{ language: locale.language, text: (row.item as { text: string }).text, onFile: openFile }}></div>
+    <div class="prose plan-text" use:markdown={{ passage: false, language: locale.language, text: (row.item as { text: string }).text, onFile: openFile }}></div>
   {/if}
 {/snippet}
 

@@ -35,6 +35,24 @@ class PreparationState(unittest.TestCase):
             with self.assertRaises(OperationError) as caught: op(op='preparation.use',id='missing',turn_id='t')
             self.assertEqual(caught.exception.code,'unknown_preparation')
 
+    def test_material_nobody_read_waits_for_its_section_and_a_taught_section_is_not_prepared_again(self):
+        with tempfile.TemporaryDirectory() as path:
+            def op(**kw): return execute(path,kw)
+            op(op='course.init',title='Physics')
+            op(op='curriculum.save',concepts=[{'id':c,'title':c} for c in 'abcd'],route=['a','b','c','d'],coverage=[])
+            op(op='mainline.enter',request_id='enter',concept_id='b',goal='B',next_step='explain')
+            taught(path,'b')
+            op(op='preparation.enqueue',id='prep')
+            op(op='stream.start',id='prep',concept_id='c',prompt='Internal',channel='preparation',record_user=False)
+            op(op='stream.event',id='prep',attempt=1,sequence=1,kind='final',text='Prepared')
+            op(op='stream.event',id='prep',attempt=1,sequence=2,kind='complete')
+            op(op='mainline.enter',request_id='back',concept_id='a',goal='A',next_step='explain')
+            taught(path,'a')
+            self.assertIsNone(op(op='preparation.view')['next_concept_id'],'b was taught: it opens on its lessons')
+            self.assertEqual(op(op='preparation.view',concept_id='c')['ready']['id'],'prep','unread material waits while the learner is away')
+            op(op='mainline.enter',request_id='return',concept_id='c',goal='C',next_step='explain')
+            self.assertEqual(op(op='preparation.view',concept_id='c')['ready']['content'],'Prepared','and is there when they arrive')
+
     def test_preparation_is_internal_and_ready_does_not_change_learning(self):
         with tempfile.TemporaryDirectory() as path:
             def op(**kw): return execute(path,kw)

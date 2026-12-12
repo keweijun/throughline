@@ -3,7 +3,7 @@
   import { api } from '../lib/api';
   import { app } from '../lib/store.svelte';
   import { markdown, labelFor } from '../lib/markdown';
-  import { highlights, annotationPassage } from '../lib/highlight';
+  import { passage } from '../lib/passage.svelte';
   import { ANSWER, type Answer } from '../lib/python-cell';
   import { evidenceLabel, helpLabels, partLabels, partStatuses, solved as isSolved } from '../lib/format';
   import type { SkipReason, Task } from '../lib/types';
@@ -16,7 +16,6 @@
   let { task, number, showSection = false }: { task: Task; number?: number; showSection?: boolean } = $props();
 
   const mine = $derived((app.state?.annotations ?? []).filter((a) => a.task_id === task.id));
-  const passages = $derived(mine.map(annotationPassage));
   const noted = $derived(mine.filter((a) => a.note));
 
   // The answer is kept as a draft, so it survives moving to another section and back.
@@ -217,7 +216,7 @@
     {/if}
   </header>
 
-  <div class="prose question" data-exercise={task.id} data-section={task.concept_id} use:highlights={{ passages, text: task.question }} use:markdown={{ language: locale.language, text: task.question, breaks: true, refs: task.source_refs, onSource: (r) => app.openSource(r) }}></div>
+  <div class="prose question" data-exercise={task.id} use:passage={{ section: task.concept_id, anchor: { task_id: task.id } }} use:markdown={{ passage: true, language: locale.language, text: task.question, breaks: true, refs: task.source_refs, onSource: (r) => app.openSource(r) }}></div>
   {#if homework}
     <div class="homework">
       <p>{t('{part}, a part of {question}', { part: homework.question!, question: homework.part_of! })}</p>
@@ -267,21 +266,21 @@
           {#if entry.question}
             <section class="your-answer" aria-label={t("Your question")}>
               <p class="answer-label">{t("Your question")}</p>
-              <div class="prose" use:markdown={{ language: locale.language, text: entry.question, breaks: true }}></div>
+              <div class="prose" use:markdown={{ passage: false, language: locale.language, text: entry.question, breaks: true }}></div>
               <AttachedImages images={entry.images ?? []} />
             </section>
           {/if}
           {#if entry.action !== 'ask' && (entry.answer || entry.images?.length)}
             <section class="your-answer" aria-label={t("Your answer")}>
               <p class="answer-label">{t("Your answer")}</p>
-              {#if entry.answer}<div class="prose" use:markdown={{ language: locale.language, text: entry.answer, breaks: true }}></div>{/if}
+              {#if entry.answer}<div class="prose" use:markdown={{ passage: false, language: locale.language, text: entry.answer, breaks: true }}></div>{/if}
               <AttachedImages images={entry.images ?? []} />
             </section>
           {/if}
           <section class="teacher-feedback" aria-label={entry.action === 'ask' ? t("Teacher's answer") : t("Teacher feedback")}>
             <!-- The summary already names feedback and help; only an answer needs telling apart from the question above it. -->
             {#if entry.action === 'ask'}<p class="answer-label">{t("Teacher's answer")}</p>{/if}
-            <div class="prose feedback" data-exercise={task.id} data-section={task.concept_id} use:highlights={{ passages, text: entry.feedback }} use:markdown={{ language: locale.language, text: entry.feedback, refs: task.source_refs, onSource: (r) => app.openSource(r) }}></div>
+            <div class="prose feedback" data-exercise={task.id} use:passage={{ section: task.concept_id, anchor: { task_id: task.id } }} use:markdown={{ passage: true, language: locale.language, text: entry.feedback, refs: task.source_refs, onSource: (r) => app.openSource(r) }}></div>
           </section>
         </details>
       {/each}
@@ -293,7 +292,7 @@
   {#if submittedJob}
     <section class="your-answer submitted-answer" aria-label={t("Submitted answer")}>
       <p class="answer-label">{t("Submitted answer")}</p>
-      {#if submittedJob.answer}<div class="prose" use:markdown={{ language: locale.language, text: submittedJob.answer, breaks: true }}></div>{/if}
+      {#if submittedJob.answer}<div class="prose" use:markdown={{ passage: false, language: locale.language, text: submittedJob.answer, breaks: true }}></div>{/if}
       <AttachedImages images={submittedJob.images ?? []} />
       {#if failedJob}
         <button class="btn btn-small" onclick={restoreSubmitted}>{t("Restore submitted answer")}</button>
@@ -304,7 +303,7 @@
   {#if submittedQuestion}
     <section class="your-answer submitted-answer" aria-label={t("Your question")}>
       <p class="answer-label">{t("Your question")}</p>
-      <div class="prose" use:markdown={{ language: locale.language, text: submittedQuestion.question ?? '', breaks: true }}></div>
+      <div class="prose" use:markdown={{ passage: false, language: locale.language, text: submittedQuestion.question ?? '', breaks: true }}></div>
       <AttachedImages images={submittedQuestion.images ?? []} />
       {#if failedJob}
         <button class="btn btn-small" onclick={() => { app.drafts.set(askKey, submittedQuestion.question ?? ''); app.drafts.setImages(askKey, submittedQuestion.images ?? []); asking = true; }}>{t("Restore question")}</button>

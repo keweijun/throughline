@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { passage } from '../lib/passage.svelte';
   import { locale, t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { markdown } from '../lib/markdown';
@@ -47,7 +48,7 @@
     </p>
   {/if}
   {#if sheet}
-    <div class="prose connection" use:markdown={{ language: locale.language, text: sheet.connection }}></div>
+    <div class="prose connection" use:passage={{ anchor: null }} use:markdown={{ passage: true, language: locale.language, text: sheet.connection }}></div>
   {/if}
   {#each sections as value (value.concept_id)}
     <KeyPoints {value} section />

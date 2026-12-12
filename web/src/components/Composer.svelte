@@ -204,7 +204,7 @@
   {/if}
   {#if quote}
     <div class="quote">
-      <blockquote id={quote.id} class="prose asked-passage" use:markdown={{ language: locale.language, text: quote.text }}></blockquote>
+      <blockquote id={quote.id} class="prose asked-passage" use:markdown={{ passage: false, language: locale.language, text: quote.text }}></blockquote>
       <p class="from">
         {#if quote.source}<span>{t("From {source}", { source: quote.source })}</span>{/if}
         <button type="button" class="link" onclick={onremovequote}>{t("Remove quote")}</button>
@@ -217,7 +217,7 @@
   ></div>
   {#if math && showPreview && rendered}
     <section class="preview" aria-label={t("Preview")}>
-      <div class="prose" use:markdown={{ language: locale.language, text: rendered, breaks: true }}></div>
+      <div class="prose" use:markdown={{ passage: false, language: locale.language, text: rendered, breaks: true }}></div>
     </section>
   {/if}
   {#if images.length || uploading}

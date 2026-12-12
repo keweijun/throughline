@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { passage } from '../lib/passage.svelte';
   import { locale, t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { markdown } from '../lib/markdown';
@@ -50,10 +51,10 @@
     else if (value === check.correct && more) oncorrect?.();
   }
 
-  const md = (text: string) => ({ language: locale.language, text });
+  const md = (text: string) => ({ passage: true, language: locale.language, text });
 </script>
 
-<div class="check" role="group" aria-label={label ?? t('Check question')} data-check data-task={taskId} data-section={section}>
+<div class="check" role="group" aria-label={label ?? t('Check question')} data-check use:passage={{ section, anchor: taskId ? { task_id: taskId } : null, highlight: false }}>
   <p class="label">{label ?? t('Check question')}</p>
   <div class="prose question" use:markdown={md(check.question)}></div>
   <div class="options">

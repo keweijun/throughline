@@ -169,8 +169,10 @@ _Avoid_: Learning completed, mastered, all sources permanently valid.
 **Learner annotation**: A highlight, learner note or bookmark the learner keeps for themselves, attached to a route section and optionally to a passage or source location. The teacher does not read it (ADR 0005).
 _Avoid_: Notebook, evidence, side question, deferred item.
 
-**Highlight**: A learner annotation marking a passage in a lesson, side-question answer, exercise or source, optionally with a note.
+**Highlight**: A learner annotation marking a passage in a passage area that keeps highlights, optionally with a note.
 _Avoid_: Asked passage (a passage quoted in a side question).
+
+**Passage area**: Teaching text the learner can select to ask about, and, where it has a place to keep them, highlight and note: lessons, side-question answers, exercises, sources, key points, drill replies and sheets (ADR 0029). The learner's own writing and previews of text shown elsewhere are not passage areas.
 
 **Learner note**: Text the learner writes on a highlight or on a whole section.
 _Avoid_: Uncertainty notes in preparation material, progress note.

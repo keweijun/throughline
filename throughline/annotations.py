@@ -74,12 +74,21 @@ def save(store, request):
     passage = _text(request, 'passage', MAX_PASSAGE)
     turn_id, task_id = request.get('turn_id'), request.get('task_id')
     source = _source(request)
+    # A section's key points have no lesson of their own; a passage in them is found in the section's current points.
+    key_points = request.get('key_points')
+    if key_points not in (None, False, True):
+        raise OperationError('invalid_request', 'key_points must be true or false')
+    key_points = key_points or None
+    sheet_id = request.get('sheet_id')
+    if sheet_id is not None and (not isinstance(sheet_id, str) or store.get('sheets', sheet_id) is None):
+        raise OperationError('invalid_request', 'sheet_id must be a sheet')
     concept_id = request.get('concept_id')
-    # A lesson, side-question answer or exercise already belongs to a section, so that section wins.
+    # A lesson, side-question answer or exercise already belongs to a section, so that section wins. A drill reply and a
+    # sheet can cover several; the interface names the one to file them under.
     if turn_id is not None:
         turn = store.get('streams', turn_id) if isinstance(turn_id, str) else None
-        if not turn or turn['channel'] not in ('mainline', 'sidequestion'):
-            raise OperationError('invalid_request', 'turn_id must be a lesson or a side-question answer')
+        if not turn or turn['channel'] not in ('mainline', 'sidequestion', 'drill'):
+            raise OperationError('invalid_request', 'turn_id must be a lesson, a side-question answer or a drill reply')
         concept_id = turn.get('concept_id') or concept_id
     if task_id is not None:
         task = store.get('practice_tasks', task_id) if isinstance(task_id, str) else None
@@ -88,9 +97,11 @@ def save(store, request):
         concept_id = task['concept_id']
     concept_id = require_text({'concept_id': concept_id}, 'concept_id')
     validate_concept(store, concept_id)
-    anchors = sum(anchor is not None for anchor in (turn_id, task_id, source))
+    if key_points and store.get('key_points', concept_id) is None:
+        raise OperationError('invalid_request', 'key_points needs a section that has key points')
+    anchors = sum(anchor is not None for anchor in (turn_id, task_id, source, key_points, sheet_id))
     if kind == 'highlight' and (not passage or anchors != 1):
-        raise OperationError('invalid_request', 'A highlight needs a passage in one lesson, answer, exercise or source')
+        raise OperationError('invalid_request', 'A highlight needs a passage in one lesson, answer, drill reply, exercise, source, key points or sheet')
     if anchors > 1:
         raise OperationError('invalid_request', 'An annotation points to at most one place')
     if kind == 'note' and not note and not images:
@@ -106,6 +117,10 @@ def save(store, request):
     now = time.time()
     annotation = _with_images({'id': identifier, 'kind': kind, 'concept_id': concept_id, 'turn_id': turn_id, 'task_id': task_id, 'source': source,
                                'passage': passage, 'occurrence': occurrence, 'note': note, 'created_at': now, 'updated_at': now}, images)
+    if key_points:
+        annotation['key_points'] = True
+    if sheet_id:
+        annotation['sheet_id'] = sheet_id
     return {'annotation': store.put('annotations', identifier, annotation)}
 
 

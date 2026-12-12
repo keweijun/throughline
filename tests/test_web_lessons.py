@@ -245,8 +245,7 @@ class SteppedLessons(LessonHost):
         self.post('/api/lessons', {'id': 'one'})
         self.finish('one')
         settle(self.host)
-        self.post('/api/sections/enter', {'concept_id': 'state', 'request_id': 'away', 'then_return': True})
-        self.assertEqual(self.state()['position']['return_to'], 'wave')
+        self.post('/api/sections/enter', {'concept_id': 'state', 'request_id': 'away'})
         self.post('/api/sections/enter', {'concept_id': 'wave', 'request_id': 'back'})
         self.finish(self.proceed('two')['turn']['id'])
 
@@ -572,6 +571,17 @@ class PreparedSteps(LessonHost):
         self.assertTrue(self.lesson()['prepared'])
         self.host.practice.next_section('wave', 'next')
         self.assertNotIn('prepared', self.lesson(), 'leaving the section drops it')
+
+    def test_coming_back_to_a_lesson_with_steps_to_go_writes_its_next_step_again(self):
+        prepared = self.begin()
+        self.until(lambda: self.read(prepared)['status'] == 'completed', 'the next step is written while the learner reads')
+        self.post('/api/sections/enter', {'concept_id': 'state', 'request_id': 'away'})
+        self.assertNotIn('prepared', self.lesson(), 'leaving the section drops it')
+        self.post('/api/sections/enter', {'concept_id': 'wave', 'request_id': 'back'})
+        again = self.lesson()['prepared']
+        self.assertNotEqual(again, prepared)
+        self.until(lambda: self.read(again)['status'] == 'completed', 'coming back writes it ahead again')
+        self.assertEqual(self.proceed('two')['turn']['id'], again, 'Continue shows it')
 
     def test_continue_reveals_a_written_step_at_once(self):
         """With a model that takes DELAY seconds per step: once the next step is written while the learner reads,

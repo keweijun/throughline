@@ -13,6 +13,7 @@
   import DrillSession from './DrillSession.svelte';
   import KeyPoints from './KeyPoints.svelte';
   import StudioIntro from './StudioIntro.svelte';
+  import InlineConfirm from './InlineConfirm.svelte';
 
   let { conceptId }: { conceptId: string | null } = $props();
 
@@ -41,9 +42,22 @@
   const explanations = $derived(app.explanationsFor(conceptId));
   const bookmarked = $derived(!!app.bookmark(conceptId));
   const chapter = $derived(app.chapterOf(conceptId));
-  // Coming back after studying a section out of route order goes to where an earlier detour returns, else to where
-  // the learner is now (ADR 0006).
-  const comeBackTo = $derived(app.returnSection ?? app.currentId);
+  // Moving here while a lesson step is being written stops it, so the move is confirmed beside its button first.
+  let confirmMove = $state(false);
+  $effect(() => {
+    void conceptId;
+    confirmMove = false;
+  });
+
+  function study() {
+    if (app.moveStops) confirmMove = true;
+    else void app.enter(conceptId!);
+  }
+
+  function studyAnyway() {
+    confirmMove = false;
+    void app.enter(conceptId!);
+  }
   // A prerequisite not studied yet is named before the learner moves here, so they choose knowingly; nothing blocks it.
   const missing = $derived((concept?.prerequisites ?? []).filter((id) => !app.studied(id)).map((id) => app.concept(id)?.title ?? id));
   // The section's goal, shown inside About this section. One that only repeats the title, or the teacher's
@@ -120,18 +134,15 @@
           <strong>{app.concept(app.currentId)?.title}</strong>.
           {#if missing.length}{t("{section} builds on {titles}, which you have not studied yet.", { section: concept.title, titles: missing.join(', ') })}{/if}
         </p>
-        <!-- Studying a section never marks the ones in between: the learner says only where to go afterwards. -->
-        <div class="previewing-actions">
-          {#if conceptId === comeBackTo}
-            <button class="btn btn-small btn-primary" onclick={() => app.enter(conceptId)}>{t("Return to this section")}</button>
-          {:else}
-            <button class="btn btn-small btn-primary" onclick={() => app.enter(conceptId, true)}>
-              {t("Study this, then come back to {section}", { section: app.concept(comeBackTo)?.title ?? '' })}
-            </button>
-            <button class="btn btn-small" onclick={() => app.enter(conceptId)}>{t("Study from here")}</button>
-          {/if}
-          <button class="btn btn-small btn-quiet away" onclick={() => app.view(app.currentId!)}>{t("Back to current section")}</button>
-        </div>
+        <!-- Studying a section never marks the ones in between (ADR 0006). -->
+        {#if confirmMove && app.moveStops}
+          <InlineConfirm message={app.moveStops} confirmLabel={t("Study from here")} onconfirm={studyAnyway} oncancel={() => (confirmMove = false)} />
+        {:else}
+          <div class="previewing-actions">
+            <button class="btn btn-small btn-primary" onclick={study}>{t("Study from here")}</button>
+            <button class="btn btn-small btn-quiet away" onclick={() => app.view(app.currentId!)}>{t("Back to current section")}</button>
+          </div>
+        {/if}
       </div>
     {/if}
 
@@ -175,12 +186,6 @@
         <p class="overview loading" aria-busy="true">{t("Loading the section overview…")}</p>
       {/if}
       {#if isCurrent}
-        {#if app.returnSection}
-          <p class="detour">
-            {t("After this section, you go back to {section}.", { section: app.concept(app.returnSection)?.title ?? '' })}
-            <button class="btn btn-small" onclick={() => app.enter(app.returnSection!)}>{t("Go back now")}</button>
-          </p>
-        {/if}
         {#if position?.progress}
           <details class="left-off">
             <summary>{t("Where you left off")}</summary>
@@ -387,16 +392,6 @@
     text-wrap: balance;
   }
 
-
-  .detour {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 0.75rem;
-    margin-top: 0.9rem;
-    font-size: var(--step-0);
-    color: var(--ink-soft);
-  }
 
   .left-off {
     margin-top: 0.9rem;

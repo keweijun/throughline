@@ -338,18 +338,10 @@ class AppStore {
     return (this.state?.builds ?? []).find((b) => b.status === 'queued' || b.status === 'building');
   }
 
-  /** Where the learner comes back to after studying a section out of route order, while it is still on the route. */
-  get returnSection(): string | null {
-    const back = this.state?.position?.return_to;
-    return back && back !== this.currentId && this.routeIndex(back) >= 0 ? back : null;
-  }
-
-  /** A section the learner has gone past without a lesson there, worked out from lessons rather than stored (ADR 0006):
-   * before the position, or before the section a detour returns to. */
+  /** A section the learner has gone past without a lesson there, worked out from lessons rather than stored (ADR 0006). */
   notStudied(conceptId: string | null | undefined) {
     const index = this.routeIndex(conceptId);
-    const reach = Math.max(this.routeIndex(this.currentId), this.routeIndex(this.returnSection));
-    return index >= 0 && index < reach && conceptId !== this.currentId && conceptId !== this.returnSection && !this.hasLesson(conceptId ?? null);
+    return index >= 0 && index < this.routeIndex(this.currentId) && !this.hasLesson(conceptId ?? null);
   }
 
   routeIndex(id: string | null | undefined) {
@@ -1350,10 +1342,19 @@ class AppStore {
     return this.#move(() => api.post(`/api/chapters/${encodeURIComponent(chapterId)}/skip`, { request_id: newId() }));
   }
 
-  /** Study any section now (ADR 0006): from here on, or, with `thenReturn`, coming back afterwards to where the learner
-   * is now (or to where an earlier detour returns). */
-  enter(conceptId: string, thenReturn = false) {
-    return this.#move(() => api.post('/api/sections/enter', { concept_id: conceptId, request_id: newId(), then_return: thenReturn }));
+  /** Study any section now, earlier or later, and go on from there (ADR 0006). */
+  enter(conceptId: string) {
+    return this.#move(() => api.post('/api/sections/enter', { concept_id: conceptId, request_id: newId() }));
+  }
+
+  /** What moving the position would stop: the lesson step being written in the current section, which the move pauses.
+   * Said beside the move's button before it happens; null when nothing is being written. */
+  get moveStops(): string | null {
+    const turn = this.runningLesson;
+    if (!turn) return null;
+    return t("A lesson in {section} is still being written. Moving on stops it; you can regenerate it when you come back.", {
+      section: this.concept(turn.concept_id)?.title ?? '',
+    });
   }
 
   /** Over a section with a lesson, `kind` asks for a New lesson that replaces it or another pass (ADR 0023). */

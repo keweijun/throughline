@@ -20,14 +20,18 @@ def capture(store, cid):
 
 
 def target(store):
-    """The section to prepare: the next one on the route, once the learner has started a lesson in the current one.
-    Learners who drill exercises without lessons, or jump from section to section, would otherwise leave most of what is
-    prepared unread (issue #176); a lesson takes minutes, preparation about a minute, so waiting for it costs no head start."""
+    """The section to prepare: the next one on the route, once the learner has started a lesson in the current one, and
+    only while it has no lesson of its own. Learners who drill exercises without lessons, or jump from section to section,
+    would otherwise leave most of what is prepared unread (issue #176); a lesson takes minutes, preparation about a
+    minute, so waiting for it costs no head start. A section taught before, reached again by going back to an earlier
+    one, opens on its lessons, so preparing it again would go unread."""
     current = store.get('course','position',{}).get('concept_id')
     if not current: return None
-    if not any(t['channel'] == 'mainline' and t['concept_id'] == current and not t.get('chapter_id') for t in store.digest('streams', streaming.brief)):
+    taught = {t['concept_id'] for t in store.digest('streams', streaming.brief) if t['channel'] == 'mainline' and not t.get('chapter_id')}
+    if current not in taught:
         return None
-    return curriculum.context(store,{'concept_id':current})['next_concept_id']
+    upcoming = curriculum.context(store,{'concept_id':current})['next_concept_id']
+    return upcoming if upcoming not in taught else None
 
 
 # A job's snapshot and prepared material are kept apart from the job, which keeps the snapshot's fingerprint and
@@ -75,15 +79,19 @@ def reconcile(store, request):
         if listed['status'] not in ('running','ready'): continue
         job = store.get('preparation_jobs', listed['id'])
         change = None
-        if job['concept_id'] not in (current,upcoming):
+        turn = store.get('streams',job['id']) if job['status']=='running' else None
+        # A job whose turn finished is ready, even if the learner moved before this noticed it.
+        finished = bool(turn) and turn['status']=='completed'
+        # Material nobody has read yet waits for its section while it still fits it, so a learner who moves away and
+        # back finds it ready; a job still running for a section no longer next stops, and read material is done with.
+        if job['concept_id'] not in (current,upcoming) and ((job['status']=='running' and not finished) or 'used_by' in job):
             change = {'status':'stale','reason':'The learner moved to another section','content':None}
         elif capture(store,job['concept_id'])['fingerprint'] != job.get('fingerprint'):
             change = {'status':'stale','reason':'Route, sources, or teaching language changed; the main teacher will prepare independently','content':None}
-        elif job['status']=='running':
-            turn=store.get('streams',job['id'])
-            if turn and turn['status']=='completed': change = {'status':'ready','content':turn['final_text']}
-            elif turn and turn['status'] in ('failed','interrupted','paused'):
-                change = {'status':'deferred' if turn['status']=='paused' else 'failed','reason':turn.get('error','Foreground learning takes priority')}
+        elif finished:
+            change = {'status':'ready','content':turn['final_text']}
+        elif turn and turn['status'] in ('failed','interrupted','paused'):
+            change = {'status':'deferred' if turn['status']=='paused' else 'failed','reason':turn.get('error','Foreground learning takes priority')}
         # Unchanged jobs are not rewritten, so idle polling writes nothing to the course.
         if change:
             job = {**load(store, job['id']), **change}

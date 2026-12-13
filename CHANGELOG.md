@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.69.3
+
+- **An open chapter in the route is one capsule.** The chapter's badge and its sections now sit together in one band, instead of a badge with its own halo above a separate band of sections, so it is clearer which sections belong to which chapter. The band is also easier to see in the light theme.
+
 ## 0.69.2
 
 - **Finished chapters in the route have clean badges.** A chapter you had studied to the end showed a thin dark line from the top of its badge down to its number. The badge is now solid.

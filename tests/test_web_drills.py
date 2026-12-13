@@ -261,6 +261,33 @@ class Drills(DrillCourse):
         self.assertNotIn('way', self.drill({})['session'], 'quick questions is the default')
         self.post('/api/drills', {'way': 'sing'}, 400)
 
+    def test_plain_questions_mix_in_explaining_back_and_telling_ideas_apart(self):
+        # Review offers going over it and plain questions (ADR 0030); the other ways are kinds of question the teacher mixes in.
+        self.study('a')
+        self.drill({})
+        prompt = self.drill_prompt()
+        self.assertIn('explain an idea from memory in their own words', prompt)
+        self.assertIn('hinges on the difference', prompt)
+        self.assertIn('When the learner asks for an oral quiz', prompt)
+        self.assertNotIn('This session is a walkthrough', prompt)
+
+    def test_a_walkthrough_goes_over_the_scope_again_and_goes_on_when_asked(self):
+        self.study('a')
+        self.runner.drill = None
+        self.runner.reply = '## What a state represents\n\nA state is a unit vector.'
+        session = self.drill({'id': 'w', 'way': 'walkthrough'})['session']
+        self.assertEqual(session['way'], 'walkthrough')
+        prompt = self.drill_prompt()
+        self.assertIn('This session is a walkthrough', prompt)
+        self.assertIn('set no questions', prompt)
+        self.assertIn('The learner now says:\nWalk me through it.', prompt, 'sent empty, a walkthrough starts going over it')
+        self.assertEqual(self.session('w')['task_ids'], [])
+        self.post('/api/drills/w/messages', {})
+        settle(self.host)
+        prompt = self.drill_prompt()
+        self.assertTrue(prompt.endswith('The learner now says:\nWalk me through it.'), 'sent empty again, it goes on')
+        self.assertIn('"learner": "", "teacher": "## What a state represents', prompt, 'it knows what it already went over')
+
     def test_drill_questions_cannot_be_skipped(self):
         self.study('a')
         turn = self.drill({'id': 's1'})['session']['turn_ids'][0]

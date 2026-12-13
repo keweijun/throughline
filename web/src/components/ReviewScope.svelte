@@ -88,7 +88,8 @@
 </script>
 
 <div class="scope" bind:this={root}>
-  <button class="pick" aria-haspopup="true" aria-expanded={open} title={name} onclick={toggle}>
+  <!-- The button sits in Review's box, a form: it opens the picker, never sends the request. -->
+  <button type="button" class="pick" aria-haspopup="true" aria-expanded={open} title={name} onclick={toggle}>
     <span class="label">{t('Covering')}</span>
     <span class="name">{name}</span>
     <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8" /></svg>
@@ -100,7 +101,8 @@
         {t('Everything studied')}
       </label>
       {#if folding}
-        <input class="filter" type="search" placeholder={t('Find a chapter or section')} aria-label={t('Find a chapter or section')} bind:value={filter} />
+        <input class="filter" type="search" placeholder={t('Find a chapter or section')} aria-label={t('Find a chapter or section')} bind:value={filter}
+          onkeydown={(e) => e.key === 'Enter' && e.preventDefault()} />
       {/if}
       {#each chapters.filter((c) => matches(c).length) as item (item.id)}
         <fieldset>

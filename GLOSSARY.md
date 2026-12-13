@@ -97,13 +97,16 @@ _Avoid_: Using it for a drill session.
 **Hand-off**: A request a fast view (a lesson, a drill, the Review place) cannot serve, sent to Studio as a new chat with where it came from; the learner stays put and the card that sent it follows the chat (ADR 0026).
 _Avoid_: Escalation (internal), redirect, a link that only opens Studio.
 
-**Way to review**: How a drill session asks, chosen in the box on Review's home: quick questions, explain it back, oral quiz or telling confusable ideas apart; Studio ways (a mock exam, a sheet) are hand-offs (ADR 0026).
+**Way to review**: How a drill session goes, chosen in the box on Review's home: **Go over it** (a walkthrough, the default) or **Test me** (questions). Sessions begun before ADR 0030 may be explain it back, oral quiz or telling confusable ideas apart, which are now kinds of question in Test me. Studio ways (a mock exam, a sheet) are hand-offs (ADR 0026, ADR 0030).
+
+**Walkthrough**: A drill session in which the fast teacher goes over the sections in scope again, one section per reply, explaining instead of asking, until the learner asks to be tested; Go over it on Review's home (ADR 0030).
+_Avoid_: Lesson (a walkthrough adds nothing new and changes no position), recap (the retired chapter recap), summary sheet.
 _Avoid_: Mode, game, a separate page.
 
 **Sheet**: A page Codex wrote in Studio for review, such as a cheat sheet, a formula sheet or the learner's mistakes on one page. It covers chapters or sections, is read and printed in Review, listed under Read, and is linked from the chapter page (ADR 0026).
 _Avoid_: Chapter sheet (the chapter's key points), key points, a source.
 
-**Drill session**: A conversation with the fast teacher over a review scope, in the Review place: it asks a few review questions at a time, the learner answers them in place, asks for more or says what to drill next. It is kept and reopened at will and never finished or due; a chapter's drill and a warm-up are sessions with a fixed scope (ADR 0025).
+**Drill session**: A conversation with the fast teacher over a review scope, in the Review place: it asks a few review questions at a time, the learner answers them in place, asks for more or says what to drill next; a walkthrough explains instead. It is kept and reopened at will and never finished or due; a chapter's drill and a warm-up are sessions with a fixed scope (ADR 0025).
 _Avoid_: Quiz, test, review set, a session that must be completed.
 
 **Fast teacher**: The teacher of a drill session, running on the small model so a reply comes quickly; its assessments count as evidence like any teacher's (ADR 0025).

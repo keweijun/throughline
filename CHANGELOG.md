@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.69.1
+
+- **Finished chapters in the route have clean badges.** A chapter you had studied to the end showed a thin dark line from the top of its badge down to its number. The badge is now solid.
+
 ## 0.69.0
 
 - **Stop an answer sent too soon.** While the teacher is replying to an exercise answer or a question about an exercise, **Stop** beside "The teacher is responding" takes it back: nothing is recorded, and your answer or question is back in the box to finish and send again. Once the teacher's reply is in, it stands.

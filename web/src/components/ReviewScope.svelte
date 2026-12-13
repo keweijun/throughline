@@ -191,7 +191,8 @@
     z-index: 40;
     display: grid;
     gap: 0.6rem;
-    width: min(22rem, calc(100vw - 2rem));
+    --width: min(22rem, calc(100vw - 2rem));
+    width: var(--width);
     max-height: min(28rem, calc(100dvh - 10rem));
     overflow-y: auto;
     padding: 0.6rem;

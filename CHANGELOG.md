@@ -7,6 +7,14 @@ What changed for learners in each release of Throughline, newest first. Each rel
 - **Review can now go over what you studied, not only test you.** **Go over it**, the new default on Review's home, has the teacher explain the chapters or sections you choose again, a section at a time, each with a worked example and the mistake to avoid (yours, when you made it). **Go on** moves to the next section, and you can ask about anything along the way. **Test me** asks questions as before.
 - **Fewer, clearer choices in Review.** The box now holds the whole request: **Covering** for the chapters or sections, words for one particular point (or nothing, for all of them), and **Go over it** or **Test me**. Explain it back, Oral quiz and Tell confusable ideas apart are no longer separate choices: Test me mixes those kinds of question in where they help, and you can ask for an oral quiz in words. Sessions you started with them carry on as before. "My mistakes on one page" left the Studio links, since the Mistakes book is that page.
 
+## 0.69.2
+
+- **Finished chapters in the route have clean badges.** A chapter you had studied to the end showed a thin dark line from the top of its badge down to its number. The badge is now solid.
+
+## 0.69.1
+
+- **Review's "Covering" picker opens where it stays.** On Review's home page the list of chapters and sections opened off to the right and then jumped to the middle. It now opens centred under the button.
+
 ## 0.69.0
 
 - **Stop an answer sent too soon.** While the teacher is replying to an exercise answer or a question about an exercise, **Stop** beside "The teacher is responding" takes it back: nothing is recorded, and your answer or question is back in the box to finish and send again. Once the teacher's reply is in, it stands.

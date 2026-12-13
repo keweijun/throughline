@@ -86,7 +86,7 @@
     {onkeydown}
   >
     {#each shown as item, index (index)}
-      <li role="none" class:danger={item.danger} class:divided={index > 0 && (item.divided || (item.danger && !shown[index - 1].danger))}>
+      <li role="none" class:danger={item.danger} class:divided={index > 0 && item.danger && !shown[index - 1].danger}>
         {#if item.href}
           <a role="menuitem" tabindex="-1" href={item.href} onclick={() => choose(item)}>{item.label}</a>
         {:else}
@@ -118,6 +118,7 @@
     outline: none;
   }
 
+  /* As in the app's other menus, one rule at most: above what removes or skips. */
   .divided {
     margin-top: 0.2rem;
     padding-top: 0.2rem;
@@ -135,6 +136,7 @@
     color: var(--ink);
     font: inherit;
     font-size: var(--step--1);
+    font-weight: 500;
     text-align: left;
     cursor: pointer;
   }

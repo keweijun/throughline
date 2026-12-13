@@ -161,7 +161,7 @@
   // A question's menu (ADR 0030), on its heading: open or close it, and go back to where it was asked while that is
   // still the current section. Its answers are reading, so they keep the browser's menu.
   function questionMenu(q: Question, event: MouseEvent): MenuSpec | null {
-    if ((event.target as Element | null)?.closest('.body')) return null;
+    if ((event.target as Element | null)?.closest(`#thread-body-${CSS.escape(q.id)}`)) return null;
     const opened = openId === q.id;
     return {
       label: q.question,

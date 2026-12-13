@@ -251,7 +251,7 @@
             { label: t("Ask about this passage"), run: ask },
             annotatable && { label: t("Highlight"), run: highlight },
             annotatable && { label: t("Add note"), run: note },
-            { label: t("Copy"), run: () => copy(range), divided: true },
+            { label: t("Copy"), run: () => copy(range) },
           ],
         },
         keyboard ? { x: box.left, y: box.bottom + 4 } : { x: event.clientX, y: event.clientY },

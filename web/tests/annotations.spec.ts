@@ -377,7 +377,8 @@ test('key points can be highlighted, noted and asked about like a lesson', async
 test('a drill reply takes highlights, and Go to opens its session in Review', async ({ page, course }) => {
   const { base, errors } = await course('review_browser_fixture');
   await page.getByRole('button', { name: /^Review/ }).click();
-  await page.getByRole('button', { name: 'Drill me' }).click();
+  await page.getByRole('radio', { name: 'Test me' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   const reply = page.getByRole('region', { name: 'Drill session' }).locator('.reply').first();
   await expect(reply).toContainText('Two quick ones.');
   expect((await dragSelect(page, reply, 400)).trim()).toContain('quick');

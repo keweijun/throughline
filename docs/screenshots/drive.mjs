@@ -7,7 +7,7 @@
 //                                needs another try keeps its box open, so the next exercise's box moves up one.
 //   ask <passage> <question>     select an exact passage of a lesson paragraph and ask about it on the side
 //   studio <message>             send a message in the course's Studio
-//   drill [way]                  start a drill in Review ("Explain it back", ...; Quick questions by default)
+//   drill [way]                  start a session in Review: "Test me" (考考我), or Go over it by default
 //   shot <file> [selector|-] [button ...]   click the buttons, then take a screenshot (or of one element)
 import { chromium } from '../../web/node_modules/playwright/index.mjs';
 
@@ -82,8 +82,8 @@ if (command === 'show') {
 } else if (command === 'drill') {
   await page.getByRole('button', { name: /^(Review|复习)$/ }).first().click();
   await page.waitForTimeout(1500);
-  if (args[0]) await page.getByRole('button', { name: args[0], exact: true }).first().click();
-  await page.getByRole('button', { name: /^(Drill me|考考我)$/ }).click();
+  if (args[0]) await page.getByRole('radio', { name: args[0], exact: true }).first().click();
+  await page.locator('.home .composer').getByRole('button', { name: /^(Start|开始)$/ }).click();
   await page.waitForTimeout(60000);
   console.log((await tex()).slice(-3000));
 } else if (command === 'shot') {

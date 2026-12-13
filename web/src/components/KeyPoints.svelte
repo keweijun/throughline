@@ -5,6 +5,7 @@
   import { passage } from '../lib/passage.svelte';
   import type { KeyPoint, SectionKeyPoints } from '../lib/types';
   import CodexLink from './CodexLink.svelte';
+  import { contextMenu, type MenuSpec } from '../lib/menu.svelte';
 
   /**
    * A section's key points (ADR 0024): each with when it holds, the mistake to avoid and links back to the lesson and
@@ -24,6 +25,15 @@
     const step = app.stepOf(point.turn_id);
     return step ? t('Step {number}', { number: step.number }) : t('Lesson');
   }
+
+  // A point's menu (ADR 0030): back to the step that taught it, or a question on it.
+  const pointMenu = (point: KeyPoint): MenuSpec => ({
+    label: t("Key points"),
+    items: [
+      !!taughtIn(point) && { label: t("Go to the lesson step"), run: () => app.showLesson(point.turn_id!) },
+      ontest && { label: t("Test me on this"), run: () => ontest(point) },
+    ],
+  });
 </script>
 
 <section class="key-points" class:in-sheet={section} aria-label={section ? concept?.title : t("Key points")}>
@@ -44,7 +54,7 @@
   <ol data-key-points={value.concept_id} use:passage={{ section: value.concept_id, anchor: { key_points: true } }}>
     {#each value.points as point, index (index)}
       {@const where = taughtIn(point)}
-      <li>
+      <li use:contextMenu={() => pointMenu(point)}>
         <div class="prose statement" use:markdown={md(point.statement, point)}></div>
         {#if point.holds_when || point.common_mistake}
           <dl>

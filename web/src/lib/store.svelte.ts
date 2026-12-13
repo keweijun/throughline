@@ -247,6 +247,8 @@ class AppStore {
   /** Annotation to scroll to and flash in the Notes tab, or with `editAnnotation` to open for editing there. */
   focusAnnotation = $state<string | null>(null);
   editAnnotation = $state(false);
+  /** A section whose lesson box should open on a New lesson, asked for from its menu (ADR 0030). */
+  lessonRequest = $state<string | null>(null);
   panelWidth = $state(storedWidth());
   #widthChosen = storedWidth() !== DEFAULT_PANEL;
   #sources = new Map<string, Promise<SourceView>>();

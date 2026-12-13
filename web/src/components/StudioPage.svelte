@@ -3,6 +3,7 @@
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { pop } from '../lib/motion';
+  import { contextMenu, menu, type MenuSpec } from '../lib/menu.svelte';
   import { studio } from '../lib/studio.svelte';
   import CodexLink from './CodexLink.svelte';
   import Studio from './Studio.svelte';
@@ -33,17 +34,24 @@
   const imported = $derived(app.state?.course.imported ?? null);
   const builtFor = $derived(app.state?.course.built_for ?? null);
 
-  // The course's own actions beside its title, the same as on its card in the library (ADR 0022): Share… and Rename.
-  // The menu and the share options float over Studio rather than inside the column, which is too narrow for them and
-  // scrolls on its own, so they are placed from the button's position.
+  // The course's own actions on its cover, the same as on its card in the library (ADR 0022): Share… and Rename, from
+  // the … button or a right-click on the cover (ADR 0030). The share options float over Studio rather than inside the
+  // column, which is too narrow for them and scrolls on its own, so they are placed from the button's position.
   let more = $state<HTMLElement>();
-  let opened = $state<'menu' | 'share' | null>(null);
+  let opened = $state<'share' | null>(null);
   let at = $state({ top: 0, left: 0 });
-  function open(what: 'menu' | 'share') {
+  function open(what: 'share') {
     const box = more?.getBoundingClientRect();
     if (box) at = { top: box.bottom + 6, left: box.left };
     opened = what;
   }
+  const courseMenu = (): MenuSpec => ({
+    label: t('More actions for {course}', { course: app.state?.course.title ?? '' }),
+    items: [
+      { label: t('Share…'), run: () => open('share') },
+      { label: t('Rename'), run: startRename },
+    ],
+  });
   $effect(() => {
     if (!opened) return;
     const away = (event: Event) => !(event.target as Element).closest?.('[data-course-actions]') && (opened = null);
@@ -97,16 +105,17 @@
              The cover names the course here (its title, until Codex gives it a name) and the top bar gives its title,
              so the title is not written a third time. -->
         {#if course}
-          <div class="cover">
+          <div class="cover" use:contextMenu={courseMenu}>
             <CourseCover {course} />
             <button
               class="btn btn-quiet btn-small more"
               bind:this={more}
               data-course-actions
+              data-menu-key="studio-course"
               aria-haspopup="menu"
-              aria-expanded={opened === 'menu'}
+              aria-expanded={menu.isOpen('studio-course')}
               aria-label={t('More actions for {course}', { course: app.state?.course.title ?? '' })}
-              onclick={() => (opened === 'menu' ? (opened = null) : open('menu'))}
+              onclick={(event) => menu.toggle(courseMenu, event.currentTarget, 'studio-course', event)}
             >
               <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="4.5" cy="10" r="1.5" fill="currentColor" /><circle cx="10" cy="10" r="1.5" fill="currentColor" /><circle cx="15.5" cy="10" r="1.5" fill="currentColor" /></svg>
             </button>
@@ -210,12 +219,7 @@
     {/if}
   </div>
 
-  {#if opened === 'menu'}
-    <ul class="course-menu" role="menu" data-course-actions style:top="{at.top}px" style:left="{at.left}px" transition:pop={{ from: 'above' }} aria-label={t('More actions for {course}', { course: app.state?.course.title ?? '' })}>
-      <li role="none"><button role="menuitem" onclick={() => open('share')}>{t('Share…')}</button></li>
-      <li role="none"><button role="menuitem" onclick={startRename}>{t('Rename')}</button></li>
-    </ul>
-  {:else if opened === 'share' && course}
+  {#if opened === 'share' && course}
     <div class="course-share" role="group" data-course-actions style:top="{at.top}px" style:left="{at.left}px" transition:pop={{ from: 'above' }} aria-label={t('Share “{course}”', { course: app.state?.course.title ?? '' })}>
       <CourseShare course={course.name} onclose={() => (opened = null)} />
     </div>
@@ -311,8 +315,7 @@
     gap: 0.4rem;
   }
 
-  /* Over Studio, from the ⋯ beside the title; the same look as the course card's menu in the library. */
-  .course-menu,
+  /* Over Studio, from Share… in the cover's menu. */
   .course-share {
     position: fixed;
     z-index: 50;
@@ -320,32 +323,6 @@
     border-radius: 10px;
     background: var(--sheet);
     box-shadow: var(--shadow);
-  }
-
-  .course-menu {
-    display: grid;
-    min-width: 11rem;
-    margin: 0;
-    padding: 0.3rem;
-    list-style: none;
-  }
-
-  .course-menu button {
-    width: 100%;
-    padding: 0.4rem 0.6rem;
-    border: 0;
-    border-radius: var(--radius);
-    background: transparent;
-    color: var(--ink);
-    font: inherit;
-    font-size: var(--step--1);
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .course-menu button:hover,
-  .course-menu button:focus-visible {
-    background: var(--accent-wash);
   }
 
   .course-share {

@@ -32,6 +32,7 @@
               { title: 'Studio', text: 'Codex itself, working on your course. If you can describe a change, it can probably make it: new sections or exercises, added files, a different way of teaching. Beside it, your chats with it and how you are taught. Studio, Learn and Review are the course\'s three places.', target: '#open-course', key: 'd', open: () => app.showStudio({ focus: true }) },
               { title: 'Review', text: 'Questions to answer from memory on what you have studied, whenever you ask for them.', target: '#open-review' },
               { title: 'Search', text: 'Find any section, lesson passage, question, exercise, note or source page in this course.', target: '#open-search', key: 'Shift Shift' },
+              { title: 'Right-click', text: 'Right-click a section or chapter in the route, an exercise, a note, a Studio chat or selected text for what you can do with it, such as bookmarking a section or drilling it.' },
             ] as Item[],
           },
           {

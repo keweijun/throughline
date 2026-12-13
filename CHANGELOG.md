@@ -2,6 +2,11 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.70.0
+
+- **Right-click for what you can do with something.** Right-click a section in the route to open it, bookmark it, add a note, start a new lesson, drill it or ask Studio about it, without going to it first. A chapter offers its page, building it, a drill and Studio. A course card, a Studio chat (now with Rename and Archive), an exercise, a note, a question, a key point, a mistake, a sheet's heading and a page of a PDF source each have their own menu. Selected text offers Ask, Highlight, Add note and Copy, and a highlight its note and Remove. Text you are reading with nothing selected keeps your browser's menu. The Menu key or Shift+F10 opens a menu from the keyboard.
+- **The ⋯ menus on course cards and exercises now work like the right-click menus**, from the keyboard too.
+
 ## 0.69.2
 
 - **Finished chapters in the route have clean badges.** A chapter you had studied to the end showed a thin dark line from the top of its badge down to its number. The badge is now solid.

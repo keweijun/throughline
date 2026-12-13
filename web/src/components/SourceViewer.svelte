@@ -3,7 +3,9 @@
   import { t, diagnostic } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { verification } from '../lib/format';
-  import { annotationPassage } from '../lib/highlight';
+  import { annotationPassage, highlightAt } from '../lib/highlight';
+  import { stageScroll } from '../lib/stage';
+  import { contextMenu, type MenuSpec } from '../lib/menu.svelte';
   import PdfReader from './PdfReader.svelte';
   import MarkdownReader from './MarkdownReader.svelte';
   import CodexLink from './CodexLink.svelte';
@@ -39,6 +41,28 @@
   );
   const concept = $derived(app.viewingId);
   const marked = $derived(!!(concept && pageRef && app.bookmark(concept, pageRef)));
+
+  // A PDF page's menu (ADR 0030): bookmark it, or ask about it. Selected text and highlights have their own.
+  function pageMenu(event: MouseEvent): MenuSpec | null {
+    const number = Number((event.target as Element | null)?.closest<HTMLElement>('[data-page]')?.dataset.page);
+    if (!s || !concept || !number || highlightAt(event.clientX, event.clientY)) return null;
+    const where = `${s.title}, ${t('p. {page}', { page: number })}`;
+    const ref = { source_id: s.source_id, revision: s.revision, unit_id: `page-${number}`, page: number, label: where };
+    return {
+      label: t('Page {page}', { page: number }),
+      items: [
+        { label: app.bookmark(concept, ref) ? t('Remove bookmark') : t('Bookmark page'), run: () => app.toggleBookmark(concept, ref) },
+        {
+          label: t('Ask about this page'),
+          run: () => {
+            app.quote = { text: t('Page {page}', { page: number }), turnId: null, source: where, scrollY: stageScroll() };
+            app.openPanel('questions');
+            requestAnimationFrame(() => document.getElementById('question-input')?.focus());
+          },
+        },
+      ],
+    };
+  }
 </script>
 
 <section class="source-view" aria-busy={app.sourceLoading}>
@@ -96,6 +120,7 @@
     {#if s.pdf_url && page}
       <!-- Keyed on the document, not the cited page, so citations into the same PDF keep its zoom and only scroll. -->
       {#key `${s.source_id}/${s.revision}`}
+        <div class="pdf" use:contextMenu={pageMenu}>
         <PdfReader
           url={s.pdf_url.split('#')[0]}
           document="{s.source_id}/{s.revision}"
@@ -109,6 +134,7 @@
           highlights={mine.map((a) => ({ page: Number(a.source!.unit_id.replace('page-', '')), passage: annotationPassage(a) }))}
           {tools}
         />
+        </div>
       {/key}
     {:else if s.document}
       {#key `${s.source_id}/${s.revision}/${s.unit_id}`}
@@ -145,6 +171,11 @@
 {/snippet}
 
 <style>
+  /* Only where a page's menu listens; the reader lays itself out as before. */
+  .pdf {
+    display: contents;
+  }
+
   .source-view {
     display: flex;
     flex-direction: column;

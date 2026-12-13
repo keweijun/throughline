@@ -4,7 +4,7 @@ import type { Locator } from '@playwright/test';
 /** Another like this, Do later and Skip wait in the exercise's ⋯ menu. */
 async function setAside(exercise: Locator, action: string) {
   await exercise.getByRole('button', { name: 'More actions' }).click();
-  await exercise.getByRole('menuitem', { name: action, exact: true }).click();
+  await exercise.page().getByRole('menuitem', { name: action, exact: true }).click();
 }
 
 test('deferred and unfinished exercises follow the learner into the next section of the chapter', async ({ page, course }) => {
@@ -62,7 +62,8 @@ test('a skipped exercise is closed, folded under Skipped and does not follow the
   await skipped.locator('summary').click();
   await expect(skipped.locator('article')).toContainText('Skipped · Too easy');
   await skipped.getByRole('button', { name: 'More actions' }).click();
-  await expect(skipped.getByRole('menuitem', { name: 'Skip', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: 'Do later', exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Skip', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
   await setAside(exercises.first(), 'Skip');

@@ -3,6 +3,7 @@
   import { app } from '../lib/store.svelte';
   import { markdown } from '../lib/markdown';
   import type { Mistake } from '../lib/types';
+  import { contextMenu, type MenuSpec } from '../lib/menu.svelte';
 
   /**
    * The mistakes book (issue #219): what the learner missed, newest first, each with what they answered and the feedback.
@@ -23,10 +24,19 @@
     if (entry.kind === 'check') app.showLesson(entry.turn_id!);
     else app.showTask(entry.task_id!);
   }
+
+  // An entry's menu (ADR 0030) offers what its links do.
+  const mistakeMenu = (entry: Mistake): MenuSpec => ({
+    label: t("Mistakes"),
+    items: [
+      linked(entry) && { label: entry.kind === 'check' ? t("Go to the lesson step") : t("Go to the question"), run: () => go(entry) },
+      onretry && { label: t("Try it again"), run: () => onretry(entry) },
+    ],
+  });
 </script>
 
 {#snippet item(entry: Mistake)}
-  <li class="mistake" class:right={!!entry.right_at}>
+  <li class="mistake" class:right={!!entry.right_at} use:contextMenu={() => mistakeMenu(entry)}>
     <p class="meta">
       <span class="kind">{t(kinds[entry.kind])}</span>
       <span>{sections(entry)}</span>

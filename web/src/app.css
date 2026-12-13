@@ -14,6 +14,8 @@
   --accent: light-dark(#24366e, #a9bbf3);
   --accent-hover: light-dark(#1a2853, #c4d1fa);
   --accent-wash: light-dark(#e3e8f5, #232c47);
+  /* An open chapter's capsule in the route; a step stronger than the wash in light, where the route sits on the ground. */
+  --route-tray: light-dark(#dbe2f2, #232c47);
   --on-accent: light-dark(#ffffff, #121a33);
   --marker: light-dark(#f0d25c, #e2c44f);
   --marker-wash: light-dark(rgb(240 210 92 / 0.42), rgb(226 196 79 / 0.26));
@@ -487,10 +489,6 @@ summary:focus-visible {
 
 .route-badge:hover {
   transform: scale(1.1);
-}
-
-.route-badge.open {
-  box-shadow: 0 0 0 3px var(--accent-wash);
 }
 
 .route-badge.here {

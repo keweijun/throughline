@@ -156,6 +156,8 @@
   }
 
   .chapter {
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -168,13 +170,39 @@
     background: var(--rule);
   }
 
-  /* The chapter in view hangs its sections below its badge, on a track filled up to where the learner is. */
+  /* The chapter in view is one capsule: its badge at the top and its sections hanging below, on a track filled up to
+     where the learner is. The capsule starts below the line from the chapter before. */
+  .chapter:has(> .tray)::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    bottom: 0;
+    left: calc(50% - 0.925rem);
+    width: 1.85rem;
+    border-radius: 999px;
+    background: var(--route-tray);
+    animation: capsule-fill var(--settle) ease;
+  }
+
+  .chapter + .chapter:has(> .tray)::after {
+    top: 0.5rem;
+  }
+
+  .chapter:has(> .tray) > .route-badge {
+    margin-top: 0.2rem;
+  }
+
+  @keyframes capsule-fill {
+    from {
+      opacity: 0;
+    }
+  }
+
   .tray {
     width: 1.75rem;
-    margin: 0.3rem 0 0.1rem;
-    padding: 0.3rem 0;
-    border-radius: 999px;
-    background: var(--accent-wash);
+    margin-top: 0.1rem;
+    padding: 0.2rem 0 0.3rem;
     animation: tray-in var(--settle) var(--ease-out);
     transform-origin: top;
   }
@@ -221,7 +249,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     .mini,
-    .tray {
+    .tray,
+    .chapter::after {
       animation: none;
     }
   }

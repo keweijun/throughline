@@ -10,7 +10,6 @@
   import CourseImport from './CourseImport.svelte';
   import CourseShare from './CourseShare.svelte';
   import { contextMenu, menu, type MenuSpec } from '../lib/menu.svelte';
-  import { group } from '../lib/menus';
   import InlineConfirm from './InlineConfirm.svelte';
   import CourseCover from './CourseCover.svelte';
   import { backdrop, BACKDROP } from '../lib/covers';
@@ -260,19 +259,17 @@
     const ready = !course.error && !!course.concepts;
     const addFiles = t('$throughline add these files to the course {course}: ', { course: course.name });
     const items = [
-      ...group(
-        !course.error && !!library?.root && (studioHere
-            ? { label: t('Add files'), run: () => courseStudio(course.name, addFiles) }
-            : { label: t('Add files in Codex'), href: codexChat(addFiles), run: () => void copyRequest(course, addFiles) }),
-        !course.error && { label: t('Share…'), run: () => startShare(course) },
-        !course.error && { label: t('Rename'), run: () => startRename(course) },
-        { label: course.archived ? t('Unarchive') : t('Archive'), run: () => void archive(course, !course.archived) },
-      ),
+      !course.error && !!library?.root && (studioHere
+        ? { label: t('Add files'), run: () => courseStudio(course.name, addFiles) }
+        : { label: t('Add files in Codex'), href: codexChat(addFiles), run: () => void copyRequest(course, addFiles) }),
+      !course.error && { label: t('Share…'), run: () => startShare(course) },
+      !course.error && { label: t('Rename'), run: () => startRename(course) },
+      { label: course.archived ? t('Unarchive') : t('Archive'), run: () => void archive(course, !course.archived) },
       { label: t('Delete…'), run: () => startDelete(course), danger: true },
     ];
     return {
       label: t('More actions for {course}', { course: label(course) }),
-      items: go && ready && opening === null ? [{ label: t('Open'), run: go }, ...items] : items.map((item, index) => (index ? item : { ...item, divided: false })),
+      items: go && ready && opening === null ? [{ label: t('Open'), run: go }, ...items] : items,
     };
   }
 

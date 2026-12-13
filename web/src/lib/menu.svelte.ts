@@ -8,10 +8,8 @@ export type MenuItem = {
   label: string;
   run: () => void;
   disabled?: boolean;
-  /** Removes or skips something: shown last, in red, below a rule. It asks beside the thing itself, not in the menu. */
+  /** Removes or skips something: shown last, in red, below the menu's one rule. It asks beside the thing itself. */
   danger?: boolean;
-  /** Starts a new group: a rule above it. */
-  divided?: boolean;
   /** A link the item follows, such as a new Codex chat, after `run`. */
   href?: string;
 };

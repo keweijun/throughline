@@ -48,7 +48,7 @@
           label: t('Actions for {chat}', { chat: studio.label(id) }),
           items: [
             { label: t('Open'), run: () => id !== studio.threadId && void studio.open(id) },
-            { label: t('Rename'), run: () => startRename(id), divided: true },
+            { label: t('Rename'), run: () => startRename(id) },
             { label: t('Archive'), run: () => void change(() => studio.archive(id)) },
           ],
         }

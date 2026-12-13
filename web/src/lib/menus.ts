@@ -1,7 +1,7 @@
 import { t } from './i18n.svelte';
 import { app } from './store.svelte';
 import { studio, type StudioOrigin } from './studio.svelte';
-import type { MenuItem, MenuSpec } from './menu.svelte';
+import type { MenuSpec } from './menu.svelte';
 import type { Chapter } from './types';
 
 /**
@@ -30,11 +30,6 @@ function newLesson(conceptId: string) {
   app.lessonRequest = conceptId;
 }
 
-/** A group of items with a rule above its first. */
-export function group(...items: (MenuItem | false | null | undefined)[]): MenuItem[] {
-  return items.filter((item): item is MenuItem => !!item).map((item, index) => (index ? item : { ...item, divided: true }));
-}
-
 export function sectionMenu(conceptId: string): MenuSpec | null {
   const concept = app.concept(conceptId);
   if (!concept) return null;
@@ -45,18 +40,14 @@ export function sectionMenu(conceptId: string): MenuSpec | null {
     label: t('Actions for {section}', { section: concept.title }),
     items: [
       { label: t('Open'), run: () => app.view(conceptId) },
-      ...group(
-        { label: marked ? t('Remove bookmark') : t('Bookmark section'), run: () => app.toggleBookmark(conceptId) },
-        { label: t('Add a note…'), run: () => addNote(conceptId) },
-      ),
-      ...group(
-        relearn && { label: t('New lesson…'), run: () => newLesson(conceptId), disabled: !!app.runningLesson },
-        app.studied(conceptId) && { label: t('Drill this section'), run: () => void app.startDrill({ scope: { concept_ids: [conceptId] } }) },
-        {
-          label: t('Ask Studio about this section'),
-          run: () => void askStudio({ label: t('Section: {section}', { section: concept.title }), text: `section "${concept.title}" (${concept.id})` }),
-        },
-      ),
+      { label: marked ? t('Remove bookmark') : t('Bookmark section'), run: () => app.toggleBookmark(conceptId) },
+      { label: t('Add a note…'), run: () => addNote(conceptId) },
+      relearn && { label: t('New lesson…'), run: () => newLesson(conceptId), disabled: !!app.runningLesson },
+      app.studied(conceptId) && { label: t('Drill this section'), run: () => void app.startDrill({ scope: { concept_ids: [conceptId] } }) },
+      {
+        label: t('Ask Studio about this section'),
+        run: () => void askStudio({ label: t('Section: {section}', { section: concept.title }), text: `section "${concept.title}" (${concept.id})` }),
+      },
     ],
   };
 }
@@ -70,20 +61,16 @@ export function chapterMenu(chapter: Chapter, number: number): MenuSpec {
     label: t('Actions for {chapter}', { chapter: name }),
     items: [
       { label: t('Open chapter page'), run: () => app.viewChapter(chapter.id) },
-      ...group(
-        !chapter.concept_ids.length && !building && {
-          label: build ? t('Try building again') : t('Build this chapter'),
-          run: () => void app.buildChapter(chapter.id),
-          disabled: !!other,
-        },
-      ),
-      ...group(
-        app.chapterStudied(chapter.id) && { label: t('Drill this chapter'), run: () => void app.startDrill({ kind: 'chapter', chapter_id: chapter.id }) },
-        {
-          label: t('Ask Studio about this chapter'),
-          run: () => void askStudio({ label: t('Chapter: {chapter}', { chapter: chapter.title }), text: `chapter "${chapter.title}" (${chapter.id})` }),
-        },
-      ),
+      !chapter.concept_ids.length && !building && {
+        label: build ? t('Try building again') : t('Build this chapter'),
+        run: () => void app.buildChapter(chapter.id),
+        disabled: !!other,
+      },
+      app.chapterStudied(chapter.id) && { label: t('Drill this chapter'), run: () => void app.startDrill({ kind: 'chapter', chapter_id: chapter.id }) },
+      {
+        label: t('Ask Studio about this chapter'),
+        run: () => void askStudio({ label: t('Chapter: {chapter}', { chapter: chapter.title }), text: `chapter "${chapter.title}" (${chapter.id})` }),
+      },
     ],
   };
 }

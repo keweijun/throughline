@@ -154,6 +154,26 @@ test('Review opens on its home, which follows the scope it covers and remembers 
   const covering = page.getByRole('button', { name: /^Covering/ });
   await expect(covering).toContainText('Everything studied');
 
+  // The picker opens centred under the button and stays there, already while it pops in.
+  const offsets = await page.evaluate(async () => {
+    const button = document.querySelector<HTMLElement>('.home-head .pick')!;
+    const centre = (element: Element) => {
+      const rect = element.getBoundingClientRect();
+      return rect.left + rect.width / 2;
+    };
+    button.click();
+    const seen: number[] = [];
+    for (let frame = 0; frame < 30; frame++) {
+      await new Promise(requestAnimationFrame);
+      const picker = document.querySelector('.home-head .picker');
+      if (picker) seen.push(Math.abs(centre(picker) - centre(button)));
+    }
+    button.click();
+    return seen;
+  });
+  expect(offsets.length).toBeGreaterThan(0);
+  expect(Math.max(...offsets)).toBeLessThan(2);
+
   // Narrowed to a section without key points, and still narrowed after a reload.
   await covering.click();
   await page.getByRole('checkbox', { name: 'Superposition' }).check();

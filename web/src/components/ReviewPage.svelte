@@ -625,10 +625,12 @@
     padding-bottom: 0.5rem;
   }
 
+  /* Centred by a margin of half its width, not a translate or transform: the picker's pop animates `translate` and
+     `scale`, which would move it off centre while it plays and drop it into place at the end. */
   .home-head :global(.picker) {
     right: auto;
     left: 50%;
-    translate: -50% 0;
+    margin-left: calc(var(--width) / -2);
   }
 
   .question {

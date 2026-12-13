@@ -2,9 +2,13 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
-## 0.69.1
+## 0.69.2
 
 - **Finished chapters in the route have clean badges.** A chapter you had studied to the end showed a thin dark line from the top of its badge down to its number. The badge is now solid.
+
+## 0.69.1
+
+- **Review's "Covering" picker opens where it stays.** On Review's home page the list of chapters and sections opened off to the right and then jumped to the middle. It now opens centred under the button.
 
 ## 0.69.0
 

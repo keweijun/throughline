@@ -1,13 +1,14 @@
 import { test, expect, dragSelect, editorText } from './fixture';
 import type { Page } from '@playwright/test';
 
-/** A drill from Review's home, which it opens on, sent empty, so the teacher picks what to ask. */
+/** Test me from Review's home, which it opens on, sent empty, so the teacher picks what to ask. */
 async function drillMe(page: Page) {
   await expect(page.getByRole('heading', { name: 'What shall we go over?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Drill me' }).click();
+  await page.getByRole('radiogroup', { name: 'How to go over it' }).getByRole('radio', { name: 'Test me' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
 }
 
-test('drill me asks recall and apply questions across sections, goes on as long as wanted, and is kept to reopen', async ({ page, course }) => {
+test('test me asks recall and apply questions across sections, goes on as long as wanted, and is kept to reopen', async ({ page, course }) => {
   const { errors } = await course('review_browser_fixture');
   const open = page.getByRole('button', { name: /^Review/ });
   await expect(open.locator('.count'), 'nothing comes due').toHaveCount(0);
@@ -95,6 +96,7 @@ test('a passage in a recall question or its explanation can be asked about, with
 test('saying what to drill starts a session with it, and the teacher answers in its reply', async ({ page, course }) => {
   const { errors } = await course('review_browser_fixture');
   await page.getByRole('button', { name: /^Review/ }).click();
+  await page.getByRole('radio', { name: 'Test me' }).click();
   await page.getByRole('textbox', { name: 'What to review' }).fill('Phases, and measurement');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   const session = page.getByRole('region', { name: 'Drill session' });
@@ -204,19 +206,24 @@ test('a reply offers Studio what a drill cannot do, asks once without full acces
   expect(errors).toEqual([]);
 });
 
-test('the other ways to review are chosen in the box and start their own sessions, and Studio ways are one click away', async ({ page, course }) => {
+test('going over it is the default: the teacher walks through what is covered, a section at a time, with no questions', async ({ page, course }) => {
   const { errors } = await course('review_browser_fixture');
   await page.getByRole('button', { name: /^Review/ }).click();
-  // How to drill is chosen in the box, with quick questions first.
-  const ways = page.getByRole('radiogroup', { name: 'How to drill' });
-  await expect(ways.getByRole('radio')).toHaveText(['Quick questions', 'Explain it back', 'Oral quiz', 'Tell confusable ideas apart']);
-  await expect(ways.getByRole('radio', { name: 'Quick questions' })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('list', { name: 'With Studio' }).getByRole('button')).toHaveText(['a mock exam', 'a formula sheet', 'my mistakes on one page']);
-  await ways.getByRole('radio', { name: 'Explain it back' }).click();
-  await page.getByRole('button', { name: 'Drill me' }).click();
+  // One request in the box: a point in words, the chapters under Covering, and whether to go over it or be tested.
+  const box = page.locator('.home .composer');
+  await expect(box.getByRole('button', { name: /^Covering/ })).toContainText('Everything studied');
+  const ways = box.getByRole('radiogroup', { name: 'How to go over it' });
+  await expect(ways.getByRole('radio')).toHaveText(['Go over it', 'Test me']);
+  await expect(ways.getByRole('radio', { name: 'Go over it' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('list', { name: 'With Studio' }).getByRole('button')).toHaveText(['a mock exam', 'a formula sheet']);
+  await box.getByRole('button', { name: 'Start', exact: true }).click();
+
   const session = page.getByRole('region', { name: 'Drill session' });
-  await expect(session.getByRole('article', { name: 'Question 1' })).toContainText('Explain in your own words');
-  await expect(page.getByRole('region', { name: 'Sessions' })).toContainText('Explain it back · Everything studied');
+  await expect(session).toContainText('A state is a unit vector');
+  await expect(session.getByRole('group', { name: /Question/ })).toHaveCount(0);
+  await session.getByRole('button', { name: 'Go on' }).click();
+  await expect(session).toContainText('normalize the sum');
+  await expect(page.getByRole('region', { name: 'Sessions' })).toContainText('Walkthrough · Everything studied');
   expect(errors).toEqual([]);
 });
 
@@ -274,5 +281,9 @@ test('in a long course the scope picker folds its chapters, finds a section by n
 
   await picker.getByRole('searchbox', { name: 'Find a chapter or section' }).fill('matrices 2');
   await expect(picker.locator('label')).toHaveText(['Everything studied', 'Matrices', 'Matrices 2']);
+  // The picker sits in Review's box: Enter in its search starts nothing.
+  await picker.getByRole('searchbox', { name: 'Find a chapter or section' }).press('Enter');
+  await expect(picker).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Drill session' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

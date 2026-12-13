@@ -73,7 +73,7 @@ When the learner asks you to review ("20 minutes before tomorrow's test"), you c
 - a sheet (`sheet.save`);
 - their problem set as exercises (above).
 
-You can also tell them where to drill in Review: choose the chapters, then press Drill me.
+You can also tell them how to review in Review: choose the chapters under Covering, then Go over it to have them explained again, or Test me for questions.
 
 ## Key points
 

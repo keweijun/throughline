@@ -354,7 +354,7 @@ export type DrillSession = {
   task_ids: string[];
 };
 
-export type DrillWay = 'questions' | 'explain' | 'oral' | 'confusable';
+export type DrillWay = 'questions' | 'walkthrough' | 'explain' | 'oral' | 'confusable';
 
 export type DrillStart = {
   kind?: DrillSession['kind'];

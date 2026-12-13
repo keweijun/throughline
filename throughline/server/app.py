@@ -179,7 +179,7 @@ class ReviewScope(Body):
 class DrillRequest(Body):
     id: Optional[str] = None
     kind: Optional[Literal['drill', 'chapter', 'warm_up']] = None
-    way: Optional[Literal['questions', 'explain', 'oral', 'confusable']] = None
+    way: Optional[Literal['questions', 'walkthrough', 'explain', 'oral', 'confusable']] = None
     scope: Optional[ReviewScope] = None
     chapter_id: Optional[str] = None
     concept_id: Optional[str] = None

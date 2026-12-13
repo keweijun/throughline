@@ -9,7 +9,8 @@
   import { studio } from '../lib/studio.svelte';
   import CourseImport from './CourseImport.svelte';
   import CourseShare from './CourseShare.svelte';
-  import { pop } from '../lib/motion';
+  import { contextMenu, menu, type MenuSpec } from '../lib/menu.svelte';
+  import { group } from '../lib/menus';
   import InlineConfirm from './InlineConfirm.svelte';
   import CourseCover from './CourseCover.svelte';
   import { backdrop, BACKDROP } from '../lib/covers';
@@ -150,8 +151,8 @@
     opening = null;
   }
 
-  // Looking after courses (ADR 0022): rename, archive and delete sit in a small menu on each card, since they are
-  // rarely used. Archived courses and the trash are folded below the list.
+  // Looking after courses (ADR 0022): rename, archive and delete sit in each card's menu, from its … button or a
+  // right-click (ADR 0030). Archived courses and the trash are folded below the list.
   const listed = $derived((library?.courses ?? []).filter((c) => !c.archived));
   // The course to carry on with leads the page: the one that is open, or else the one studied last.
   const lead = $derived(listed.find((c) => c.path === library?.active && !c.error && c.concepts) ?? listed.find((c) => !c.error && c.concepts));
@@ -160,20 +161,6 @@
   const trash = $derived(library?.trash ?? []);
   let showArchived = $state(false);
   let showTrash = $state(false);
-
-  // A card's menu closes on a click outside it or on Escape, as menus do.
-  let menuFor = $state<string | null>(null);
-  $effect(() => {
-    if (!menuFor) return;
-    const away = (event: Event) => !(event.target as Element).closest?.(`[data-menu="${CSS.escape(menuFor!)}"]`) && (menuFor = null);
-    const escape = (event: KeyboardEvent) => event.key === 'Escape' && (menuFor = null);
-    document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', escape);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      document.removeEventListener('keydown', escape);
-    };
-  });
 
   let renaming = $state<string | null>(null);
   let newTitle = $state('');
@@ -214,7 +201,6 @@
   }
 
   function startRename(course: LibraryCourse) {
-    menuFor = null;
     deleting = null;
     sharing = null;
     renaming = course.name;
@@ -236,23 +222,58 @@
   }
 
   async function archive(course: LibraryCourse, archived: boolean) {
-    menuFor = null;
     const result = await change(() => api.put(`/api/library/courses/${encodeURIComponent(course.name)}/archived`, { archived }));
     if (result) done = archived ? { kind: 'archived', title: label(course), name: course.name } : null;
   }
 
   function startShare(course: LibraryCourse) {
-    menuFor = null;
     renaming = null;
     deleting = null;
     sharing = course.name;
   }
 
   function startDelete(course: LibraryCourse) {
-    menuFor = null;
     renaming = null;
     sharing = null;
     deleting = course.name;
+  }
+
+  // Where Studio cannot run, Add files opens a new Codex chat with the request typed in. The link is not handled
+  // everywhere, so following it also copies the request, and the card says so for a moment, as CodexLink does.
+  const codexChat = (prompt: string) => `codex://new?prompt=${encodeURIComponent(prompt)}&path=${encodeURIComponent(library?.root ?? '')}`;
+  let copiedFor = $state<string | null>(null);
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+  async function copyRequest(course: LibraryCourse, prompt: string) {
+    try {
+      await navigator.clipboard.writeText(prompt.trim());
+    } catch {
+      return;
+    }
+    copiedFor = course.name;
+    clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => (copiedFor = null), 4000);
+  }
+  onDestroy(() => clearTimeout(copiedTimer));
+
+  /** A card's menu; a right-click on the card also offers to open it. */
+  function cardMenu(course: LibraryCourse, go: (() => void) | null = null): MenuSpec {
+    const ready = !course.error && !!course.concepts;
+    const addFiles = t('$throughline add these files to the course {course}: ', { course: course.name });
+    const items = [
+      ...group(
+        !course.error && !!library?.root && (studioHere
+            ? { label: t('Add files'), run: () => courseStudio(course.name, addFiles) }
+            : { label: t('Add files in Codex'), href: codexChat(addFiles), run: () => void copyRequest(course, addFiles) }),
+        !course.error && { label: t('Share…'), run: () => startShare(course) },
+        !course.error && { label: t('Rename'), run: () => startRename(course) },
+        { label: course.archived ? t('Unarchive') : t('Archive'), run: () => void archive(course, !course.archived) },
+      ),
+      { label: t('Delete…'), run: () => startDelete(course), danger: true },
+    ];
+    return {
+      label: t('More actions for {course}', { course: label(course) }),
+      items: go && ready && opening === null ? [{ label: t('Open'), run: go }, ...items] : items.map((item, index) => (index ? item : { ...item, divided: false })),
+    };
   }
 
   function stash(value: Done | null) {
@@ -396,7 +417,7 @@
       {@const active = course.path === library?.active}
       {@const ready = !course.error && !!course.concepts}
       {@const go = () => (active ? (app.libraryOpen = false) : void open(course))}
-      <li class="course" class:leading class:ready class:sharing={sharing === course.name} class:menu-open={menuFor === course.name} class:opening={opening === course.name}>
+      <li class="course" class:leading class:ready class:sharing={sharing === course.name} class:menu-open={menu.isOpen(`card:${course.name}`)} use:contextMenu={() => cardMenu(course, go)} class:opening={opening === course.name}>
         <div class="front"><CourseCover {course} large={leading} /></div>
         <div class="text">
           <div class="title-row">
@@ -418,38 +439,23 @@
             {:else}
               <h2>{label(course)}</h2>
             {/if}
-            <!-- Rarely used, so kept out of sight in a small menu (ADR 0022). -->
-            <div class="more" data-menu={course.name}>
+            <!-- Rarely used, so kept out of sight in the card's menu (ADR 0022, ADR 0030). -->
+            <div class="more">
               <button
                 class="btn btn-quiet btn-small more-button"
+                data-menu-key="card:{course.name}"
                 aria-haspopup="menu"
-                aria-expanded={menuFor === course.name}
+                aria-expanded={menu.isOpen(`card:${course.name}`)}
                 aria-label={t('More actions for {course}', { course: label(course) })}
-                onclick={() => (menuFor = menuFor === course.name ? null : course.name)}
+                onclick={(event) => menu.toggle(() => cardMenu(course), event.currentTarget, `card:${course.name}`, event)}
               >
                 <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="4.5" cy="10" r="1.5" fill="currentColor" /><circle cx="10" cy="10" r="1.5" fill="currentColor" /><circle cx="15.5" cy="10" r="1.5" fill="currentColor" /></svg>
               </button>
-              {#if menuFor === course.name}
-                <ul class="card-menu" role="menu" transition:pop={{ from: 'above' }} aria-label={t('More actions for {course}', { course: label(course) })}>
-                  {#if !course.error && library?.root && studioHere}
-                    <!-- Work on one course goes to that course's own Studio. -->
-                    <li role="none"><button role="menuitem" onclick={() => ((menuFor = null), courseStudio(course.name, t('$throughline add these files to the course {course}: ', { course: course.name })))}>{t('Add files')}</button></li>
-                  {/if}
-                  {#if !course.error && library?.root && !studioHere}
-                    <li role="none"><CodexLink class="menu-link" prompt={t('$throughline add these files to the course {course}: ', { course: course.name })}>{t('Add files in Codex')}</CodexLink></li>
-                  {/if}
-                  {#if !course.error}
-                    <li role="none"><button role="menuitem" onclick={() => startShare(course)}>{t('Share…')}</button></li>
-                    <li role="none"><button role="menuitem" onclick={() => startRename(course)}>{t('Rename')}</button></li>
-                  {/if}
-                  <li role="none">
-                    <button role="menuitem" onclick={() => void archive(course, !course.archived)}>{course.archived ? t('Unarchive') : t('Archive')}</button>
-                  </li>
-                  <li role="none" class="danger"><button role="menuitem" onclick={() => startDelete(course)}>{t('Delete…')}</button></li>
-                </ul>
-              {/if}
             </div>
           </div>
+          {#if copiedFor === course.name}
+            <p class="status copied" role="status">{t('Request copied')} · {t('If Codex did not open, paste it into any Codex chat.')}</p>
+          {/if}
           {#if course.error}
             <p class="problem">{t('This course could not be read: {error}', { error: course.error })}</p>
           {:else if course.studio === 'waiting'}
@@ -741,71 +747,6 @@
   .more-button:hover,
   .more-button[aria-expanded='true'] {
     color: var(--ink);
-  }
-
-  .card-menu {
-    position: absolute;
-    top: calc(100% + 0.3rem);
-    right: 0;
-    z-index: 50;
-    display: grid;
-    min-width: 11rem;
-    margin: 0;
-    padding: 0.3rem;
-    list-style: none;
-    border: 1px solid var(--rule);
-    border-radius: 10px;
-    background: var(--sheet);
-    box-shadow: var(--shadow);
-  }
-
-  .card-menu button {
-    width: 100%;
-    padding: 0.4rem 0.6rem;
-    border: 0;
-    border-radius: var(--radius);
-    background: transparent;
-    color: var(--ink);
-    font: inherit;
-    font-size: var(--step--1);
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .card-menu button:hover,
-  .card-menu button:focus-visible {
-    background: var(--accent-wash);
-  }
-
-  /* Where Studio cannot run, Add files opens a Codex chat; it reads as the menu's other items do. */
-  .card-menu :global(a.menu-link) {
-    display: block;
-    padding: 0.4rem 0.6rem;
-    border-radius: var(--radius);
-    color: var(--ink);
-    font-size: var(--step--1);
-    font-weight: 400;
-    white-space: nowrap;
-  }
-
-  .card-menu :global(a.menu-link:hover) {
-    background: var(--accent-wash);
-    text-decoration: none;
-  }
-
-  .card-menu .danger {
-    margin-top: 0.2rem;
-    padding-top: 0.2rem;
-    border-top: 1px solid var(--rule);
-  }
-
-  .card-menu .danger button {
-    color: var(--danger);
-  }
-
-  .card-menu .danger button:hover,
-  .card-menu .danger button:focus-visible {
-    background: var(--danger-wash);
   }
 
   .rename {

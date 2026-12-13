@@ -7,6 +7,7 @@
   import { PASSAGE_AREAS, areaOf, canHighlight, type PassageAnchor } from '../lib/passage.svelte';
   import type { NoteQuote } from '../lib/store.svelte';
   import type { Annotation, AnnotationSource } from '../lib/types';
+  import { fromKeyboard, menu } from '../lib/menu.svelte';
 
   type Pending = {
     text: string;
@@ -214,14 +215,81 @@
   }
 
   function onMouseUp(event: MouseEvent) {
-    // Clicks inside the toolbar are its own.
-    if (event.target instanceof Element && event.target.closest('.pop')) return;
+    // Clicks inside the toolbar are its own; a right-click opens the menu instead.
+    if (event.button !== 0 || (event.target instanceof Element && event.target.closest('.pop'))) return;
     const point = { x: event.clientX, y: event.clientY, on: event.target };
     setTimeout(() => capture(point));
+  }
+
+  /** Copies the passage as the browser would, with the selection put back first in case the menu moved it. */
+  function copy(range: Range) {
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    if (!document.execCommand('copy')) void navigator.clipboard?.writeText(range.toString()).catch(() => {});
+  }
+
+  /**
+   * A right-click on selected text in a lesson, answer, exercise or source offers what its toolbar does, and Copy; on
+   * one of the learner's highlights, its note and removing it (ADR 0030). Elsewhere the browser's menu shows.
+   */
+  function onContextMenu(event: MouseEvent) {
+    if (event.defaultPrevented) return;
+    const selection = window.getSelection();
+    if (selection?.rangeCount && selection.toString().trim()) {
+      const range = selection.getRangeAt(0).cloneRange();
+      pending = null;
+      capture();
+      if (!visible || !pending) return;
+      visible = false;
+      const box = range.getBoundingClientRect();
+      const keyboard = fromKeyboard(event);
+      const opened = menu.show(
+        {
+          label: t("Selected passage"),
+          items: [
+            { label: t("Ask about this passage"), run: ask },
+            annotatable && { label: t("Highlight"), run: highlight },
+            annotatable && { label: t("Add note"), run: note },
+            { label: t("Copy"), run: () => copy(range), divided: true },
+          ],
+        },
+        keyboard ? { x: box.left, y: box.bottom + 4 } : { x: event.clientX, y: event.clientY },
+        { keyboard },
+      );
+      if (opened) event.preventDefault();
+      return;
+    }
+    const on = event.target instanceof Element ? event.target : null;
+    const hit = !on?.closest('a, button, input, textarea, select, .citation') ? clickedHighlight(event.clientX, event.clientY) : null;
+    if (!hit) return;
+    visible = false;
+    confirmRemove = false;
+    target = hit.annotation;
+    pending = null;
+    place(hit.rect);
+    const mark = hit.annotation;
+    const opened = menu.show(
+      {
+        label: t("Your highlight"),
+        items: [
+          { label: mark.note ? t("Edit note") : t("Add note"), run: editNote },
+          {
+            label: t("Remove highlight"),
+            danger: true,
+            // A highlight carrying a note asks first, beside it, as its toolbar does.
+            run: () => (mark.note ? ((target = mark), (confirmRemove = true), (visible = true)) : remove()),
+          },
+        ],
+      },
+      { x: event.clientX, y: event.clientY },
+    );
+    if (opened) event.preventDefault();
   }
 </script>
 
 <svelte:document
+  oncontextmenu={onContextMenu}
   onmouseup={onMouseUp}
   ontouchend={() => setTimeout(capture, 50)}
   onkeyup={(e) => (e.key === 'Shift' || e.key.startsWith('Arrow')) && capture()}

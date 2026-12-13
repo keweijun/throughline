@@ -14,6 +14,7 @@
   import PanelScope from './PanelScope.svelte';
   import QuestionThread from './QuestionThread.svelte';
   import type { Question } from '../lib/types';
+  import { contextMenu, type MenuSpec } from '../lib/menu.svelte';
 
   let pause = $state(false);
   let busy = $state(false);
@@ -147,8 +148,7 @@
   // Returning restores reading inside the section the question was asked from; once the route moves on there is nothing to return to.
   const canReturn = $derived(!!thread && thread.restore_point?.concept_id === app.currentId);
 
-  async function backToLesson() {
-    const target = thread;
+  async function backToLesson(target: Question | undefined = thread) {
     if (busy || !target) return;
     busy = true;
     const result = await app.act(() => api.post(`/api/questions/${encodeURIComponent(target.id)}/return`));
@@ -156,6 +156,20 @@
     if (!result) return;
     if (panelCoversLesson()) app.panelOpen = false;
     await app.returnTo(target);
+  }
+
+  // A question's menu (ADR 0030), on its heading: open or close it, and go back to where it was asked while that is
+  // still the current section. Its answers are reading, so they keep the browser's menu.
+  function questionMenu(q: Question, event: MouseEvent): MenuSpec | null {
+    if ((event.target as Element | null)?.closest('.body')) return null;
+    const opened = openId === q.id;
+    return {
+      label: q.question,
+      items: [
+        { label: opened ? t("Close") : t("Open"), run: () => setOpen(q, !opened) },
+        !q.from_sender && q.restore_point?.concept_id === app.currentId && { label: t("Back to the passage"), run: () => void backToLesson(q), disabled: busy },
+      ],
+    };
   }
 </script>
 
@@ -178,7 +192,9 @@
 
   <div class="panel-list">
     {#snippet thread_(q: Question)}
-      <QuestionThread question={q} bind:open={() => openId === q.id, (value) => setOpen(q, value)} />
+      <div use:contextMenu={(event) => questionMenu(q, event)}>
+        <QuestionThread question={q} bind:open={() => openId === q.id, (value) => setOpen(q, value)} />
+      </div>
     {/snippet}
     <PanelGroups
       {groups}
@@ -208,7 +224,7 @@
     {#if thread}
       <div class="foot-nav">
         {#if canReturn}
-          <button type="button" class="btn btn-quiet btn-small btn-flush back" disabled={busy} onclick={backToLesson}>
+          <button type="button" class="btn btn-quiet btn-small btn-flush back" disabled={busy} onclick={() => backToLesson()}>
             ← {thread.selection && (thread.selected_turn_id || thread.selected_task_id) ? t("Back to the passage") : t("Return to the lesson")}
           </button>
         {/if}

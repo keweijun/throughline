@@ -13,6 +13,7 @@
   import StudioPage from './components/StudioPage.svelte';
   import SidePanel from './components/SidePanel.svelte';
   import SelectionAsk from './components/SelectionAsk.svelte';
+  import ContextMenu from './components/ContextMenu.svelte';
   import SettingsDialog from './components/SettingsDialog.svelte';
   import CitationPeek from './components/CitationPeek.svelte';
   import Help from './components/Help.svelte';
@@ -245,6 +246,7 @@
 <Welcome />
 <Search />
 <ErrorToast />
+<ContextMenu />
 
 <style>
   /* The side panel slides in and out past the window's edge, which must not scroll the window sideways. */

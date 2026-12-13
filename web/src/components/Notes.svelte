@@ -10,6 +10,7 @@
   import { app } from '../lib/store.svelte';
   import { noteLabel as label } from '../lib/notes';
   import type { Annotation } from '../lib/types';
+  import { contextMenu, type MenuSpec } from '../lib/menu.svelte';
 
   // Questions and Notes narrow and search their lists the same way.
   let scope = $state<Scope>('section');
@@ -96,6 +97,19 @@
     void app.removeAnnotation(item.id);
   }
 
+  // A note's menu (ADR 0030) offers what its buttons do.
+  const noteMenu = (item: Annotation): MenuSpec | null =>
+    editing === item.id
+      ? null
+      : {
+          label: label(item),
+          items: [
+            item.kind !== 'note' && { label: t("Go to"), run: () => app.goTo(item) },
+            !item.from_sender && { label: item.note ? t("Edit") : t("Add note"), run: () => start(item) },
+            { label: t("Delete"), run: () => remove(item), danger: true },
+          ],
+        };
+
   $effect(() => {
     const id = app.focusAnnotation;
     if (!id || !app.panelShown || app.panelTab !== 'notes') return;
@@ -139,7 +153,7 @@
 
   <div class="panel-list">
     {#snippet note(item: Annotation)}
-      <article id="annotation-{item.id}" class="item {item.kind}" class:flash={flash === item.id}>
+      <article id="annotation-{item.id}" class="item {item.kind}" class:flash={flash === item.id} use:contextMenu={() => noteMenu(item)}>
         <p class="kind">
           {label(item)}{#if item.source?.label}<span class="where"> · {item.source.label}</span>{:else if item.task_id}<span class="where"> · {t("Exercise")}</span>{:else if item.key_points}<span class="where"> · {t("Key points")}</span>{:else if item.sheet_id}<span class="where"> · {app.state?.sheets.find((s) => s.id === item.sheet_id)?.title ?? t("Sheets")}</span>{:else if app.turn(item.turn_id)?.channel === 'drill'}<span class="where"> · {t("Drill session")}</span>{:else if app.turn(item.turn_id)?.channel === 'sidequestion'}<span class="where"> · {t("Answer to a side question")}</span>{/if}{#if item.from_sender}<span class="where"> · {t("From the shared course")}</span>{/if}
         </p>

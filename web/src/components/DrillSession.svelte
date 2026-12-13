@@ -11,8 +11,8 @@
 
   /**
    * One drill session (ADR 0025): what the learner said, the fast teacher's replies and the questions each one set,
-   * answered in place. It goes on for as long as the learner likes and is never finished: More questions, or say what to
-   * drill next.
+   * answered in place, or in a walkthrough, the teacher going over the sections again. It goes on for as long as the
+   * learner likes and is never finished: More questions (Go on in a walkthrough), or say what to go over next.
    */
   let { session }: { session: DrillSession } = $props();
 
@@ -28,6 +28,8 @@
   const draftKey = $derived(`drill:${session.id}`);
   const draft = $derived(app.drafts.get(draftKey));
   let busy = $state(false);
+  // A walkthrough explains and goes on; every other way asks.
+  const walkthrough = $derived(session.way === 'walkthrough');
   // Questions are numbered through the session, so a reply can refer to one.
   const numbers = $derived(new Map(tasks.map((task, i) => [task.id, i + 1])));
 
@@ -91,7 +93,7 @@
     {#if turn.text}
       <div class="prose reply" data-turn-id={turn.id} use:passage={{ section: session.sections[0], anchor: { turn_id: turn.id } }} use:markdown={{ passage: true, language: locale.language, text: turn.text, streaming: turn.status === 'running' }}></div>
     {:else if turn.status === 'running'}
-      <p class="status"><span class="chip"><span class="live-dot"></span>{t("The teacher is choosing questions")}</span></p>
+      <p class="status"><span class="chip"><span class="live-dot"></span>{walkthrough ? t("The teacher is responding") : t("The teacher is choosing questions")}</span></p>
     {/if}
     <!-- Under the reply that offers it, before the questions the reply also asks. -->
     {#if offer && turn.status === 'completed'}
@@ -103,15 +105,16 @@
   {/each}
   {#if stopped}<p class="problem">{t("The teacher's reply stopped before it finished. Ask again.")}</p>{/if}
 
-  <!-- Sent empty, the box asks for more questions; with words, it asks about an answer or says what to drill next. -->
+  <!-- Sent empty, the box asks for more questions, or in a walkthrough goes on; with words, it asks about an answer or
+       says what to go over next. -->
   <div class="next">
     <Composer
       id="drill-message-{session.id}"
       value={draft}
       onvalue={(value) => app.drafts.set(draftKey, value)}
       label={t("Message to the teacher")}
-      placeholder={t("Ask about an answer, or say what to drill next")}
-      submitLabel={draft.trim() ? t("Send") : t("More questions")}
+      placeholder={walkthrough ? t("Ask about any of it, or say what to go over next") : t("Ask about an answer, or say what to drill next")}
+      submitLabel={draft.trim() ? t("Send") : walkthrough ? t("Go on") : t("More questions")}
       allowEmpty
       disabled={busy || replying}
       onsubmit={() => send(draft)}

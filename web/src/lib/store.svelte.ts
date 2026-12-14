@@ -3,6 +3,7 @@ import { locale, t, type Language } from './i18n.svelte';
 import { api, ApiError, course, newId, signIn } from './api';
 import { flash, locate, occurrences } from './highlight';
 import type { Target } from './search';
+import { readScreen, type ScrollSpot } from './screen';
 import { scrollStage, stageHeight, stageOffset, stageScroll } from './stage';
 import { studio, type StudioOrigin } from './studio.svelte';
 import { notify } from './notify.svelte';
@@ -26,6 +27,8 @@ export type Quote = {
 };
 
 const DEFAULT_PANEL = 400;
+const PANEL_TABS: PanelTab[] = ['questions', 'source', 'notes'];
+const REVIEW_TABS = ['home', 'points', 'mistakes', 'sheets', 'sets'] as const;
 
 /** Parts of the state the host loads alone (`state.ALONE`), and the change scopes that need only that part. */
 type StatePart = 'preparation' | 'settings' | 'builds' | 'memory';
@@ -206,7 +209,7 @@ class AppStore {
   drillOpen = $state<string | null>(null);
   /** What the Review place shows when no session is open: its home, key points, mistakes, a sheet (`sheetOpen`), or the
    * review sets written before drill sessions. */
-  reviewTab = $state<'home' | 'points' | 'mistakes' | 'sheets' | 'sets'>('home');
+  reviewTab = $state<(typeof REVIEW_TABS)[number]>('home');
   sheetOpen = $state<string | null>(null);
   /** The course those belong to: another course's Review opens on its home. */
   reviewFor = $state<string | null>(null);
@@ -218,10 +221,18 @@ class AppStore {
   panelOpen = $state(false);
   panelTab = $state<PanelTab>('questions');
   source = $state<SourceView | null>(null);
+  /** The page of a PDF source the reader shows, which scrolling there changes; null for other sources. */
+  sourcePage = $state<number | null>(null);
   sourceLoading = $state(false);
   /** The Source tab shows every course document instead of the open one. */
   sourceList = $state(false);
   quote = $state<Quote | null>(null);
+  /** The question thread open in Questions; one is open at a time. */
+  openQuestion = $state<string | null>(null);
+  /** Where the reading column was scrolled when this course was last on screen, for `App` to scroll back to once the
+   * page is drawn; taken once. */
+  restoredScroll: ScrollSpot | null = null;
+  #screenFor: string | null = null;
   noteQuote = $state<NoteQuote | null>(null);
   settingsOpen = $state(false);
   /** The Settings category to show when the dialog next opens, such as About from the update notice. */
@@ -475,6 +486,8 @@ class AppStore {
       // The page belongs to this course from now on; the host refuses its requests once another one is open.
       course.key = state.course.key;
       this.drafts.open(state.course.id);
+      // Set with the state, so the course is first drawn as the learner left it rather than at Learn.
+      this.#restoreScreen(state);
       this.state = state;
       for (const delta of missed) this.#delta(delta);
       for (const change of this.#pending.values()) change(this.state.annotations);
@@ -502,6 +515,44 @@ class AppStore {
     } finally {
       this.#inflight = null;
     }
+  }
+
+  /** Comes back to what was on screen when this course was last open in this browser (`lib/screen.ts`), once per page.
+   * Whatever no longer fits the course falls back: Review checks its own views, and a missing chat or source is not
+   * opened. */
+  #restoreScreen(state: State) {
+    if (this.#screenFor === state.course.id) return;
+    this.#screenFor = state.course.id;
+    const screen = readScreen(state.course.id);
+    if (!screen || this.courseOpen || this.reviewOpen) return;
+    // The section or chapter in Learn is restored in every place, so going back to Learn finds it.
+    if (screen.chapter && (state.curriculum.chapters ?? []).some((c) => c.id === screen.chapter)) this.viewingChapter = screen.chapter;
+    else if (screen.section && state.curriculum.route.includes(screen.section)) {
+      this.viewing = screen.section === (state.position?.concept_id ?? state.curriculum.route[0]) ? null : screen.section;
+    }
+    const review = screen.review;
+    if (review) {
+      this.reviewTab = (REVIEW_TABS as readonly string[]).includes(review.tab) ? (review.tab as AppStore['reviewTab']) : 'home';
+      this.drillOpen = review.drill ?? null;
+      this.sheetOpen = review.sheet ?? null;
+      this.reviewFor = state.course.id;
+    }
+    if (screen.place === 'studio') {
+      this.courseOpen = true;
+      if (screen.thread) studio.prefer(screen.thread);
+    } else if (screen.place === 'review') {
+      this.reviewFor = state.course.id;
+      this.reviewOpen = true;
+    }
+    const panel = screen.panel;
+    if (panel && (PANEL_TABS as string[]).includes(panel.tab)) {
+      this.panelTab = panel.tab as PanelTab;
+      this.panelOpen = !!panel.open;
+      this.sourceList = !!panel.list;
+      if (panel.source) void this.openSource(panel.source, { restoring: true });
+    }
+    this.openQuestion = screen.question ?? null;
+    this.restoredScroll = screen.scroll ?? null;
   }
 
   /** While a course is open the library only feeds its Codex links, so a failure there stays quiet. */
@@ -1166,10 +1217,14 @@ class AppStore {
     return view;
   }
 
-  async openSource(ref: Ref) {
+  /** Opens a source location in the Source view; `restoring` loads it there as a reload found it, without opening the
+   * panel or reporting a source that is gone. */
+  async openSource(ref: Ref, { restoring = false } = {}) {
     const request = ++this.#sourceRequest;
-    this.openPanel('source');
-    this.sourceList = false;
+    if (!restoring) {
+      this.openPanel('source');
+      this.sourceList = false;
+    }
     this.sourceLoading = true;
     try {
       const view = await this.sourceView(ref);
@@ -1180,7 +1235,7 @@ class AppStore {
     } catch (e) {
       if (request !== this.#sourceRequest) return;
       this.source = null;
-      this.error = (e as Error).message;
+      if (!restoring) this.error = (e as Error).message;
     } finally {
       if (request === this.#sourceRequest) this.sourceLoading = false;
     }

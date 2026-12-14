@@ -9,6 +9,9 @@ test('a lesson draws callouts, highlighted code, diagrams, plots and chemistry, 
   await expect(callout.locator('.callout-title')).toHaveText('Caution');
   await expect(callout).toContainText('Amplitudes add before squaring.');
   await expect(callout).not.toContainText('[!CAUTION]');
+  // A formula over several lines inside the callout keeps none of the quote's `>` markers.
+  await expect(callout.locator('.katex-display')).toBeVisible();
+  await expect(callout.locator('[data-tex]')).toHaveAttribute('data-tex', '\nP = |a_1 + a_2|^2\n');
   await expect(lesson.locator('blockquote:not(.callout)')).toContainText('A plain quotation');
 
   await expect(lesson.locator('code.hljs .hljs-keyword').first()).toHaveText('def');

@@ -11,6 +11,10 @@ LESSON = r'''Water forms from hydrogen and oxygen: $\ce{2H2 + O2 -> 2H2O}$.
 
 > [!CAUTION]
 > Amplitudes add before squaring.
+>
+> $$
+> P = |a_1 + a_2|^2
+> $$
 
 > A plain quotation stays a quotation.
 

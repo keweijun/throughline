@@ -37,6 +37,8 @@
   let confirmSolution = $state(false);
   // A solved exercise folds its answer box away until the learner chooses to answer again; a draft keeps it open.
   let reopened = $state(false);
+  // The newest feedback opens by itself; a reply the learner folded or unfolded stays that way while they answer again.
+  let unfolded = $state<Record<number, boolean>>({});
   let confirmSkip = $state(false);
   // Setting the exercise aside (another like it, later, skip) is rarer than help, so it waits in a menu in the header.
   let moreOpen = $state(false);
@@ -280,8 +282,9 @@
   {#if task.history.length}
     <div class="history">
       {#each task.history as entry, i}
-        <details open={i === task.history.length - 1}>
-          <summary>
+        {@const open = unfolded[i] ?? i === task.history.length - 1}
+        <details {open}>
+          <summary onclick={(event) => (event.preventDefault(), (unfolded[i] = !open))}>
             {t(helpLabels[entry.action])}{#if i !== latestAssessment || !status}{#if entry.parts && entry.parts.length > 1 && entry.outcome !== 'passed'}<span class="kind"> · {t('{correct}/{total} parts correct', partsCorrect(entry.parts))}</span>{:else if entry.kind}<span class="kind"> · {evidenceLabel(entry.kind)}</span>{/if}{/if}
           </summary>
           {#if entry.question}

@@ -31,7 +31,7 @@ class Drills(Feature):
         return found
 
     def start(self, body):
-        """A new session, and its first turn: the learner's message, else "Drill me"."""
+        """A new session, and its first turn: the learner's message, else "Drill me" (or for a walkthrough, "Walk me through it")."""
         with self.host.lock:
             request = {'id': body.get('id') or 'drill-' + str(uuid.uuid4()), 'kind': body.get('kind') or 'drill'}
             for key in ('scope', 'chapter_id', 'concept_id', 'way'):
@@ -43,7 +43,7 @@ class Drills(Feature):
             return self.send(session['id'], body.get('message'), body.get('turn_id'))
 
     def send(self, session_id, message=None, turn_id=None):
-        """The learner's next message, or More questions (none). One turn of a session runs at a time."""
+        """The learner's next message, or More questions (Go on in a walkthrough) with none. One turn of a session runs at a time."""
         with self.host.lock:
             session = self._session(session_id)
             if turn_id and turn_id in session['turn_ids']:
@@ -56,7 +56,7 @@ class Drills(Feature):
             self.operation({'op': 'drill.add_turn', 'id': session_id, 'turn_id': identifier, 'message': text})
             # The learner's own words are teaching interactions, as a lesson request is; More questions is not.
             self.host.start_turn({'id': identifier, 'concept_id': session['sections'][0], 'channel': 'drill',
-                                  'record_user': bool(text), 'prompt': text or prompts.DRILL_START})
+                                  'record_user': bool(text), 'prompt': text or prompts.drill_start(session.get('way'))})
             return {'session': self._session(session_id)}
 
     def owner(self, turn_id):
@@ -116,7 +116,7 @@ class Drills(Feature):
         for turn_id in earlier[-CONVERSATION:]:
             turn = self.operation({'op': 'stream.read', 'id': turn_id})['turn']
             offered = session.get('handoffs', {}).get(turn_id)
-            found.append({'learner': '' if turn['prompt'] == prompts.DRILL_START else turn['prompt'],
+            found.append({'learner': '' if turn['prompt'] == prompts.drill_start(session.get('way')) else turn['prompt'],
                           'teacher': BLOCK.sub('', turn.get('final_text') or '').strip(),
                           **({'offered_to_studio': offered['label'], 'sent_to_studio': 'drill:' + turn_id in sent} if offered else {}),
                           'questions': questions(turn_id + ':')})

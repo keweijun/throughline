@@ -35,7 +35,7 @@
     window.print();
   }
 
-  // The sheet's menu, on its heading (ADR 0030); the sheet itself is reading and keeps the browser's menu.
+  // The sheet's menu, on its heading (ADR 0031); the sheet itself is reading and keeps the browser's menu.
   const sheetMenu = (): MenuSpec => ({
     label: sheet.title,
     items: [

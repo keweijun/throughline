@@ -11,7 +11,8 @@ from .teaching import require_text
 SESSIONS = 'drill_sessions'
 KINDS = ('drill', 'chapter', 'warm_up')
 # Ways the fast teacher runs (issue #229); each is a guide in its prompt (prompts.DRILL_WAYS), not a page of its own.
-WAYS = ('questions', 'explain', 'oral', 'confusable')
+# Review offers the walkthrough and plain questions (ADR 0030); the other three stay for sessions begun with them.
+WAYS = ('questions', 'walkthrough', 'explain', 'oral', 'confusable')
 MAX_MESSAGE = 4000
 MAX_LABEL = 120
 MAX_TITLE = 200

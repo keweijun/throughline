@@ -1,5 +1,5 @@
 /**
- * Menus (ADR 0030): one menu at a time, opened by a right-click (or the Menu key, or Shift+F10) on something the learner
+ * Menus (ADR 0031): one menu at a time, opened by a right-click (or the Menu key, or Shift+F10) on something the learner
  * points at, or by its … button. Each place says what its menu holds; `ContextMenu` shows it at the pointer or under
  * the button.
  */

@@ -2,10 +2,40 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
-## 0.70.0
+## 0.72.0
 
 - **Right-click for what you can do with something.** Right-click a section in the route to open it, bookmark it, add a note, start a new lesson, drill it or ask Studio about it, without going to it first. A chapter offers its page, building it, a drill and Studio. A course card, a Studio chat (now with Rename and Archive), an exercise, a note, a question, a key point, a mistake, a sheet's heading and a page of a PDF source each have their own menu. Selected text offers Ask, Highlight, Add note and Copy, and a highlight its note and Remove. Text you are reading with nothing selected keeps your browser's menu. The Menu key or Shift+F10 opens a menu from the keyboard.
 - **The ⋯ menus on course cards and exercises now work like the right-click menus**, from the keyboard too. Every menu item has an icon, the same one for the same action everywhere.
+
+## 0.71.3
+
+- **Feedback you folded stays folded.** Folding the teacher's last reply on an exercise and then sending another answer or question used to open that reply again. It now stays as you left it, and only the new reply opens.
+
+## 0.71.2
+
+- **A calmer PDF toolbar.** The page controls sit on the left and the zoom, fit-width and the bookmark and original on the right, instead of spread across the bar. Fit width is a small toggle rather than a highlighted word, the way back to the cited page is a short "↩ p. 2", the page box no longer turns thick and black when you point at it, and the header drops the page number the toolbar already shows. A checked source now says so quietly; only one that still needs checking stands out.
+- **The PDF toolbar fits a narrow side panel.** It tightens as the panel narrows, and in the narrowest panel the zoom gets a row of its own instead of the controls wrapping wherever they happen to break.
+
+## 0.71.1
+
+- **Formulas in a note or warning box show correctly.** A formula written over several lines inside a callout (a boxed note, tip or warning) showed the box's `>` markers as stray "greater than" signs at either end. They are gone now.
+
+## 0.71.0
+
+- **Reloading the page keeps your place.** A reload, or closing the page and opening the course again in the same browser, used to start over at the top of your current section. It now comes back to what you had on screen: the section or chapter you were reading (even one before or after where you are in the course), how far down you had scrolled, Studio with the chat you had open, or the Review page you were on, and the side panel as you left it, with its document on the same page and the question you had open.
+
+## 0.70.2
+
+- **The screen no longer shifts up.** Asking about a passage, jumping to an exercise or opening a question near the end of a long section could push the whole window up, cutting off the top of the page and leaving an empty band at the bottom. The page now stays put and only the reading column or the side panel scrolls.
+
+## 0.70.1
+
+- **An open chapter in the route is one capsule.** The chapter's badge and its sections now sit together in one band, instead of a badge with its own halo above a separate band of sections, so it is clearer which sections belong to which chapter. The band is also easier to see in the light theme.
+
+## 0.70.0
+
+- **Review can now go over what you studied, not only test you.** **Go over it**, the new default on Review's home, has the teacher explain the chapters or sections you choose again, a section at a time, each with a worked example and the mistake to avoid (yours, when you made it). **Go on** moves to the next section, and you can ask about anything along the way. **Test me** asks questions as before.
+- **Fewer, clearer choices in Review.** The box now holds the whole request: **Covering** for the chapters or sections, words for one particular point (or nothing, for all of them), and **Go over it** or **Test me**. Explain it back, Oral quiz and Tell confusable ideas apart are no longer separate choices: Test me mixes those kinds of question in where they help, and you can ask for an oral quiz in words. Sessions you started with them carry on as before. "My mistakes on one page" left the Studio links, since the Mistakes book is that page.
 
 ## 0.69.2
 

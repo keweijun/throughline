@@ -152,7 +152,7 @@
   }
 
   // Looking after courses (ADR 0022): rename, archive and delete sit in each card's menu, from its … button or a
-  // right-click (ADR 0030). Archived courses and the trash are folded below the list.
+  // right-click (ADR 0031). Archived courses and the trash are folded below the list.
   const listed = $derived((library?.courses ?? []).filter((c) => !c.archived));
   // The course to carry on with leads the page: the one that is open, or else the one studied last.
   const lead = $derived(listed.find((c) => c.path === library?.active && !c.error && c.concepts) ?? listed.find((c) => !c.error && c.concepts));
@@ -437,7 +437,7 @@
             {:else}
               <h2>{label(course)}</h2>
             {/if}
-            <!-- Rarely used, so kept out of sight in the card's menu (ADR 0022, ADR 0030). -->
+            <!-- Rarely used, so kept out of sight in the card's menu (ADR 0022, ADR 0031). -->
             <div class="more">
               <button
                 class="btn btn-quiet btn-small more-button"

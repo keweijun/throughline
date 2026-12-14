@@ -98,7 +98,7 @@
     void app.removeAnnotation(item.id);
   }
 
-  // A note's menu (ADR 0030) offers what its buttons do.
+  // A note's menu (ADR 0031) offers what its buttons do.
   const noteMenu = (item: Annotation): MenuSpec | null =>
     editing === item.id
       ? null

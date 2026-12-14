@@ -189,6 +189,8 @@ class StudioStore {
   #readsOut = 0;
   /** Whether the learner chose a chat (sent, opened or started one), which the first load must then leave alone. */
   #chosen = false;
+  /** The chat to open first instead of the latest, such as the one open before a reload, when it is still listed. */
+  #preferred: string | null = null;
 
   /** An endpoint for this scope: the library page's Studio adds `scope=library`; the course's needs nothing. */
   url(path: string) {
@@ -265,10 +267,13 @@ class StudioStore {
           this.choice = view.choice;
           this.threads = view.threads;
           if (!view.available) return;
-          if (!this.#chosen && this.threadId === null && this.turns.length === 0 && view.threads[0]) {
-            // Opening the latest chat is a default; once the learner sent, opened or started one, it is theirs.
-            this.threadId = view.threads[0].id;
-            await this.read(view.threads[0].id);
+          const first = view.threads.find((t) => t.id === this.#preferred) ?? view.threads[0];
+          this.#preferred = null;
+          if (!this.#chosen && this.threadId === null && this.turns.length === 0 && first) {
+            // Opening the latest chat (or the preferred one) is a default; once the learner sent, opened or started one,
+            // it is theirs.
+            this.threadId = first.id;
+            await this.read(first.id);
           }
           if (!this.skills.length) void this.loadSkills();
         } catch (e) {
@@ -407,6 +412,11 @@ class StudioStore {
       this.#models = api.get<{ models: CodexModel[] }>('/api/models').then((r) => (this.models = r.models));
     }
     return this.#models;
+  }
+
+  /** Opens `id` on the first load rather than the latest chat, if it is still there by then. */
+  prefer(id: string) {
+    this.#preferred = id;
   }
 
   async open(id: string) {

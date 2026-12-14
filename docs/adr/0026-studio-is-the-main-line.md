@@ -26,7 +26,7 @@ The learner stays where they were. The card that sent the request follows the ch
 Hand-offs today:
 
 - **A drill's offer.** When the learner asks for something a drill cannot do, or it would clearly help, the fast teacher says so and ends its reply with `<studio-request>{"label", "request"}</studio-request>` (at most one per reply). The app shows it as a card under the reply (`drill.offer`). The teacher is told which offers were sent.
-- **Studio ways in Review.** Beside the box: **Mock exam**, **Formula sheet** and **My mistakes on one page**, written for the scope.
+- **Studio ways in Review.** Beside the box: **Mock exam**, **Formula sheet** and **My mistakes on one page**, written for the scope (the last left with ADR 0030).
 - **The chapter page.** **One-page summary in Studio**, beside the heading of its key points.
 - **A suggested course change** (ADR 0016) is now sent as a hand-off, not prefilled in Studio. It is answered once sent, and its card stays to follow the chat.
 
@@ -36,6 +36,8 @@ Hand-offs today:
 - **In context, few.** Beyond that, Studio requests appear only where they fit, as above, not as buttons on every page (#134).
 
 ### Ways to review
+
+_Changed by ADR 0030: Review's box now offers **Go over it** (a walkthrough, the default) and **Test me**; the three ways below became kinds of question the teacher mixes into Test me, and sessions begun with them keep them._
 
 The fast teacher runs more ways than quick questions. Each is a guide in its prompt (`prompts.DRILL_WAYS`) and a choice under **Other ways** in Review, not a page of its own. A session keeps its `way`.
 

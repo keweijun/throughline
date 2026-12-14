@@ -232,7 +232,7 @@
 
   /**
    * A right-click on selected text in a lesson, answer, exercise or source offers what its toolbar does, and Copy; on
-   * one of the learner's highlights, its note and removing it (ADR 0030). Elsewhere the browser's menu shows.
+   * one of the learner's highlights, its note and removing it (ADR 0031). Elsewhere the browser's menu shows.
    */
   function onContextMenu(event: MouseEvent) {
     if (event.defaultPrevented) return;

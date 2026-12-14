@@ -327,14 +327,34 @@
     padding-bottom: 0.25rem;
   }
 
-  /* An open chapter's sections sit in a tray along the spine, as in the folded route. */
   .tray {
     position: relative;
     isolation: isolate;
     margin-top: 0.3rem;
   }
 
-  .tray::before {
+  /* An open chapter is one capsule along the spine, its badge at the top and its sections below, as in the folded
+     route. A route without chapters keeps the capsule around its sections alone. The capsule follows the tray, so it
+     stays while the tray folds away. */
+  .chapter {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .chapter:has(> .tray)::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 0.15rem;
+    bottom: 0.1rem;
+    left: 0.1rem;
+    width: calc(var(--gutter) - 0.2rem);
+    border-radius: 999px;
+    background: var(--route-tray);
+    animation: tray-in var(--settle) var(--ease-out);
+  }
+
+  .full > .tray::before {
     content: '';
     position: absolute;
     z-index: -1;
@@ -343,7 +363,7 @@
     left: 0.15rem;
     width: calc(var(--gutter) - 0.3rem);
     border-radius: 999px;
-    background: var(--accent-wash);
+    background: var(--route-tray);
     animation: tray-in var(--settle) var(--ease-out);
   }
 
@@ -542,7 +562,8 @@
   @media (prefers-reduced-motion: reduce) {
     .rail .full,
     .rail.folded .full,
-    .tray::before,
+    .full > .tray::before,
+    .chapter::before,
     .track span,
     .arriving .route-dot {
       animation: none;

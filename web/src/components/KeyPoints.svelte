@@ -27,7 +27,7 @@
     return step ? t('Step {number}', { number: step.number }) : t('Lesson');
   }
 
-  // A point's menu (ADR 0030): back to the step that taught it, or a question on it.
+  // A point's menu (ADR 0031): back to the step that taught it, or a question on it.
   const pointMenu = (point: KeyPoint): MenuSpec => ({
     label: t("Key points"),
     items: [

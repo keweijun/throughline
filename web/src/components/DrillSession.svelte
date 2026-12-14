@@ -94,7 +94,7 @@
     {#if turn.text}
       <div class="prose reply" data-turn-id={turn.id} use:passage={{ section: session.sections[0], anchor: { turn_id: turn.id } }} use:markdown={{ passage: true, language: locale.language, text: turn.text, streaming: turn.status === 'running' }}></div>
     {:else if turn.status === 'running'}
-      <p class="status"><TurnControls {turn} label={walkthrough ? t("The teacher is responding") : t("The teacher is choosing questions")} pauseLabel={t("Stop")} /></p>
+      <p class="status"><TurnControls {turn} label={walkthrough ? t("The teacher is responding") : t("The teacher is choosing questions")} /></p>
     {/if}
     <!-- Under the reply that offers it, before the questions the reply also asks. -->
     {#if offer && turn.status === 'completed'}

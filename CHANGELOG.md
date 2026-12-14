@@ -4,8 +4,11 @@ What changed for learners in each release of Throughline, newest first. Each rel
 
 ## 0.72.0
 
-- **One look for "the teacher is writing".** Lessons, answers to your questions, exercises, practice and drill sessions now all show the same pulsing chip while the teacher writes, with a quiet Pause or Stop button right beside it, and the same state chip and button to write it again if it stops unfinished. The pulsing dot is the same colour everywhere, including a chapter being built and Studio at work.
+- **One look for "the teacher is writing".** Lessons, answers to your questions, exercises, practice and drill sessions now all show the same pulsing chip while the teacher writes, with a quiet Stop button right beside it, and the same state chip and button to write it again if it stops unfinished. The pulsing dot is the same colour everywhere, including a chapter being built and Studio at work.
+- **Stop, not Pause.** The button that halts a lesson or an answer is now called Stop, as it already was on exercises and in Studio, and what it leaves says "Stopped · unfinished": nothing ever continued from where it was paused, writing it again always starts afresh.
 - **Stop while exercises are prepared, or a drill reply is written.** Preparing exercises and the teacher's reply in a drill session can now be stopped like a lesson; try again or ask again when you are ready.
+- **A question's Stop sits beside "Answering"** at the top of the question, instead of under an answer that keeps growing, and works with the question folded. A stopped answer says so once, at the top, not twice.
+- **"Regenerate answer" for a question.** Writing a question's answer again was called "Answer again", the same as answering an exercise again yourself; it now reads like Regenerate lesson and Regenerate step.
 
 ## 0.71.3
 

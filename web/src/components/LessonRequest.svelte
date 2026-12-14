@@ -104,7 +104,7 @@
       <p class="hint">{open ? t("The steps you have read stay above, folded; the rest of this lesson's plan is dropped.") : t("The lesson you have read stays above, folded, with your answers and notes.")}</p>
     {/if}
     {/if}
-    {#if running}<p class="hint">{t("Another lesson is being written. Pause it first.")}</p>{/if}
+    {#if running}<p class="hint">{t("Another lesson is being written. Stop it first.")}</p>{/if}
   </div>
 {/if}
 

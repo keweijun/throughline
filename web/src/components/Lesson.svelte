@@ -218,7 +218,7 @@
       </ol>
       <div class="row">
         <button id="continue-step" class="btn btn-primary" onclick={next} disabled={continuing || !!app.runningLesson}>{t("Continue")}</button>
-        {#if app.runningLesson}<span class="hint">{t("Another lesson is being written. Pause it first.")}</span>{/if}
+        {#if app.runningLesson}<span class="hint">{t("Another lesson is being written. Stop it first.")}</span>{/if}
       </div>
     </div>
   {/if}
@@ -368,7 +368,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.6rem;
-    /* As tall as the Pause button, so the text does not move up when the step finishes and the button goes. */
+    /* As tall as the Stop button, so the text does not move up when the step finishes and the button goes. */
     min-height: 1.85rem;
     margin-bottom: 0.75rem;
     font-size: var(--step--1);

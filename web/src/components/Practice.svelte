@@ -94,7 +94,7 @@
     </header>
 
     {#if generating}
-      <p class="status"><TurnControls turn={generating} label={writingVariant ? t("Writing another exercise") : t("Preparing exercises")} pauseLabel={t("Stop")} /></p>
+      <p class="status"><TurnControls turn={generating} label={writingVariant ? t("Writing another exercise") : t("Preparing exercises")} /></p>
     {:else if !tasks.length && isCurrent}
       {#if failed}
         <p class="problem">{t("The exercises could not be prepared:")} {diagnostic(failed.error ?? "")}</p>

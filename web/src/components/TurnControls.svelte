@@ -6,27 +6,27 @@
 
   /**
    * Where a turn stands, the same everywhere the teacher writes: while it runs, a pulsing chip saying what is being
-   * written and a quiet button to stop it; once it stops unfinished, its state and a button to write it again.
-   * `controls` hides the buttons where the turn cannot be acted on; `live: false` hides the running chip where a
-   * heading already says it, as a question's does; `onpause` replaces pausing the turn, as an exercise's request is
-   * withdrawn instead.
+   * written and a quiet Stop (the text so far is kept, but nothing continues from it); once it stops unfinished, its state and a button to write it again.
+   * `controls` hides the buttons where the turn cannot be acted on; `chip: false` hides the state where a heading
+   * already shows it, as a question's does; `onstop` replaces pausing the turn, as an
+   * exercise's request is withdrawn instead.
    */
   let {
     turn,
     label,
-    pauseLabel,
+    stopLabel,
     regenerateLabel,
     controls = true,
-    live = true,
-    onpause,
+    chip = true,
+    onstop,
   }: {
     turn: Turn;
     label?: string;
-    pauseLabel?: string;
+    stopLabel?: string;
     regenerateLabel?: string;
     controls?: boolean;
-    live?: boolean;
-    onpause?: () => Promise<unknown>;
+    chip?: boolean;
+    onstop?: () => Promise<unknown>;
   } = $props();
 
   const status = $derived(lessonStatus[turn.status]);
@@ -45,12 +45,12 @@
 {#if turn.status !== 'completed'}
   <span class="turn-controls">
     {#if turn.status === 'running'}
-      {#if live}<span class="chip" role="status"><span class="live-dot" aria-hidden="true"></span>{label ?? t(status.label)}</span>{/if}
+      <span class="chip" role="status"><span class="live-dot" aria-hidden="true"></span>{label ?? t(status.label)}</span>
       {#if controls}
-        <button class="btn btn-quiet btn-small" class:btn-flush={!live} disabled={busy} onclick={() => run(onpause ?? (() => app.pause(turn.id)))}>{pauseLabel ?? t('Pause')}</button>
+        <button class="btn btn-quiet btn-small" disabled={busy} onclick={() => run(onstop ?? (() => app.pause(turn.id)))}>{stopLabel ?? t('Stop')}</button>
       {/if}
     {:else}
-      <span class="chip chip-{status.tone}">{t(status.label)}</span>
+      {#if chip}<span class="chip chip-{status.tone}">{t(status.label)}</span>{/if}
       {#if controls}
         <button class="btn btn-small" disabled={busy} onclick={() => run(() => app.regenerate(turn.id))}>{regenerateLabel ?? t('Regenerate')}</button>
       {/if}

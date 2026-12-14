@@ -85,8 +85,8 @@
   const noted = $derived(mine.filter((a) => a.note));
 
   // A long list stays scannable: each thread shows a one-line summary until it is opened.
-  const summary = $derived.by((): { label: string; tone: string; live?: boolean } => {
-    if (questionTurnIds(question).some((id) => app.isRunning(id))) return { label: t("Answering"), tone: 'accent', live: true };
+  // While a reply is written the header shows it with its Pause instead (`writing`).
+  const summary = $derived.by((): { label: string; tone: string } => {
     if (answer && answer.status !== 'completed') return { label: t(lessonStatus[answer.status].label), tone: lessonStatus[answer.status].tone };
     if (supplement && supplement.status !== 'completed') return { label: t(lessonStatus[supplement.status].label), tone: lessonStatus[supplement.status].tone };
     if (question.from_sender) return { label: t("From the shared course"), tone: 'plain' };
@@ -96,6 +96,8 @@
     return { label: answer ? t("Answered") : t("Not started"), tone: 'plain' };
   });
   const followUps = $derived(question.replies?.length ?? 0);
+  // The reply being written, the answer, a follow-up or the supplement: its Stop sits by the Answering chip.
+  const writing = $derived(questionTurnIds(question).map((id) => app.turn(id)).find((turn) => turn?.status === 'running'));
 </script>
 
 <!-- Every question the learner asks reads the same way, quote first, so a follow-up looks like the question that opened the thread. -->
@@ -103,9 +105,9 @@
   {#if turn.text}
     <div class="prose answer" data-turn-id={turn.id} use:passage={{ section: turn.concept_id, anchor: { turn_id: turn.id } }} use:markdown={{ passage: true, language: locale.language, text: turn.text, refs: turn.source_refs, onSource: (r) => app.openSource(r), streaming: turn.status === 'running' }}></div>
   {/if}
-  {#if turn.status !== 'completed'}
+  {#if turn.status !== 'completed' && turn.status !== 'running'}
     <div class="state">
-      <TurnControls {turn} live={false} regenerateLabel={t("Answer again")} />
+      <TurnControls {turn} chip={false} regenerateLabel={t("Regenerate answer")} />
     </div>
   {/if}
   <SuggestedMemory entries={app.suggestedBy([turn.id])} />
@@ -124,14 +126,18 @@
     ><span aria-hidden="true" class="chevron" class:open></span></button>
     <!-- The whole summary opens the thread; the toggle button is the keyboard-accessible control. -->
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div class="summary" onclick={() => (open = true)}>
+    <div class="summary" onclick={(event) => (event.target as Element).closest('button') || (open = true)}>
       <div class="asked">
         {#if open && question.selection}<blockquote class="prose asked-passage" use:markdown={{ passage: false, language: locale.language, text: question.selection }}></blockquote>{/if}
         <div class="prose title" role="heading" aria-level="4" aria-label={question.question} use:markdown={{ passage: false, language: locale.language, text: question.question }}></div>
         {#if open}<AttachedImages images={question.images ?? []} small />{/if}
       </div>
       <p class="meta">
-        <span class="chip chip-{summary.tone}">{#if summary.live}<span class="live-dot"></span>{/if}{summary.label}</span>
+        {#if writing}
+          <TurnControls turn={writing} label={t("Answering")} stopLabel={writing.id === supplement?.id ? t("Stop supplement") : undefined} />
+        {:else}
+          <span class="chip chip-{summary.tone}">{summary.label}</span>
+        {/if}
         {#if !open && question.images?.length}<span>{question.images.length === 1 ? t("1 image") : t("{count} images", { count: question.images.length })}</span>{/if}
         {#if followUps}<span>{followUps === 1 ? t("1 follow-up") : t("{count} follow-ups", { count: followUps })}</span>{/if}
         {#if noted.length}
@@ -188,9 +194,9 @@
       {#if supplement.text}
         <div class="prose" data-turn-id={supplement.id} use:passage={{ section: supplement.concept_id, anchor: { turn_id: supplement.id } }} use:markdown={{ passage: true, language: locale.language, text: supplement.text, refs: supplement.source_refs, onSource: (r) => app.openSource(r), streaming: supplement.status === 'running' }}></div>
       {/if}
-      {#if supplement.status !== 'completed'}
+      {#if supplement.status !== 'completed' && supplement.status !== 'running'}
         <div class="state">
-          <TurnControls turn={supplement} live={false} pauseLabel={t("Pause supplement")} regenerateLabel={t("Regenerate supplement")} />
+          <TurnControls turn={supplement} regenerateLabel={t("Regenerate supplement")} />
         </div>
       {/if}
     </section>
@@ -209,7 +215,7 @@
       {:else}
         <div class="state">
           <p class="decision">{t("This reply did not start. Try again.")}</p>
-          <button class="btn btn-small" disabled={busy} onclick={() => retryMissing(item)}>{t("Answer again")}</button>
+          <button class="btn btn-small" disabled={busy} onclick={() => retryMissing(item)}>{t("Regenerate answer")}</button>
         </div>
       {/if}
     </section>
@@ -263,6 +269,12 @@
     gap: 0.2rem 0.6rem;
     font-size: var(--step--1);
     color: var(--pencil);
+  }
+
+  /* Stop is no taller than the chip beside it, so the answer does not move up when it goes. */
+  .meta :global(.turn-controls .btn) {
+    min-height: 0;
+    padding-block: 0.1rem;
   }
 
   .body {

@@ -26,8 +26,8 @@
   let scope = $state<Scope>('section');
   let scopeChosen = false;
   let search = $state('');
-  // One thread is open at a time, so the list stays a list and the open question stays pinned above its answers.
-  let openId = $state<string | null>(null);
+  // One thread is open at a time, so the list stays a list and the open question stays pinned above its answers. The
+  // store holds it, so a reload reopens it (lib/screen.ts).
   const sectionOf = (q: Question) => q.anchor?.concept_id ?? q.restore_point?.concept_id;
   const counts = $derived(scopeCounts(questions, sectionOf));
   // Until the learner picks a scope, show the narrowest one that has something in it.
@@ -46,7 +46,7 @@
     for (const q of questions) {
       if (autoOpened.has(q.id) || !active(q)) continue;
       autoOpened.add(q.id);
-      openId = q.id;
+      app.openQuestion = q.id;
     }
   });
   const words = $derived(search.toLowerCase().split(/\s+/).filter(Boolean));
@@ -74,21 +74,21 @@
 
   // The box at the bottom follows up on the open thread, or asks a new question when none is open. A thread that came
   // with a shared course takes no follow-ups (ADR 0020), so with one open the box asks a new question.
-  const thread = $derived(questions.find((q) => q.id === openId && !q.from_sender));
+  const thread = $derived(questions.find((q) => q.id === app.openQuestion && !q.from_sender));
   // A passage chosen in a lesson starts a new question; one chosen in an answer follows up on that answer's thread.
   $effect(() => {
     const quote = app.quote;
-    if (quote) openId = quote.questionId ?? null;
+    if (quote) app.openQuestion = quote.questionId ?? null;
   });
   const quote = $derived(app.quote && (app.quote.questionId ?? null) === (thread?.id ?? null) ? app.quote : null);
   // A passage from an exercise belongs to the exercise's section, wherever the exercise was shown.
   const section = $derived(quote?.conceptId ?? app.viewingId);
 
   function setOpen(q: Question, value: boolean) {
-    if (value) openId = q.id;
-    else if (openId === q.id) openId = null;
+    if (value) app.openQuestion = q.id;
+    else if (app.openQuestion === q.id) app.openQuestion = null;
     // A quote waits for the box it was taken for; switching threads leaves it behind.
-    if (app.quote && (app.quote.questionId ?? null) !== openId) app.quote = null;
+    if (app.quote && (app.quote.questionId ?? null) !== app.openQuestion) app.quote = null;
   }
 
   // Leaving a thread goes back to the list, at the question just left: a long answer may have scrolled the rest away.
@@ -139,7 +139,7 @@
     if (quote) app.quote = null;
     if (!target) {
       pause = false;
-      openId = id;
+      app.openQuestion = id;
       app.focusThread = id;
     }
   }
@@ -178,7 +178,7 @@
 
   <div class="panel-list">
     {#snippet thread_(q: Question)}
-      <QuestionThread question={q} bind:open={() => openId === q.id, (value) => setOpen(q, value)} />
+      <QuestionThread question={q} bind:open={() => app.openQuestion === q.id, (value) => setOpen(q, value)} />
     {/snippet}
     <PanelGroups
       {groups}

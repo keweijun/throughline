@@ -3,7 +3,6 @@
   import { app } from '../lib/store.svelte';
   import { markdown, RENDERED } from '../lib/markdown';
   import { mark, clear, annotationPassage } from '../lib/highlight';
-  import { lessonStatus } from '../lib/format';
   import { fold } from '../lib/motion';
   import { scrollStage, stageHeight, stageOffset, stageScroll } from '../lib/stage';
   import { prefersReducedMotion } from 'svelte/motion';
@@ -17,7 +16,6 @@
   let { turn }: { turn: Turn } = $props();
 
   let body: HTMLElement | undefined = $state();
-  const status = $derived(lessonStatus[turn.status]);
   const lessons = $derived(app.lessons(turn.concept_id));
   // A stepped lesson (ADR 0009) counts once among the section's lessons, however many steps it has.
   const step = $derived(app.stepOf(turn.id));
@@ -139,14 +137,7 @@
       {#if !unplanned}<span class="step-title">{step.lesson.steps[step.number - 1].title}</span>{/if}
       {#if step.lesson.steps[step.number - 1].added}<span class="chip chip-accent">{t("Added step")}</span>{/if}
     {/if}
-    {#if turn.status === 'running'}
-      <span class="chip"><span class="live-dot"></span>{t(status.label)}</span>
-    {:else if turn.status !== 'completed'}
-      <span class="chip chip-{status.tone}">{t(status.label)}</span>
-    {/if}
-    {#if here || turn.status === 'running'}
-      <TurnControls {turn} pauseLabel={t("Pause")} regenerateLabel={step ? t("Regenerate step") : t("Regenerate lesson")} />
-    {/if}
+    <TurnControls {turn} controls={here || turn.status === 'running'} regenerateLabel={step ? t("Regenerate step") : t("Regenerate lesson")} />
   </div>
 
   {#if turn.error && turn.status !== 'completed'}

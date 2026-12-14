@@ -11,6 +11,7 @@
   import SuggestedMemory from './SuggestedMemory.svelte';
   import Composer from './Composer.svelte';
   import Hint from './Hint.svelte';
+  import TurnControls from './TurnControls.svelte';
   import { pop } from '../lib/motion';
 
   let { task, number, showSection = false }: { task: Task; number?: number; showSection?: boolean } = $props();
@@ -60,7 +61,8 @@
 
   const jobs = $derived((app.state?.practice.jobs ?? []).filter((j) => j.task_id === task.id));
   const running = $derived(jobs.find((j) => app.isRunning(j.id)));
-  const working = $derived(!!running);
+  const runningTurn = $derived(app.turn(running?.id));
+  const working = $derived(!!runningTurn);
   // Preferences suggested in feedback on this exercise; one suggested from repeated skips is asked in Practice.
   const suggestions = $derived(app.suggestedBy(jobs.map((j) => j.id)));
   const latestJob = $derived([...jobs].sort((a, b) => (app.turn(a.id)?.started_at ?? 0) - (app.turn(b.id)?.started_at ?? 0)).at(-1));
@@ -332,8 +334,7 @@
 
   {#if working}
     <p class="working">
-      <span class="chip"><span class="live-dot"></span>{t("The teacher is responding")}</span>
-      {#if running}<button class="btn btn-quiet btn-small" disabled={busy} onclick={() => stop(running)}>{t("Stop")}</button>{/if}
+      <TurnControls turn={runningTurn!} label={t("The teacher is responding")} pauseLabel={t("Stop")} onpause={() => stop(running!)} />
     </p>
   {:else}
     {#if failedJob}

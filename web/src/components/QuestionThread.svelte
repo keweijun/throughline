@@ -105,8 +105,7 @@
   {/if}
   {#if turn.status !== 'completed'}
     <div class="state">
-      {#if turn.status !== 'running'}<span class="chip chip-{lessonStatus[turn.status].tone}">{t(lessonStatus[turn.status].label)}</span>{/if}
-      <TurnControls {turn} pauseLabel={t("Pause")} regenerateLabel={t("Answer again")} />
+      <TurnControls {turn} live={false} regenerateLabel={t("Answer again")} />
     </div>
   {/if}
   <SuggestedMemory entries={app.suggestedBy([turn.id])} />
@@ -185,14 +184,15 @@
     <section class="supplement" aria-label={t("Foundation supplement")}>
       <p class="supplement-status">
         {t("Foundation:")} {decision?.supplement_goal}
-        {#if supplement.status !== 'running' && supplement.status !== 'completed'}
-          <span class="chip chip-{lessonStatus[supplement.status].tone}">{t(lessonStatus[supplement.status].label)}</span>
-        {/if}
       </p>
       {#if supplement.text}
         <div class="prose" data-turn-id={supplement.id} use:passage={{ section: supplement.concept_id, anchor: { turn_id: supplement.id } }} use:markdown={{ passage: true, language: locale.language, text: supplement.text, refs: supplement.source_refs, onSource: (r) => app.openSource(r), streaming: supplement.status === 'running' }}></div>
       {/if}
-      <TurnControls turn={supplement} pauseLabel={t("Pause supplement")} regenerateLabel={t("Regenerate supplement")} />
+      {#if supplement.status !== 'completed'}
+        <div class="state">
+          <TurnControls turn={supplement} live={false} pauseLabel={t("Pause supplement")} regenerateLabel={t("Regenerate supplement")} />
+        </div>
+      {/if}
     </section>
   {/if}
 

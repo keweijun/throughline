@@ -6,6 +6,7 @@
   import Exercise from './Exercise.svelte';
   import SuggestedMemory from './SuggestedMemory.svelte';
   import Composer from './Composer.svelte';
+  import TurnControls from './TurnControls.svelte';
 
   let { conceptId, isCurrent }: { conceptId: string; isCurrent: boolean } = $props();
 
@@ -37,7 +38,7 @@
   const earlier = $derived(
     isCurrent ? practice.tasks.filter((t) => t.concept_id !== conceptId && !t.chapter_id && app.chapterOf(t.concept_id)?.id === chapter && open(t)) : [],
   );
-  const generating = $derived(practice.jobs.some((j) => j.concept_id === conceptId && j.action === 'generate' && !j.purpose && app.isRunning(j.id)));
+  const generating = $derived(app.turn(practice.jobs.find((j) => j.concept_id === conceptId && j.action === 'generate' && !j.purpose && app.isRunning(j.id))?.id));
   const writingVariant = $derived(practice.jobs.some((j) => j.concept_id === conceptId && j.action === 'generate' && j.variant_of && app.isRunning(j.id)));
 
   const failed = $derived(practice.jobs.filter((j) => j.concept_id === conceptId && j.action === 'generate' && !j.purpose && j.error).at(-1));
@@ -93,7 +94,7 @@
     </header>
 
     {#if generating}
-      <p class="status"><span class="chip"><span class="live-dot"></span>{writingVariant ? t("Writing another exercise") : t("Preparing exercises")}</span></p>
+      <p class="status"><TurnControls turn={generating} label={writingVariant ? t("Writing another exercise") : t("Preparing exercises")} pauseLabel={t("Stop")} /></p>
     {:else if !tasks.length && isCurrent}
       {#if failed}
         <p class="problem">{t("The exercises could not be prepared:")} {diagnostic(failed.error ?? "")}</p>

@@ -2,6 +2,11 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.72.0
+
+- **One look for "the teacher is writing".** Lessons, answers to your questions, exercises, practice and drill sessions now all show the same pulsing chip while the teacher writes, with a quiet Pause or Stop button right beside it, and the same state chip and button to write it again if it stops unfinished. The pulsing dot is the same colour everywhere, including a chapter being built and Studio at work.
+- **Stop while exercises are prepared, or a drill reply is written.** Preparing exercises and the teacher's reply in a drill session can now be stopped like a lesson; try again or ask again when you are ready.
+
 ## 0.71.2
 
 - **A calmer PDF toolbar.** The page controls sit on the left and the zoom, fit-width and the bookmark and original on the right, instead of spread across the bar. Fit width is a small toggle rather than a highlighted word, the way back to the cited page is a short "↩ p. 2", the page box no longer turns thick and black when you point at it, and the header drops the page number the toolbar already shows. A checked source now says so quietly; only one that still needs checking stands out.

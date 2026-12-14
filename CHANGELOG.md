@@ -10,6 +10,10 @@ What changed for learners in each release of Throughline, newest first. Each rel
 - **A question's Stop sits beside "Answering"** at the top of the question, instead of under an answer that keeps growing, and works with the question folded. A stopped answer says so once, at the top, not twice.
 - **"Regenerate answer" for a question.** Writing a question's answer again was called "Answer again", the same as answering an exercise again yourself; it now reads like Regenerate lesson and Regenerate step.
 
+## 0.71.4
+
+- **The PDF reader knows when you are on the last page.** In a narrow side panel, the last page or two of a PDF cannot scroll up to the top of the reader, so going to the last page, or scrolling to the end, showed the page before it in the page box. It now shows the page you are actually on.
+
 ## 0.71.3
 
 - **Feedback you folded stays folded.** Folding the teacher's last reply on an exercise and then sending another answer or question used to open that reply again. It now stays as you left it, and only the new reply opens.

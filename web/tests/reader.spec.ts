@@ -307,6 +307,54 @@ test('every page in view is drawn again at the new zoom', async ({ page, course 
   expect(errors).toEqual([]);
 });
 
+test('the last pages, which cannot scroll to the top of the reader, still count as the page you are on', async ({ page, course }) => {
+  const { errors } = await course('demo_course_fixture');
+  // A narrow panel in a tall window makes each page much shorter than the reader, so the last ones stop short of its top.
+  await page.setViewportSize({ width: 1440, height: 1200 });
+  await page.evaluate(() => localStorage.setItem('panel-width', '380'));
+  await page.reload();
+  const pdf = samplePdf(Array.from({ length: 40 }, (_, i) => [`Page ${i + 1}`]));
+  await page.route('**/api/sources/**format=pdf', (route) => route.fulfill({ contentType: 'application/pdf', body: pdf }));
+  await page.getByRole('button', { name: 'View source p. 2' }).first().click();
+  await expect(page.locator('.pdf-page.cited canvas')).toBeVisible();
+  const pageNumber = page.getByRole('textbox', { name: 'Page number' });
+  const pages = page.locator('.source-view .pages');
+  const reaches = (n: number) => pages.evaluate((node, n) => node.querySelector<HTMLElement>(`[data-page="${n}"]`)!.offsetTop - 12 <= node.scrollHeight - node.clientHeight, n);
+  expect(await reaches(39)).toBe(false);
+  expect(await reaches(40)).toBe(false);
+
+  // Waits for a jump to end: the view stops moving, and the reader's check of where it landed (a second at most) is done.
+  const settled = async () => {
+    const top = () => pages.evaluate((node) => node.scrollTop);
+    await expect.poll(async () => { const a = await top(); await page.waitForTimeout(200); return Math.abs((await top()) - a); }).toBeLessThan(1);
+    await page.waitForTimeout(1100);
+  };
+
+  // A jump to one of them stays on it once the view has settled.
+  for (const n of ['40', '39']) {
+    await pageNumber.fill(n);
+    await page.keyboard.press('Enter');
+    await settled();
+    await expect(pageNumber).toHaveValue(n);
+  }
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await settled();
+  await expect(pageNumber).toHaveValue('40');
+
+  // Scrolled by hand, the end of the document is its last page, and scrolling away follows the view again.
+  await pageNumber.fill('20');
+  await page.keyboard.press('Enter');
+  await settled();
+  await expect(pageNumber).toHaveValue('20');
+  await page.mouse.move(...(await pages.boundingBox().then((b) => [b!.x + b!.width / 2, b!.y + b!.height / 2] as const)));
+  for (let i = 0; i < 40; i++) await page.mouse.wheel(0, 400);
+  await expect(pageNumber).toHaveValue('40');
+  await page.mouse.wheel(0, -3000);
+  await expect(pageNumber).not.toHaveValue('40');
+  await expect(pageNumber).not.toHaveValue('39');
+  expect(errors).toEqual([]);
+});
+
 test('a Markdown citation opens the whole note at the cited line', async ({ page, course }) => {
   await course('demo_course_fixture');
   await page.getByRole('button', { name: 'View source line 2' }).first().click();

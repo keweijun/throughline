@@ -2,10 +2,14 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
-## 0.71.1
+## 0.71.2
 
 - **A calmer PDF toolbar.** The page controls sit on the left and the zoom, fit-width and the bookmark and original on the right, instead of spread across the bar. Fit width is a small toggle rather than a highlighted word, the way back to the cited page is a short "↩ p. 2", the page box no longer turns thick and black when you point at it, and the header drops the page number the toolbar already shows. A checked source now says so quietly; only one that still needs checking stands out.
 - **The PDF toolbar fits a narrow side panel.** It tightens as the panel narrows, and in the narrowest panel the zoom gets a row of its own instead of the controls wrapping wherever they happen to break.
+
+## 0.71.1
+
+- **Formulas in a note or warning box show correctly.** A formula written over several lines inside a callout (a boxed note, tip or warning) showed the box's `>` markers as stray "greater than" signs at either end. They are gone now.
 
 ## 0.71.0
 

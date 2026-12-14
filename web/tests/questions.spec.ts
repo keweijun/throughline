@@ -131,9 +131,9 @@ test('questions sort oldest first, like a conversation, and selected follow-ups 
   await box.getByRole('button', { name: 'Send follow-up' }).click();
   await expect(thread.locator('.reply .answer .katex').first()).toBeVisible();
   await expect(threads).toHaveCount(2);
+  // The panel and the thread are still open after a reload.
   await page.reload();
-  await page.getByRole('button', { name: /^Questions(?: \d+)?$/ }).click();
-  await page.locator('#thread-a-new').getByRole('button', { name: 'Expand question' }).click();
+  await expect(page.locator('#thread-a-new')).toHaveClass(/open/);
   await expect(page.locator('#thread-a-new .reply .title')).toHaveText('Explain this step more slowly.');
   await expect(page.locator('#thread-a-new .reply blockquote')).toHaveText(excerpt.trim());
 });

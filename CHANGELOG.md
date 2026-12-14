@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.71.0
+
+- **Reloading the page keeps your place.** A reload, or closing the page and opening the course again in the same browser, used to start over at the top of your current section. It now comes back to what you had on screen: the section or chapter you were reading (even one before or after where you are in the course), how far down you had scrolled, Studio with the chat you had open, or the Review page you were on, and the side panel as you left it, with its document on the same page and the question you had open.
+
 ## 0.70.1
 
 - **An open chapter in the route is one capsule.** The chapter's badge and its sections now sit together in one band, instead of a badge with its own halo above a separate band of sections, so it is clearer which sections belong to which chapter. The band is also easier to see in the light theme.

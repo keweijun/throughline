@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.71.2
+
+- **Feedback you folded stays folded.** Folding the teacher's last reply on an exercise and then sending another answer or question used to open that reply again. It now stays as you left it, and only the new reply opens.
+
 ## 0.71.1
 
 - **Formulas in a note or warning box show correctly.** A formula written over several lines inside a callout (a boxed note, tip or warning) showed the box's `>` markers as stray "greater than" signs at either end. They are gone now.

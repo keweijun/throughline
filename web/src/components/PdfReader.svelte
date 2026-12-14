@@ -323,7 +323,28 @@
     if (n !== null) {
       current = n;
       pageInput = String(n);
+      hold(n);
     }
+  }
+
+  // The page a jump landed on stays current until the view moves, even one near the end that cannot reach the top.
+  let held: { page: number; top: number } | null = null;
+
+  function hold(page: number) {
+    if (scroller) held = { page, top: scroller.scrollTop };
+  }
+
+  /** Where in the view the page being read is taken from, as a share of its height: a third of the way down, moving to
+   *  the top edge over the first stretch of the document and to the bottom edge over the last, so that the first and
+   *  last pages, which cannot scroll past that line, still become the current page. */
+  function readingLine(node: HTMLElement) {
+    const end = node.scrollHeight - node.clientHeight;
+    if (end <= 0) return 0;
+    const stretch = Math.min(node.clientHeight, end / 2);
+    const top = node.scrollTop;
+    if (top < stretch) return (top / stretch) / 3;
+    if (end - top < stretch) return 1 - ((end - top) / stretch) * (2 / 3);
+    return 1 / 3;
   }
 
   function onScroll() {
@@ -334,14 +355,19 @@
       settle = setTimeout(land, 150);
       return;
     }
-    const middle = scroller.getBoundingClientRect().top + scroller.clientHeight / 3;
-    for (const [number, element] of elements) {
-      const box = element.getBoundingClientRect();
-      if (box.top <= middle && box.bottom >= middle) {
-        current = number;
-        pageInput = String(number);
-        return;
-      }
+    if (held && Math.abs(scroller.scrollTop - held.top) <= 2) return;
+    held = null;
+    const line = scroller.getBoundingClientRect().top + scroller.clientHeight * readingLine(scroller) - 1;
+    // The last page starting above the line; a gap between pages belongs to the page above it.
+    let reading: number | null = null;
+    for (const number of pages) {
+      const element = elements.get(number);
+      if (!element || element.getBoundingClientRect().top > line) break;
+      reading = number;
+    }
+    if (reading !== null && reading !== current) {
+      current = reading;
+      pageInput = String(reading);
     }
   }
 
@@ -356,7 +382,7 @@
     if (!element || !scroller) return;
     current = n;
     pageInput = String(n);
-    if (Math.abs(scroller.scrollTop - (element.offsetTop - 12)) <= 2) return;
+    if (Math.abs(scroller.scrollTop - (element.offsetTop - 12)) <= 2) return hold(n);
     jumping = n;
     scroller.scrollTo({ top: element.offsetTop - 12, behavior });
     clearTimeout(settle);

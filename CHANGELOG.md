@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.71.4
+
+- **The PDF reader knows when you are on the last page.** In a narrow side panel, the last page or two of a PDF cannot scroll up to the top of the reader, so going to the last page, or scrolling to the end, showed the page before it in the page box. It now shows the page you are actually on.
+
 ## 0.71.3
 
 - **Feedback you folded stays folded.** Folding the teacher's last reply on an exercise and then sending another answer or question used to open that reply again. It now stays as you left it, and only the new reply opens.

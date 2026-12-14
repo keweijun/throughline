@@ -604,11 +604,13 @@ summary:focus-visible {
   padding-inline: 0;
 }
 
+/* The one sign that the teacher or Codex is writing, accent wherever it shows, in a chip or beside a sentence. */
 .live-dot {
+  flex: none;
   width: 0.45rem;
   height: 0.45rem;
   border-radius: 50%;
-  background: currentColor;
+  background: var(--accent);
   animation: pulse 1.4s ease-in-out infinite;
 }
 

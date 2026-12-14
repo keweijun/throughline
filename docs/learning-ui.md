@@ -37,9 +37,9 @@ In every writing box, exercise and review answers included, Enter sends and Shif
 
 `c` continue the lesson · `/` ask a side question · `[` and `]` previous and next section · `s` show or hide the source reader · `n` show or hide your notes · `d` show or hide Studio · `r` fold or unfold the route · `?` open Help: what you can do by level, with "Show me" to point at each control, and these shortcuts · `Esc` close the route drawer, the side panel when it covers the lesson, or **Your courses** back to the open course.
 
-## Pause, close and reopen
+## Stop, close and reopen
 
-"Pause" stops generation and keeps the partial text as unfinished. "Regenerate" keeps the earlier attempt (under "Earlier unfinished attempts") and writes a complete new reply rather than continuing mid-sentence. If the model is still stopping, wait a moment and try again.
+"Stop", beside what the teacher is writing (a lesson, an answer, exercises, a drill reply), stops generation and keeps the partial text as unfinished; on an exercise it takes your request back instead, with your answer back in the box. "Regenerate" keeps the earlier attempt (under "Earlier unfinished attempts") and writes a complete new reply rather than continuing mid-sentence. If the model is still stopping, wait a moment and try again.
 
 Closing the browser does not stop the host; work in progress continues. Stopping the host stops all model work. On reopen, the saved records return and any request cut off by the stop is shown as interrupted. Only one host can own a course at a time.
 

@@ -1,6 +1,6 @@
 import { test, expect } from './fixture';
 
-test('a lesson is taught in steps: continue, an added step, pause and regenerate, then practice', async ({ page, course }) => {
+test('a lesson is taught in steps: continue, an added step, stop and regenerate, then practice', async ({ page, course }) => {
   const { errors } = await course('steps_browser_fixture');
   await page.getByRole('button', { name: 'Start lesson' }).click();
 
@@ -19,7 +19,7 @@ test('a lesson is taught in steps: continue, an added step, pause and regenerate
   await expect(second).toContainText('A step that is still being written');
   await expect(second.locator('.meta')).toContainText('Added step');
   await expect(first.getByRole('group', { name: 'Next step' })).toHaveCount(0);
-  await second.getByRole('button', { name: 'Pause' }).click();
+  await second.getByRole('button', { name: 'Stop' }).click();
   await second.getByRole('button', { name: 'Regenerate step' }).click();
   // Step 2 merged the last two planned steps into one, so the lesson now has three.
   const revised = page.getByRole('region', { name: 'Step 2 of 3' });
@@ -73,7 +73,7 @@ test('a step\'s check question: instant feedback, a repair after a miss, and con
 
   await first.getByRole('group', { name: 'Next step' }).getByRole('button', { name: 'Continue' }).click();
   const second = page.getByRole('region', { name: 'Step 2 of 4' });
-  await second.getByRole('button', { name: 'Pause' }).click();
+  await second.getByRole('button', { name: 'Stop' }).click();
   await second.getByRole('button', { name: 'Regenerate step' }).click();
   const revised = page.getByRole('region', { name: 'Step 2 of 3' });
   await expect(revised, 'the step after a miss opens with a repair').toContainText('First, a quick fix');
@@ -121,7 +121,7 @@ test('Continue shows the next step at once: it was written while the learner rea
   await first.getByRole('group', { name: 'Next step' }).getByRole('button', { name: 'Continue' }).click();
   const second = page.getByRole('region', { name: 'Step 2 of 2' });
   await expect(second, 'shown complete, without waiting for the teacher').toContainText('Written while you read', { timeout: 1000 });
-  await expect(second.getByRole('button', { name: 'Pause' })).toHaveCount(0);
+  await expect(second.getByRole('button', { name: 'Stop' })).toHaveCount(0);
   await expect(page.locator('#practice article').first(), 'the revealed last step leads to grouped practice').toContainText('Find');
   expect(errors).toEqual([]);
 });

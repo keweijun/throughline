@@ -25,11 +25,12 @@ test('an interrupted supplement regenerates, pauses and stays paused after reloa
   await expect(supplement).toContainText('Partial supplement before host crash.');
   await supplement.getByRole('button', { name: 'Regenerate supplement' }).click();
   await expect(supplement).toContainText('Regenerated supplement is still running.');
-  await supplement.getByRole('button', { name: 'Pause supplement' }).click();
-  await expect(supplement).toContainText('Paused · unfinished');
+  // Stop sits by the thread's Answering chip, whichever reply in it is being written.
+  await page.locator('#branch-panel .thread').getByRole('button', { name: 'Stop supplement' }).click();
+  await expect(supplement).toContainText('Stopped · unfinished');
   // Questions is still open after the reload.
   await page.reload();
-  await expect(page.getByRole('region', { name: 'Foundation supplement' })).toContainText('Paused · unfinished');
+  await expect(page.getByRole('region', { name: 'Foundation supplement' })).toContainText('Stopped · unfinished');
   const state = await (await page.request.get(base + '/api/state')).json();
   const turn = state.turns.find((t: { id: string }) => t.id === 'supplement:recovery');
   expect([turn.attempt, turn.status]).toEqual([2, 'paused']);

@@ -484,7 +484,7 @@
 
   .dot.running {
     background: var(--accent);
-    animation: pulse 1.2s ease-in-out infinite;
+    animation: pulse 1.4s ease-in-out infinite;
   }
 
   .failed .dot {
@@ -494,12 +494,6 @@
   .badge {
     flex: none;
     color: var(--danger);
-  }
-
-  @keyframes pulse {
-    50% {
-      opacity: 0.3;
-    }
   }
 
   /* Reversed, so a long output opens at its end, which is what the learner looks for, as in Codex. */

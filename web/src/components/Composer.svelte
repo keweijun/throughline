@@ -233,7 +233,7 @@
     {#if imagesKey}
       <input
         bind:this={picker}
-        class="visually-hidden"
+        hidden
         type="file"
         accept={IMAGE_TYPES}
         multiple
@@ -256,7 +256,7 @@
     {#if onfiles}
       <input
         bind:this={filePicker}
-        class="visually-hidden"
+        hidden
         type="file"
         multiple
         tabindex="-1"

@@ -333,3 +333,17 @@ test('Enter sends an answer or a question, and Stop puts it back in the box to f
   await expect(again.getByRole('region', { name: 'Your question' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('bringing the last exercise into view scrolls only the reading column, never the window', async ({ page, course }) => {
+  await course('practice_continuity_browser_fixture');
+  const exercise = page.locator('#practice article').last();
+  await expect(exercise).toBeAttached();
+  // Folding sections clip their content only while they open; what reaches past the window shows once they have.
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+  await page.locator('#stage').evaluate((stage) => stage.scrollTo({ top: 0, behavior: 'instant' }));
+  // As the app brings an exercise or a thread into view: centred, which the column alone cannot do at its end.
+  await exercise.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(exercise).toBeInViewport();
+  expect(await page.evaluate(() => document.scrollingElement!.scrollTop)).toBe(0);
+  await expect(page.locator('header').first()).toBeInViewport({ ratio: 1 });
+});

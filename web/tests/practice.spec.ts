@@ -247,6 +247,34 @@ test('asking about a solved exercise shows the answer and keeps it solved', asyn
   await expect.poll(() => editorText(task.getByRole('textbox', { name: 'Exercise answer' }))).toBe('A draft answer');
 });
 
+test("feedback the learner folded stays folded when they answer again, and the new reply opens", async ({ page, course }) => {
+  await course('practice_continuity_browser_fixture');
+  const task = page.locator('#practice article').nth(3);
+  const replies = task.locator('.history details');
+  await expect(replies).toHaveCount(1);
+  await expect(replies.first()).toHaveJSProperty('open', true);
+  await replies.first().locator('summary').click();
+  await expect(replies.first()).toHaveJSProperty('open', false);
+  await task.getByRole('button', { name: 'Ask about this' }).click();
+  const question = task.getByRole('textbox', { name: 'Question about this exercise' });
+  await question.fill('What does it mean? wait for Stop');
+  await task.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(task.getByText('The teacher is responding')).toBeVisible();
+  await expect(replies.first()).toHaveJSProperty('open', false);
+  await task.getByRole('button', { name: 'Stop' }).click();
+  await expect.poll(() => editorText(question)).toBe('What does it mean? wait for Stop');
+  await expect(replies.first()).toHaveJSProperty('open', false);
+  await question.fill('What does it mean?');
+  await task.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(replies).toHaveCount(2);
+  await expect(replies.last().locator('.teacher-feedback')).toContainText("Teacher's answer");
+  await expect(replies.first()).toHaveJSProperty('open', false);
+  await expect(replies.last()).toHaveJSProperty('open', true);
+  // The summary still unfolds a folded reply.
+  await replies.first().locator('summary').click();
+  await expect(replies.first()).toHaveJSProperty('open', true);
+});
+
 test('open exercises stay with their chapter and are listed on its page', async ({ page, course }) => {
   const { errors } = await course('chapter_exercises_browser_fixture');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Second section');

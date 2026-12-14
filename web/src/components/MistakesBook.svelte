@@ -26,7 +26,7 @@
     else app.showTask(entry.task_id!);
   }
 
-  // An entry's menu (ADR 0030) offers what its links do.
+  // An entry's menu (ADR 0031) offers what its links do.
   const mistakeMenu = (entry: Mistake): MenuSpec => ({
     label: t("Mistakes"),
     items: [

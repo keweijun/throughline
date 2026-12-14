@@ -36,7 +36,7 @@
   const builtFor = $derived(app.state?.course.built_for ?? null);
 
   // The course's own actions on its cover, the same as on its card in the library (ADR 0022): Share… and Rename, from
-  // the … button or a right-click on the cover (ADR 0030). The share options float over Studio rather than inside the
+  // the … button or a right-click on the cover (ADR 0031). The share options float over Studio rather than inside the
   // column, which is too narrow for them and scrolls on its own, so they are placed from the button's position.
   let more = $state<HTMLElement>();
   let opened = $state<'share' | null>(null);

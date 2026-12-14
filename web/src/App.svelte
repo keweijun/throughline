@@ -5,6 +5,7 @@
   import { studio } from './lib/studio.svelte';
   import { panelCoversLesson } from './lib/media';
   import { scrollStageByKey } from './lib/stage';
+  import { saveScreen, scrollToSpot, spotOf, type ScrollSpot, type Screen } from './lib/screen';
   import TopBar from './components/TopBar.svelte';
   import RouteRail from './components/RouteRail.svelte';
   import ConceptPage from './components/ConceptPage.svelte';
@@ -49,46 +50,27 @@
   }
 
   // Going to Studio and back returns Learn or Review to where the learner was on it. The stage is one scroller for every
-  // place, so without this the page came back at whatever offset Studio had last been scrolled to.
+  // place, so without this the page came back at whatever offset Studio had last been scrolled to. Each view of Review
+  // (its home, a session, a sheet) is a place of its own here.
   const place = $derived(
-    app.libraryOpen ? 'library' : app.courseOpen ? 'studio' : app.reviewOpen ? 'review' : `learn:${app.viewingChapter ?? app.viewing ?? app.currentId}`,
+    app.libraryOpen
+      ? 'library'
+      : app.courseOpen
+        ? 'studio'
+        : app.reviewOpen
+          ? `review:${app.drillOpen ?? `${app.reviewTab}:${app.sheetOpen ?? ''}`}`
+          : `learn:${app.viewingChapter ?? app.viewing ?? app.currentId}`,
   );
-  // A reload reopens a course at the place the learner was in (Studio, Learn or Review), remembered in this browser per
-  // course. Restoring comes first, so the first save after a load is the restored place, not Learn.
-  let restoredFor = '';
-  $effect(() => {
-    const id = app.state?.course.id;
-    if (!id || app.libraryOpen || restoredFor === id) return;
-    restoredFor = id;
-    untrack(() => {
-      let saved = '';
-      try {
-        saved = localStorage.getItem(`place:${id}`) ?? '';
-      } catch {
-        // Without storage a reload opens Learn, as before.
-      }
-      if (app.courseOpen || app.reviewOpen) return;
-      if (saved === 'studio') app.showCourse();
-      else if (saved === 'review') app.showReview();
-    });
-  });
-  $effect(() => {
-    const id = app.state?.course.id;
-    if (!id || app.libraryOpen || restoredFor !== id) return;
-    const where = app.courseOpen ? 'studio' : app.reviewOpen ? 'review' : 'learn';
-    try {
-      localStorage.setItem(`place:${id}`, where);
-    } catch {
-      // The place is a convenience; nothing is lost without it.
-    }
-  });
   let scrolled = { place: '', top: 0 };
   let left: { place: string; top: number } | null = null;
   let shown = '';
   $effect(() => {
     if (!stage) return;
     const node = stage;
-    const keep = () => (scrolled = { place: untrack(() => place), top: node.scrollTop });
+    const keep = () => {
+      scrolled = { place: untrack(() => place), top: node.scrollTop };
+      noteScroll();
+    };
     node.addEventListener('scroll', keep, { passive: true });
     return () => node.removeEventListener('scroll', keep);
   });
@@ -101,6 +83,93 @@
       else if (before === 'studio' && left?.place === now) stage?.scrollTo({ top: left.top, behavior: 'instant' });
     });
   });
+
+  // A reload reopens a course as the learner left it in this browser (lib/screen.ts): the store restores the place,
+  // what it showed and the side panel with the state, and the scroll comes back here once the page is drawn. What is
+  // on screen is saved as it changes, and the scroll a moment after scrolling stops and when the page goes away.
+  const screen = $derived.by((): Screen | null => {
+    if (!app.state || app.libraryOpen) return null;
+    const source = app.source;
+    return {
+      place: app.courseOpen ? 'studio' : app.reviewOpen ? 'review' : 'learn',
+      section: app.viewing,
+      chapter: app.viewingChapter,
+      review: { tab: app.reviewTab, drill: app.drillOpen, sheet: app.sheetOpen },
+      thread: studio.threadId,
+      panel: {
+        open: app.panelOpen,
+        tab: app.panelTab,
+        list: app.sourceList,
+        source: source
+          ? { source_id: source.source_id, revision: source.revision, unit_id: app.sourcePage ? `page-${app.sourcePage}` : source.unit_id }
+          : null,
+      },
+      // Only a thread on screen: one that opened by itself in a closed panel, while it was answered, is not kept.
+      question: app.panelShown && app.panelTab === 'questions' ? app.openQuestion : null,
+    };
+  });
+  let spot: ScrollSpot | null = null;
+  /** The restored scroll is being held while the page is drawn; the learner's own scrolling ends it. */
+  let settling = false;
+  function saveScreenNow() {
+    const id = app.state?.course.id;
+    const now = untrack(() => screen);
+    if (id && now) saveScreen(id, { ...now, ...(spot ? { scroll: spot } : {}) });
+  }
+  // Before the first save, so it saves the restored scroll rather than none.
+  $effect(() => {
+    const node = stage;
+    if (!node || !app.state) return;
+    untrack(() => {
+      const target = app.restoredScroll;
+      app.restoredScroll = null;
+      if (target && target.view === place) settle(node, target);
+    });
+  });
+  $effect(() => {
+    if (screen) untrack(saveScreenNow);
+  });
+  let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+  function noteScroll() {
+    if (settling) return;
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(takeSpot, 250);
+  }
+  /** Studio does not scroll the stage, so only Learn and Review keep a spot. */
+  function takeSpot() {
+    const view = untrack(() => place);
+    if (!stage || settling || !/^(learn|review):/.test(view)) return;
+    spot = spotOf(stage, view);
+    saveScreenNow();
+  }
+  onMount(() => {
+    const leave = () => {
+      clearTimeout(scrollTimer);
+      takeSpot();
+    };
+    addEventListener('pagehide', leave);
+    return () => removeEventListener('pagehide', leave);
+  });
+  /** Holds the restored spot while the page is drawn (lessons, figures and fonts settle after the first frame), until
+   * the learner moves the page themselves, the view changes, or a few seconds pass. */
+  function settle(node: HTMLElement, target: ScrollSpot) {
+    settling = true;
+    spot = target;
+    const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    const apply = () => (untrack(() => place) === target.view ? scrollToSpot(node, target) : stop());
+    const observer = new ResizeObserver(apply);
+    const timer = setTimeout(stop, 4000);
+    function stop() {
+      if (!settling) return;
+      settling = false;
+      observer.disconnect();
+      clearTimeout(timer);
+      for (const input of inputs) removeEventListener(input, stop, true);
+    }
+    observer.observe(node.firstElementChild ?? node);
+    for (const input of inputs) addEventListener(input, stop, { capture: true, passive: true });
+    requestAnimationFrame(apply);
+  }
 
   // The route folds when the reading column has no room beside it (an open side panel, a narrow window), and is a
   // drawer on a phone. The stage is measured rather than queried in CSS so the rail, its capsule and the grid agree.

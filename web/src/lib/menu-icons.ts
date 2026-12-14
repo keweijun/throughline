@@ -1,5 +1,5 @@
 /**
- * The icons of the menus (ADR 0030), one per action, so an action looks the same in every menu. Lucide line icons
+ * The icons of the menus (ADR 0031), one per action, so an action looks the same in every menu. Lucide line icons
  * (ISC), as the shapes `lucide` exports; `ContextMenu` draws them at its size and stroke.
  */
 export {

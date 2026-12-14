@@ -119,13 +119,13 @@ The library is **All courses**: the course you studied last leads with **Continu
 
 Nothing comes due: **Review** is there whenever you want to go over what you have studied.
 
-- **Drill.** Say what to drill, or leave it empty and the teacher picks, mostly from what you missed and what you haven't practised for a while. Choose how it asks: **Quick questions**, **Explain it back**, **Oral quiz** or **Tell confusable ideas apart**. **Covering** narrows it to some chapters or sections. Ask about an answer or for more questions right there; sessions are kept to come back to.
+- **Go over it, or Test me.** **Go over it** has the teacher explain what you studied again, a section at a time, with a worked example and the mistake to avoid; **Go on** moves to the next. **Test me** asks questions instead, mostly on what you missed and what you haven't practised for a while. **Covering** picks the chapters or sections; type a particular point, or leave it empty for all of them. Ask about anything right there; sessions are kept to come back to.
 - **Read.** Your **Key points** for what you are reviewing, your **Mistakes** (what you answered and the feedback, kept with the date once you get it right), and the **sheets** Studio wrote for you, ready to print.
-- **Have Studio make it.** A mock exam, a formula sheet, or your mistakes on one page: Studio makes it from your key points and mistakes, a mock exam becomes a session you answer in Review, with marks, and a sheet appears under Read.
+- **Have Studio make it.** A mock exam or a formula sheet: Studio makes it from your key points and mistakes, a mock exam becomes a session you answer in Review, with marks, and a sheet appears under Read.
 
 Before a section that builds on something you studied a while ago, you are offered a short warm-up, and each chapter's page offers a drill of that chapter.
 
-![Review: a box to start a drill, then the key points, mistakes and a formula sheet to read, and earlier drill sessions](docs/images/review-en.png)
+![Review: a box to go over what you studied or be tested on it, then the key points, mistakes and a formula sheet to read, and earlier drill sessions](docs/images/review-en.png)
 
 The interface and new teaching default to English; switch to Simplified Chinese under Settings (the gear in the top bar) → Appearance → Language, where you can also choose light or dark and the text size for reading. Imported materials and earlier records keep their original language. **Settings → Activity** shows when you studied, as a calendar across all your courses. More in [using the interface](docs/learning-ui.md).
 

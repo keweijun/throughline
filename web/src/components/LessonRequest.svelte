@@ -24,7 +24,7 @@
     chosen = 'pass'; // each section starts from another pass
   });
   const kind = $derived<LessonKind | undefined>(open ? 'new' : hasLesson ? chosen : undefined);
-  // New lesson… in the section's menu (ADR 0030) opens the box on a New lesson.
+  // New lesson… in the section's menu (ADR 0031) opens the box on a New lesson.
   $effect(() => {
     if (app.lessonRequest !== conceptId || !hasLesson) return;
     app.lessonRequest = null;

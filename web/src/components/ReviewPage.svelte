@@ -75,8 +75,9 @@
   const draftKey = 'review-request';
   const request = $derived(app.drafts.get(draftKey));
   let busy = $state(false);
-  // How the drill asks, chosen in the box: quick questions, or one of the other ways the fast teacher runs.
-  let way = $state<DrillWay>('questions');
+  // How to go over it, chosen in the box: the teacher goes over it again (a walkthrough), the default, or tests the
+  // learner with questions (ADR 0030).
+  let way = $state<DrillWay>('walkthrough');
 
   async function drill(body: Parameters<typeof app.startDrill>[0] = {}) {
     if (busy) return;
@@ -88,7 +89,7 @@
 
   async function drillFor() {
     const sent = request;
-    const how = way === 'questions' ? {} : { way };
+    const how = way === 'walkthrough' ? { way } : {};
     if (!(await drill({ ...how, ...(sent.trim() ? { message: sent } : {}), ...(scoped ? { scope: scoped } : {}) }))) return;
     if (app.drafts.get(draftKey) === sent) app.drafts.set(draftKey, '');
   }
@@ -105,13 +106,18 @@
 
   const titles = (ids: string[] = []) => ids.map((id) => app.concept(id)?.title ?? id).join(', ');
 
-  // How a drill can ask (issue #229): the fast teacher runs these; what Studio makes is a hand-off.
-  const ways: { way: DrillWay; label: MessageKey }[] = [
-    { way: 'questions', label: "Quick questions" },
-    { way: 'explain', label: "Explain it back" },
-    { way: 'oral', label: "Oral quiz" },
-    { way: 'confusable', label: "Tell confusable ideas apart" },
+  // The two choices in the box (ADR 0030); what Studio makes is a hand-off.
+  const choices: { way: DrillWay; label: MessageKey }[] = [
+    { way: 'walkthrough', label: "Go over it" },
+    { way: 'questions', label: "Test me" },
   ];
+  // What a session is called by how it went. Sessions begun before ADR 0030 keep the way they were begun with.
+  const wayNames: Partial<Record<DrillWay, MessageKey>> = {
+    walkthrough: "Walkthrough",
+    explain: "Explain it back",
+    oral: "Oral quiz",
+    confusable: "Tell confusable ideas apart",
+  };
   const covers = $derived(
     everything
       ? t('everything I have studied in this course')
@@ -121,7 +127,6 @@
   const studioWays = $derived([
     { key: 'mock', label: t("a mock exam"), request: t("Write me a mock exam on {scope}, built from the course's own exercises and any past papers among its sources, in the style of the real exam.", { scope: covers }) },
     { key: 'sheet', label: t("a formula sheet"), request: t("Make me a one-page formula sheet for {scope}: each result with when it holds.", { scope: covers }) },
-    { key: 'mistakes', label: t("my mistakes on one page"), request: t("Make me one page on the mistakes I keep making in {scope}, each with the right idea and a quick check.", { scope: covers }) },
   ]);
   const reviewContext = $derived({
     label: t('Review: {scope}', { scope: everything ? t("Everything studied") : titles(sections) }),
@@ -135,8 +140,8 @@
     if (session.kind === 'chapter') return t("Chapter drill · {chapter}", { chapter: chapterTitle(session.chapter_id) });
     if (session.kind === 'warm_up') return t("Warm-up before {section}", { section: titles([session.concept_id!]) });
     // Named by how it asks and what it covers, so a session reads as one, not as a chapter's name.
-    const asked = ways.find((w) => w.way === session.way && w.way !== 'questions');
-    return `${t(asked?.label ?? "Drill")} · ${sessionScope(session)}`;
+    const asked = session.way && wayNames[session.way];
+    return `${t(asked || "Drill")} · ${sessionScope(session)}`;
   }
   const questions = (session: Session) =>
     session.task_ids.length === 1 ? t("1 question") : t("{count} questions", { count: session.task_ids.length });
@@ -176,9 +181,11 @@
   </li>
 {/snippet}
 
+<!-- What to go over is one request in the box: a particular point in its words, the chapters under Covering, and how. -->
 {#snippet how()}
-  <div class="how" role="radiogroup" aria-label={t("How to drill")}>
-    {#each ways as item (item.way)}
+  <ReviewScope value={scope} onchange={setScope} />
+  <div class="how" role="radiogroup" aria-label={t("How to go over it")}>
+    {#each choices as item (item.way)}
       <button type="button" role="radio" aria-checked={way === item.way} onclick={() => (way = item.way)}>{t(item.label)}</button>
     {/each}
   </div>
@@ -194,9 +201,9 @@
         <p>{t("Once you have studied a section, you can review it here.")}</p>
       </section>
     {:else if view === 'home'}
-      <!-- Review's home: what to go over, then the ways into the rest. Sent empty, the box lets the teacher pick what to
-           ask; with words, the learner says what to drill. What Studio would make is a line of links, since it leaves
-           Review. -->
+      <!-- Review's home: what to go over, then the ways into the rest. Covering, in the box, chooses the chapters or
+           sections; words in it name a particular point, and sent empty it covers all of them. What Studio would make is
+           a line of links, since it leaves Review. -->
       <section class="home" aria-labelledby="drill-title">
         <div class="lines" aria-hidden="true">
           <svg viewBox="0 0 {COVER_WIDTH} {COVER_HEIGHT}" preserveAspectRatio="xMidYMid slice">
@@ -205,15 +212,14 @@
         </div>
         <header class="home-head">
           <h2 class="question" id="drill-title">{t("What shall we")} <mark class="swipe">{t("go over?")}</mark></h2>
-          <ReviewScope value={scope} onchange={setScope} />
         </header>
         <Composer
           id="review-request"
           value={request}
           onvalue={(value) => app.drafts.set(draftKey, value)}
           label={t("What to review")}
-          placeholder={t("What to drill, or leave it empty and the teacher picks")}
-          submitLabel={request.trim() ? t("Start") : t("Drill me")}
+          placeholder={t("A particular point, or leave it empty for everything covered")}
+          submitLabel={t("Start")}
           allowEmpty
           disabled={busy || !review.reviewable}
           onsubmit={drillFor}
@@ -625,12 +631,14 @@
     padding-bottom: 0.5rem;
   }
 
-  /* Centred by a margin of half its width, not a translate or transform: the picker's pop animates `translate` and
-     `scale`, which would move it off centre while it plays and drop it into place at the end. */
-  .home-head :global(.picker) {
+  /* Covering opens its picker under itself, at the box's left edge. */
+  .home :global(.composer .scope) {
+    margin-right: 0.5rem;
+  }
+
+  .home :global(.composer .picker) {
     right: auto;
-    left: 50%;
-    margin-left: calc(var(--width) / -2);
+    left: 0;
   }
 
   .question {
@@ -649,7 +657,7 @@
     color: inherit;
   }
 
-  /* How to drill, chosen inside the box. It shares the box's one row with Drill me, so the key hint steps aside. */
+  /* How to go over it, chosen inside the box. It shares the box's one row with Start, so the key hint steps aside. */
   .how {
     display: flex;
     flex-wrap: wrap;

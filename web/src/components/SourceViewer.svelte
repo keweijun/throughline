@@ -25,6 +25,10 @@
   $effect(() => {
     if (page) shown = page;
   });
+  // The page the reader is on is what a reload opens again (lib/screen.ts).
+  $effect(() => {
+    app.sourcePage = s?.pdf_url && page ? shown : null;
+  });
   const where = $derived(page ? t('Page {page}', { page }) : s?.locator?.line ? t('Line {line}', { line: s.locator.line }) : t('Exact location missing'));
   const course = $derived(app.libraryCourse);
   const label = $derived(s ? `${s.title}, ${page ? t('p. {page}', { page }) : t('line {line}', { line: s.locator?.line ?? '?' })}` : '');
@@ -43,7 +47,7 @@
   const concept = $derived(app.viewingId);
   const marked = $derived(!!(concept && pageRef && app.bookmark(concept, pageRef)));
 
-  // A PDF page's menu (ADR 0030): bookmark it, or ask about it. Selected text and highlights have their own.
+  // A PDF page's menu (ADR 0031): bookmark it, or ask about it. Selected text and highlights have their own.
   function pageMenu(event: MouseEvent): MenuSpec | null {
     const number = Number((event.target as Element | null)?.closest<HTMLElement>('[data-page]')?.dataset.page);
     if (!s || !concept || !number || highlightAt(event.clientX, event.clientY)) return null;
@@ -87,14 +91,19 @@
           </button>
         {/if}
         <h2 title={s.title}>{s.title}</h2>
-        <span class="where">{where}</span>
+        <!-- A PDF's toolbar says which page is open, and the cited page is marked on it. -->
+        {#if !(s.pdf_url && page)}<span class="where">{where}</span>{/if}
         {#if s.verification !== 'verified'}
           <button class="chip chip-{v.tone} status" aria-expanded={details} onclick={() => (details = !details)}>
             {t(v.label)}
             <svg viewBox="0 0 20 20" width="12" height="12" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
         {:else}
-          <span class="chip chip-{v.tone}">{t(v.label)}</span>
+          <!-- Checked is the quiet, expected state; only a location that still needs care stands out. -->
+          <span class="checked">
+            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            {t(v.label)}
+          </span>
         {/if}
         {#if s.converted_from}<span class="chip" title={t("Converted so it can be shown here. The original is kept in the course.")}>{t("From {name}", { name: s.converted_from })}</span>{/if}
         {#if s.stale}<span class="chip chip-caution">{t("Older revision of this file")}</span>{/if}
@@ -233,6 +242,13 @@
 
   .where {
     font-variant-numeric: tabular-nums;
+  }
+
+  .checked {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    color: var(--good);
   }
 
   .status {

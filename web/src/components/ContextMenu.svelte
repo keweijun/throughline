@@ -2,7 +2,7 @@
   import { itemsOf, menu, type MenuItem } from '../lib/menu.svelte';
   import { pop } from '../lib/motion';
 
-  /** The one menu on screen (ADR 0030): at the pointer for a right-click, under the button for a … menu. */
+  /** The one menu on screen (ADR 0031): at the pointer for a right-click, under the button for a … menu. */
   let list = $state<HTMLElement>();
   let left = $state(0);
   let top = $state(0);

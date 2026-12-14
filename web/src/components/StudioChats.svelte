@@ -18,7 +18,7 @@
 
   const when = (seconds: number | null) => ago(seconds, now);
 
-  // A chat's menu (ADR 0030): rename it in place, or archive it, as Codex does with its threads. A chat just begun has
+  // A chat's menu (ADR 0031): rename it in place, or archive it, as Codex does with its threads. A chat just begun has
   // nothing to rename until Codex lists it.
   let renaming = $state<string | null>(null);
   let name = $state('');

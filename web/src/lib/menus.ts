@@ -6,7 +6,7 @@ import { BookmarkIcon, BuildIcon, DrillIcon, GoIcon, LessonIcon, NoteIcon, Studi
 import type { Chapter } from './types';
 
 /**
- * The menus of the route's sections and chapters (ADR 0030), shared by the route, the folded route and the chapter
+ * The menus of the route's sections and chapters (ADR 0031), shared by the route, the folded route and the chapter
  * page, so a section offers the same things wherever it is listed.
  */
 

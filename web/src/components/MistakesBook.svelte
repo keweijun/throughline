@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { GoIcon, RetryIcon } from '../lib/menu-icons';
   import { locale, t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { markdown } from '../lib/markdown';
@@ -29,8 +30,8 @@
   const mistakeMenu = (entry: Mistake): MenuSpec => ({
     label: t("Mistakes"),
     items: [
-      linked(entry) && { label: entry.kind === 'check' ? t("Go to the lesson step") : t("Go to the question"), run: () => go(entry) },
-      onretry && { label: t("Try it again"), run: () => onretry(entry) },
+      linked(entry) && { label: entry.kind === 'check' ? t("Go to the lesson step") : t("Go to the question"), icon: GoIcon, run: () => go(entry) },
+      onretry && { label: t("Try it again"), icon: RetryIcon, run: () => onretry(entry) },
     ],
   });
 </script>

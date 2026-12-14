@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { AskIcon, CopyIcon, EraseIcon, HighlightIcon, NoteIcon } from '../lib/menu-icons';
   import { selectionMarkdown } from '../lib/selection';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -248,10 +249,10 @@
         {
           label: t("Selected passage"),
           items: [
-            { label: t("Ask about this passage"), run: ask },
-            annotatable && { label: t("Highlight"), run: highlight },
-            annotatable && { label: t("Add note"), run: note },
-            { label: t("Copy"), run: () => copy(range) },
+            { label: t("Ask about this passage"), icon: AskIcon, run: ask },
+            annotatable && { label: t("Highlight"), icon: HighlightIcon, run: highlight },
+            annotatable && { label: t("Add note"), icon: NoteIcon, run: note },
+            { label: t("Copy"), icon: CopyIcon, run: () => copy(range) },
           ],
         },
         keyboard ? { x: box.left, y: box.bottom + 4 } : { x: event.clientX, y: event.clientY },
@@ -273,9 +274,10 @@
       {
         label: t("Your highlight"),
         items: [
-          { label: mark.note ? t("Edit note") : t("Add note"), run: editNote },
+          { label: mark.note ? t("Edit note") : t("Add note"), icon: NoteIcon, run: editNote },
           {
             label: t("Remove highlight"),
+            icon: EraseIcon,
             danger: true,
             // A highlight carrying a note asks first, beside it, as its toolbar does.
             run: () => (mark.note ? ((target = mark), (confirmRemove = true), (visible = true)) : remove()),

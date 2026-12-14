@@ -4,8 +4,12 @@
  * the button.
  */
 
+import type { IconNode } from 'lucide';
+
 export type MenuItem = {
   label: string;
+  /** Its icon from `menu-icons`: every item has one, the same for the same action in every menu. */
+  icon?: IconNode;
   run: () => void;
   disabled?: boolean;
   /** Removes or skips something: shown last, in red, below the menu's one rule. It asks beside the thing itself. */

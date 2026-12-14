@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DeleteIcon, PrintIcon, StudioIcon } from '../lib/menu-icons';
   import { locale, t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { markdown } from '../lib/markdown';
@@ -38,16 +39,17 @@
   const sheetMenu = (): MenuSpec => ({
     label: sheet.title,
     items: [
-      { label: t("Print"), run: print },
+      { label: t("Print"), icon: PrintIcon, run: print },
       course && {
         label: t("Change in Studio"),
+        icon: StudioIcon,
         run: () =>
           void askStudio(
             { label: t('Sheet: {title}', { title: sheet.title }), text: `sheet "${sheet.title}" (${sheet.id})` },
             t('$throughline change the sheet "{title}" (sheet {id}) in the course {course}: ', { title: sheet.title, id: sheet.id, course: course.name }),
           ),
       },
-      { label: t("Remove"), run: () => (removing = true), danger: true },
+      { label: t("Remove"), icon: DeleteIcon, run: () => (removing = true), danger: true },
     ],
   });
 </script>

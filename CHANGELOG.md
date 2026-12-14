@@ -5,7 +5,7 @@ What changed for learners in each release of Throughline, newest first. Each rel
 ## 0.70.0
 
 - **Right-click for what you can do with something.** Right-click a section in the route to open it, bookmark it, add a note, start a new lesson, drill it or ask Studio about it, without going to it first. A chapter offers its page, building it, a drill and Studio. A course card, a Studio chat (now with Rename and Archive), an exercise, a note, a question, a key point, a mistake, a sheet's heading and a page of a PDF source each have their own menu. Selected text offers Ask, Highlight, Add note and Copy, and a highlight its note and Remove. Text you are reading with nothing selected keeps your browser's menu. The Menu key or Shift+F10 opens a menu from the keyboard.
-- **The ⋯ menus on course cards and exercises now work like the right-click menus**, from the keyboard too.
+- **The ⋯ menus on course cards and exercises now work like the right-click menus**, from the keyboard too. Every menu item has an icon, the same one for the same action everywhere.
 
 ## 0.69.2
 

@@ -9,6 +9,7 @@ The MIT license at the repository root covers this project's own code. The built
 | `@fontsource/ibm-plex-sans` | 5.3.0 | OFL-1.1 | [`licenses/ibm-plex-sans.LICENSE`](licenses/ibm-plex-sans.LICENSE) |
 | `dompurify` | 3.4.17 | MPL-2.0 OR Apache-2.0 | [`licenses/dompurify.LICENSE`](licenses/dompurify.LICENSE), [`LICENSE-MPL`](licenses/dompurify.LICENSE-MPL) |
 | `highlight.js` | 11.12.0 | BSD-3-Clause | [`licenses/highlight.js.LICENSE`](licenses/highlight.js.LICENSE) |
+| `lucide` | 1.84.0 | ISC (icons derived from Feather: MIT) | [`licenses/lucide.LICENSE`](licenses/lucide.LICENSE) |
 | `katex` | 0.19.0 | MIT | [`licenses/katex.LICENSE`](licenses/katex.LICENSE) |
 | `marked` | 18.1.1 | MIT | [`licenses/marked.LICENSE`](licenses/marked.LICENSE) |
 | `mermaid` | 12.2.0 | MIT | [`licenses/mermaid.LICENSE`](licenses/mermaid.LICENSE) |

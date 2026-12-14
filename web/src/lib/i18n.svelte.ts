@@ -575,7 +575,7 @@ const messages = {
   "Made by": "作者：",
   "Source code on GitHub": "GitHub 上的源代码",
   "MIT License": "MIT 许可证",
-  "Built with PDF.js, KaTeX, marked and DOMPurify, set in Source Serif 4 and IBM Plex Sans.": "使用 PDF.js、KaTeX、marked 和 DOMPurify 构建，字体为 Source Serif 4 和 IBM Plex Sans。",
+  "Built with PDF.js, KaTeX, marked and DOMPurify, with Lucide icons, set in Source Serif 4 and IBM Plex Sans.": "使用 PDF.js、KaTeX、marked 和 DOMPurify 构建，图标来自 Lucide，字体为 Source Serif 4 和 IBM Plex Sans。",
   "Their licenses": "查看它们的许可证",
   "Update in Codex": "在 Codex 中更新",
   "Update available": "有可用更新",

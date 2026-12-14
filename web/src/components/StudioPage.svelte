@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { RenameIcon, ShareIcon } from '../lib/menu-icons';
   import { api } from '../lib/api';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -48,8 +49,8 @@
   const courseMenu = (): MenuSpec => ({
     label: t('More actions for {course}', { course: app.state?.course.title ?? '' }),
     items: [
-      { label: t('Share…'), run: () => open('share') },
-      { label: t('Rename'), run: startRename },
+      { label: t('Share…'), icon: ShareIcon, run: () => open('share') },
+      { label: t('Rename'), icon: RenameIcon, run: startRename },
     ],
   });
   $effect(() => {

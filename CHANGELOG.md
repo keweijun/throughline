@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.70.2
+
+- **The screen no longer shifts up.** Asking about a passage, jumping to an exercise or opening a question near the end of a long section could push the whole window up, cutting off the top of the page and leaving an empty band at the bottom. The page now stays put and only the reading column or the side panel scrolls.
+
 ## 0.70.1
 
 - **An open chapter in the route is one capsule.** The chapter's badge and its sections now sit together in one band, instead of a badge with its own halo above a separate band of sections, so it is clearer which sections belong to which chapter. The band is also easier to see in the light theme.

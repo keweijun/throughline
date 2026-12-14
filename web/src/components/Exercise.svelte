@@ -337,7 +337,7 @@
 
   {#if working}
     <p class="working">
-      <TurnControls turn={runningTurn!} label={t("The teacher is responding")} pauseLabel={t("Stop")} onpause={() => stop(running!)} />
+      <TurnControls turn={runningTurn!} label={t("The teacher is responding")} onstop={() => stop(running!)} />
     </p>
   {:else}
     {#if failedJob}

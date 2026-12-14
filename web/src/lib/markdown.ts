@@ -92,12 +92,26 @@ export function inMath(text: string, pos: number) {
   return opener[0] !== '$' || !tail.slice(opener.index).includes('\n');
 }
 
+/**
+ * A formula's TeX without the quote markers of the blockquote (or callout) it sits in: a formula over several lines
+ * repeats them on each line, and they belong to the Markdown, not to the TeX. Only as many as the formula's first line
+ * has are taken off, so a `>` the TeX itself starts a line with stays.
+ */
+function unquoted(tex: string, text: string, offset: number) {
+  if (!tex.includes('\n')) return tex;
+  const prefix = /^[ \t]*((?:>[ \t]?)*)/.exec(text.slice(text.lastIndexOf('\n', offset - 1) + 1, offset))![1];
+  const depth = prefix.split('>').length - 1;
+  if (!depth) return tex;
+  const marker = new RegExp(`\\n[ \\t]*(?:>[ \\t]?){0,${depth}}`, 'g');
+  return tex.replace(marker, '\n');
+}
+
 function parse(text: string, breaks = false): DocumentFragment {
   const math: { tex: string; display: boolean }[] = [];
   const token = 'MATH' + crypto.randomUUID().replaceAll('-', '');
-  const prepared = text.replace(MATH, (whole, code, _expr, a, b, c, d) => {
+  const prepared = text.replace(MATH, (whole, code, _expr, a, b, c, d, offset: number) => {
     if (code) return code;
-    math.push({ tex: a ?? b ?? c ?? d, display: a !== undefined || b !== undefined });
+    math.push({ tex: unquoted(a ?? b ?? c ?? d, text, offset), display: a !== undefined || b !== undefined });
     return token + (math.length - 1) + 'END';
   });
   const fragment = DOMPurify.sanitize(marked.parse(prepared, { async: false, breaks }) as string, {

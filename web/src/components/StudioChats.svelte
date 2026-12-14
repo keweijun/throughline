@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ArchiveIcon, GoIcon, RenameIcon } from '../lib/menu-icons';
   import { t } from '../lib/i18n.svelte';
   import { ago } from '../lib/format';
   import { studio } from '../lib/studio.svelte';
@@ -47,9 +48,9 @@
       ? {
           label: t('Actions for {chat}', { chat: studio.label(id) }),
           items: [
-            { label: t('Open'), run: () => id !== studio.threadId && void studio.open(id) },
-            { label: t('Rename'), run: () => startRename(id) },
-            { label: t('Archive'), run: () => void change(() => studio.archive(id)) },
+            { label: t('Open'), icon: GoIcon, run: () => id !== studio.threadId && void studio.open(id) },
+            { label: t('Rename'), icon: RenameIcon, run: () => startRename(id) },
+            { label: t('Archive'), icon: ArchiveIcon, run: () => void change(() => studio.archive(id)) },
           ],
         }
       : null;

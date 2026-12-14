@@ -72,6 +72,17 @@
   onblur={() => menu.close(false)}
 />
 
+<!-- Each item's icon, in a column every item keeps, so the labels line up. -->
+{#snippet icon(item: MenuItem)}
+  <span class="icon" aria-hidden="true">
+    {#if item.icon}
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        {#each item.icon as [tag, attributes], index (index)}<svelte:element this={tag} {...attributes} />{/each}
+      </svg>
+    {/if}
+  </span>
+{/snippet}
+
 {#if open && shown.length}
   <ul
     bind:this={list}
@@ -88,9 +99,9 @@
     {#each shown as item, index (index)}
       <li role="none" class:danger={item.danger} class:divided={index > 0 && item.danger && !shown[index - 1].danger}>
         {#if item.href}
-          <a role="menuitem" tabindex="-1" href={item.href} onclick={() => choose(item)}>{item.label}</a>
+          <a role="menuitem" tabindex="-1" href={item.href} onclick={() => choose(item)}>{@render icon(item)}{item.label}</a>
         {:else}
-          <button role="menuitem" tabindex="-1" disabled={item.disabled} onclick={() => choose(item)}>{item.label}</button>
+          <button role="menuitem" tabindex="-1" disabled={item.disabled} onclick={() => choose(item)}>{@render icon(item)}{item.label}</button>
         {/if}
       </li>
     {/each}
@@ -127,7 +138,9 @@
 
   button,
   a {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
     width: 100%;
     padding: 0.4rem 0.6rem;
     border: 0;
@@ -155,8 +168,21 @@
     cursor: default;
   }
 
+  .icon {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 1rem;
+    height: 1rem;
+    color: var(--pencil);
+  }
+
   .danger button {
     color: var(--danger);
+  }
+
+  .danger .icon {
+    color: inherit;
   }
 
   .danger button:hover:not(:disabled),

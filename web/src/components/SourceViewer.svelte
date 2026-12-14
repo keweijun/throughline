@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { AskIcon, BookmarkIcon, UnbookmarkIcon } from '../lib/menu-icons';
   import { courseUrl } from '../lib/api';
   import { t, diagnostic } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -51,9 +52,10 @@
     return {
       label: t('Page {page}', { page: number }),
       items: [
-        { label: app.bookmark(concept, ref) ? t('Remove bookmark') : t('Bookmark page'), run: () => app.toggleBookmark(concept, ref) },
+        { label: app.bookmark(concept, ref) ? t('Remove bookmark') : t('Bookmark page'), icon: app.bookmark(concept, ref) ? UnbookmarkIcon : BookmarkIcon, run: () => app.toggleBookmark(concept, ref) },
         {
           label: t('Ask about this page'),
+          icon: AskIcon,
           run: () => {
             app.quote = { text: t('Page {page}', { page: number }), turnId: null, source: where, scrollY: stageScroll() };
             app.openPanel('questions');

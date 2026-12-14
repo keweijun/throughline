@@ -6,6 +6,8 @@ Learners asked for a right-click menu, for bookmarking a section without opening
 
 - **A menu is a main way to act, not a hidden extra.** Each place offers what can be done with what is under the pointer. Most items also have a button where the thing is shown, but a small convenience may live only in a menu (renaming or archiving a Studio chat).
 - **One menu at a time, the same everywhere.** `ContextMenu` shows it: at the pointer for a right-click, under the button for a … button, both built from one list of items per place (`lib/menu.svelte.ts`, `lib/menus.ts`). The Menu key and Shift+F10 open it from the keyboard with the first item focused; arrows, Home, End and a first letter move through it; Escape gives focus back. A click elsewhere, the wheel, resizing or leaving the window closes it. A menu is built again while open, so it follows what changes under it.
+- **Every item has a line icon**, one per action, so the same action looks the same in every menu (`web/src/lib/menu-icons.ts`, from Lucide). Grey line icons only, beside labels at the controls' weight: coloured marks, alone or on tiles, read as noisy in a menu. The selection toolbar keeps its marks, which match the marks a highlight, note or question leaves in the margin.
+- **One rule at most**, above what removes or skips, as in the app's other menus.
 - **What each place offers:**
   - a section in the route, the folded route or a chapter page: Open, Bookmark (or Remove bookmark), Add a note…, New lesson… (the current section, once it has a lesson), Drill this section (once studied) and Ask Studio about this section;
   - a chapter in the route or the folded route: Open chapter page, Build this chapter (not built yet), Drill this chapter (once a section is studied) and Ask Studio about this chapter;
@@ -21,6 +23,8 @@ Learners asked for a right-click menu, for bookmarking a section without opening
 - **Moving the learner's position is not in a menu.** Studying another section can stop a lesson step being written, which is said beside Study from here before it happens; a menu has no room for that, so it stays on the section.
 
 ## Considered and rejected
+
+- **Menus without icons, or icons only where an action leaves a mark.** Prototyped in the real app beside line icons on every item, a hybrid with the toolbar's marks, and coloured icons with and without tiles. Icons on every item read as the most consistent; the others as uneven or noisy.
 
 - **Menus as a shortcut only, with everything also on a visible button.** It would keep the menus thin and leave out what has no room on screen, such as renaming a chat. Learners use Throughline on a desktop, where right-click is expected.
 - **Our menu on every right-click.** It would take away the browser's own menu from reading text, where copying and looking up words matter most.

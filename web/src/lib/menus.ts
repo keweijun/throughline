@@ -2,6 +2,7 @@ import { t } from './i18n.svelte';
 import { app } from './store.svelte';
 import { studio, type StudioOrigin } from './studio.svelte';
 import type { MenuSpec } from './menu.svelte';
+import { BookmarkIcon, BuildIcon, DrillIcon, GoIcon, LessonIcon, NoteIcon, StudioIcon, UnbookmarkIcon } from './menu-icons';
 import type { Chapter } from './types';
 
 /**
@@ -39,13 +40,14 @@ export function sectionMenu(conceptId: string): MenuSpec | null {
   return {
     label: t('Actions for {section}', { section: concept.title }),
     items: [
-      { label: t('Open'), run: () => app.view(conceptId) },
-      { label: marked ? t('Remove bookmark') : t('Bookmark section'), run: () => app.toggleBookmark(conceptId) },
-      { label: t('Add a note…'), run: () => addNote(conceptId) },
-      relearn && { label: t('New lesson…'), run: () => newLesson(conceptId), disabled: !!app.runningLesson },
-      app.studied(conceptId) && { label: t('Drill this section'), run: () => void app.startDrill({ scope: { concept_ids: [conceptId] } }) },
+      { label: t('Open'), icon: GoIcon, run: () => app.view(conceptId) },
+      { label: marked ? t('Remove bookmark') : t('Bookmark section'), icon: marked ? UnbookmarkIcon : BookmarkIcon, run: () => app.toggleBookmark(conceptId) },
+      { label: t('Add a note…'), icon: NoteIcon, run: () => addNote(conceptId) },
+      relearn && { label: t('New lesson…'), icon: LessonIcon, run: () => newLesson(conceptId), disabled: !!app.runningLesson },
+      app.studied(conceptId) && { label: t('Drill this section'), icon: DrillIcon, run: () => void app.startDrill({ scope: { concept_ids: [conceptId] } }) },
       {
         label: t('Ask Studio about this section'),
+        icon: StudioIcon,
         run: () => void askStudio({ label: t('Section: {section}', { section: concept.title }), text: `section "${concept.title}" (${concept.id})` }),
       },
     ],
@@ -60,15 +62,17 @@ export function chapterMenu(chapter: Chapter, number: number): MenuSpec {
   return {
     label: t('Actions for {chapter}', { chapter: name }),
     items: [
-      { label: t('Open chapter page'), run: () => app.viewChapter(chapter.id) },
+      { label: t('Open chapter page'), icon: GoIcon, run: () => app.viewChapter(chapter.id) },
       !chapter.concept_ids.length && !building && {
         label: build ? t('Try building again') : t('Build this chapter'),
+        icon: BuildIcon,
         run: () => void app.buildChapter(chapter.id),
         disabled: !!other,
       },
-      app.chapterStudied(chapter.id) && { label: t('Drill this chapter'), run: () => void app.startDrill({ kind: 'chapter', chapter_id: chapter.id }) },
+      app.chapterStudied(chapter.id) && { label: t('Drill this chapter'), icon: DrillIcon, run: () => void app.startDrill({ kind: 'chapter', chapter_id: chapter.id }) },
       {
         label: t('Ask Studio about this chapter'),
+        icon: StudioIcon,
         run: () => void askStudio({ label: t('Chapter: {chapter}', { chapter: chapter.title }), text: `chapter "${chapter.title}" (${chapter.id})` }),
       },
     ],

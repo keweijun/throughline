@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { AddFilesIcon, ArchiveIcon, DeleteIcon, GoIcon, RenameIcon, ShareIcon, UnarchiveIcon } from '../lib/menu-icons';
   import { onDestroy, onMount, untrack } from 'svelte';
   import { api } from '../lib/api';
   import { t, locale, diagnostic } from '../lib/i18n.svelte';
@@ -260,16 +261,16 @@
     const addFiles = t('$throughline add these files to the course {course}: ', { course: course.name });
     const items = [
       !course.error && !!library?.root && (studioHere
-        ? { label: t('Add files'), run: () => courseStudio(course.name, addFiles) }
-        : { label: t('Add files in Codex'), href: codexChat(addFiles), run: () => void copyRequest(course, addFiles) }),
-      !course.error && { label: t('Share…'), run: () => startShare(course) },
-      !course.error && { label: t('Rename'), run: () => startRename(course) },
-      { label: course.archived ? t('Unarchive') : t('Archive'), run: () => void archive(course, !course.archived) },
-      { label: t('Delete…'), run: () => startDelete(course), danger: true },
+        ? { label: t('Add files'), icon: AddFilesIcon, run: () => courseStudio(course.name, addFiles) }
+        : { label: t('Add files in Codex'), icon: AddFilesIcon, href: codexChat(addFiles), run: () => void copyRequest(course, addFiles) }),
+      !course.error && { label: t('Share…'), icon: ShareIcon, run: () => startShare(course) },
+      !course.error && { label: t('Rename'), icon: RenameIcon, run: () => startRename(course) },
+      { label: course.archived ? t('Unarchive') : t('Archive'), icon: course.archived ? UnarchiveIcon : ArchiveIcon, run: () => void archive(course, !course.archived) },
+      { label: t('Delete…'), icon: DeleteIcon, run: () => startDelete(course), danger: true },
     ];
     return {
       label: t('More actions for {course}', { course: label(course) }),
-      items: go && ready && opening === null ? [{ label: t('Open'), run: go }, ...items] : items,
+      items: go && ready && opening === null ? [{ label: t('Open'), icon: GoIcon, run: go }, ...items] : items,
     };
   }
 

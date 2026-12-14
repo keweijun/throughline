@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DeleteIcon, GoIcon, NoteIcon } from '../lib/menu-icons';
   import InlineConfirm from './InlineConfirm.svelte';
   import Composer from './Composer.svelte';
   import AttachedImages from './AttachedImages.svelte';
@@ -104,9 +105,9 @@
       : {
           label: label(item),
           items: [
-            item.kind !== 'note' && { label: t("Go to"), run: () => app.goTo(item) },
-            !item.from_sender && { label: item.note ? t("Edit") : t("Add note"), run: () => start(item) },
-            { label: t("Delete"), run: () => remove(item), danger: true },
+            item.kind !== 'note' && { label: t("Go to"), icon: GoIcon, run: () => app.goTo(item) },
+            !item.from_sender && { label: item.note ? t("Edit") : t("Add note"), icon: NoteIcon, run: () => start(item) },
+            { label: t("Delete"), icon: DeleteIcon, run: () => remove(item), danger: true },
           ],
         };
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { AnotherIcon, LaterIcon, SkipIcon } from '../lib/menu-icons';
   import { locale, t, diagnostic, type MessageKey } from '../lib/i18n.svelte';
   import { api } from '../lib/api';
   import { app } from '../lib/store.svelte';
@@ -94,9 +95,9 @@
       ? {
           label: t("More actions"),
           items: [
-            variantable && { label: t("Another like this"), run: () => void act('variant'), disabled: busy || writingExercises },
-            deferrable && { label: t("Do later"), run: () => void act('defer'), disabled: busy },
-            skippable && { label: t("Skip"), run: () => ((confirmSkip = true), (confirmSolution = false)), disabled: busy, danger: true },
+            variantable && { label: t("Another like this"), icon: AnotherIcon, run: () => void act('variant'), disabled: busy || writingExercises },
+            deferrable && { label: t("Do later"), icon: LaterIcon, run: () => void act('defer'), disabled: busy },
+            skippable && { label: t("Skip"), icon: SkipIcon, run: () => ((confirmSkip = true), (confirmSolution = false)), disabled: busy, danger: true },
           ],
         }
       : null;

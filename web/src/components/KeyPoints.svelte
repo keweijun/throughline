@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DrillIcon, GoIcon } from '../lib/menu-icons';
   import { locale, t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { markdown } from '../lib/markdown';
@@ -30,8 +31,8 @@
   const pointMenu = (point: KeyPoint): MenuSpec => ({
     label: t("Key points"),
     items: [
-      !!taughtIn(point) && { label: t("Go to the lesson step"), run: () => app.showLesson(point.turn_id!) },
-      ontest && { label: t("Test me on this"), run: () => ontest(point) },
+      !!taughtIn(point) && { label: t("Go to the lesson step"), icon: GoIcon, run: () => app.showLesson(point.turn_id!) },
+      ontest && { label: t("Test me on this"), icon: DrillIcon, run: () => ontest(point) },
     ],
   });
 </script>

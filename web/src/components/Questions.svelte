@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { CloseIcon, GoIcon, ReturnIcon } from '../lib/menu-icons';
   import { tick } from 'svelte';
   import { markdown } from '../lib/markdown';
   import { locale, t } from '../lib/i18n.svelte';
@@ -166,8 +167,8 @@
     return {
       label: q.question,
       items: [
-        { label: opened ? t("Close") : t("Open"), run: () => setOpen(q, !opened) },
-        !q.from_sender && q.restore_point?.concept_id === app.currentId && { label: t("Back to the passage"), run: () => void backToLesson(q), disabled: busy },
+        { label: opened ? t("Close") : t("Open"), icon: opened ? CloseIcon : GoIcon, run: () => setOpen(q, !opened) },
+        !q.from_sender && q.restore_point?.concept_id === app.currentId && { label: t("Back to the passage"), icon: ReturnIcon, run: () => void backToLesson(q), disabled: busy },
       ],
     };
   }

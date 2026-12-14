@@ -374,28 +374,34 @@
 </script>
 
 <div class="reader">
-  <!-- Two clusters: where you are in the document on the left, how it is shown and what you can do with it on the right. -->
+  <!-- Two clusters: where you are in the document on the left, how it is shown and what you can do with it on the right.
+       A narrower panel tightens them, and the narrowest gives the zoom a row of its own. -->
   <div class="toolbar" role="toolbar" aria-label={t("PDF reader")}>
-    <div class="group">
+    <div class="group nav">
       <button class="btn btn-quiet btn-small step" onclick={() => go(current - 1)} disabled={current <= 1} aria-label={t("Previous page")}>‹</button>
       <form class="page" onsubmit={(e) => (e.preventDefault(), go(/^\s*\d+\s*$/.test(pageInput) ? Number(pageInput) : NaN))}>
         <input type="text" aria-label={t("Page number")} inputmode="numeric" pattern="[0-9]*" bind:value={pageInput} onblur={() => (pageInput = String(current))} />
-        <span>{t("of {count}", { count: count || '…' })}</span>
+        <span class="of">{t("of {count}", { count: count || '…' })}</span>
+        <span class="of-short" aria-hidden="true">/ {count || '…'}</span>
       </form>
       <button class="btn btn-quiet btn-small step" onclick={() => go(current + 1)} disabled={current >= count} aria-label={t("Next page")}>›</button>
       {#if current !== target}
-        <button class="btn btn-quiet btn-small cited-jump" onclick={() => go(target)}>{t("Back to cited page")}</button>
+        <!-- Short, so it fits beside the page controls in a narrow panel; the tooltip and its name say what it does. -->
+        <button class="btn btn-quiet btn-small cited-jump" onclick={() => go(target)} aria-label={t("Back to cited page")} title={t("Back to cited page")}>
+          <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M8 4.5L4 8.5l4 4M4.5 8.5h7a4.5 4.5 0 010 9H9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          {t("p. {page}", { page: target })}
+        </button>
       {/if}
     </div>
-    <div class="group end">
+    <div class="group view">
       <button class="btn btn-quiet btn-small step" onclick={() => setZoom(scale - 0.15)} aria-label={t("Zoom out")}>−</button>
       <span class="zoom">{Math.round(scale * 100)}%</span>
       <button class="btn btn-quiet btn-small step" onclick={() => setZoom(scale + 0.15)} aria-label={t("Zoom in")}>+</button>
       <button class="btn btn-quiet btn-small icon fit" aria-pressed={fit} onclick={fitWidth} aria-label={t("Fit width")} title={t("Fit width")}>
         <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M2.5 4v12M17.5 4v12M5.5 10h9M8 7.5L5.5 10 8 12.5M12 7.5l2.5 2.5-2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
-      {#if tools}<span class="tools">{@render tools()}</span>{/if}
     </div>
+    {#if tools}<div class="group tools">{@render tools()}</div>{/if}
   </div>
 
   <!-- Focusable so the pages can be scrolled with the keyboard. -->
@@ -435,11 +441,11 @@
     border-radius: var(--radius);
     overflow: hidden;
     background: color-mix(in srgb, var(--ground) 70%, var(--rule));
+    container: pdf-reader / inline-size;
   }
 
   .toolbar {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem 0.75rem;
     padding: 0.3rem 0.5rem;
@@ -455,7 +461,7 @@
     gap: 0.15rem;
   }
 
-  .end {
+  .view {
     margin-left: auto;
   }
 
@@ -471,6 +477,7 @@
     align-items: center;
     gap: 0.35rem;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .page input {
@@ -487,6 +494,10 @@
     border-color: var(--rule-strong);
   }
 
+  .of-short {
+    display: none;
+  }
+
   .zoom {
     min-width: 2.75rem;
     text-align: center;
@@ -498,17 +509,89 @@
   }
 
   .cited-jump {
+    gap: 0.25rem;
     margin-left: 0.35rem;
+    padding-inline: 0.45rem;
+    font-variant-numeric: tabular-nums;
   }
 
   /* What the reader around it adds, the bookmark and the original, set apart from the view controls. */
   .tools {
-    display: flex;
-    align-items: center;
-    gap: 0.15rem;
-    margin-left: 0.35rem;
+    margin-left: -0.4rem;
     padding-left: 0.5rem;
     border-left: 1px solid var(--rule);
+  }
+
+  /* A narrower panel: the same row, tighter. */
+  @container pdf-reader (max-width: 500px) {
+    .toolbar {
+      gap: 0.25rem 0.5rem;
+      padding-inline: 0.35rem;
+    }
+
+    .group {
+      gap: 0;
+    }
+
+    .step {
+      min-width: 1.6rem;
+    }
+
+    .page {
+      gap: 0.25rem;
+    }
+
+    .page input {
+      width: 2.4rem;
+    }
+
+    .of {
+      display: none;
+    }
+
+    .of-short {
+      display: inline;
+    }
+
+    .zoom {
+      min-width: 2.5rem;
+    }
+
+    .cited-jump {
+      margin-left: 0.15rem;
+    }
+
+    .tools {
+      margin-left: -0.25rem;
+      padding-left: 0.35rem;
+    }
+  }
+
+  /* The narrowest panel: where you are and the tools on the first row, the zoom on a row of its own below. */
+  @container pdf-reader (max-width: 420px) {
+    .toolbar {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      grid-template-areas: 'nav tools' 'view view';
+    }
+
+    .nav {
+      grid-area: nav;
+    }
+
+    .tools {
+      grid-area: tools;
+      margin-left: 0;
+      padding-left: 0;
+      border-left: 0;
+    }
+
+    .view {
+      grid-area: view;
+      margin-left: 0;
+      padding-top: 0.25rem;
+      border-top: 1px solid var(--rule);
+    }
   }
 
   .pages {

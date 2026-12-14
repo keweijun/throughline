@@ -22,6 +22,10 @@
   $effect(() => {
     if (page) shown = page;
   });
+  // The page the reader is on is what a reload opens again (lib/screen.ts).
+  $effect(() => {
+    app.sourcePage = s?.pdf_url && page ? shown : null;
+  });
   const where = $derived(page ? t('Page {page}', { page }) : s?.locator?.line ? t('Line {line}', { line: s.locator.line }) : t('Exact location missing'));
   const course = $derived(app.libraryCourse);
   const label = $derived(s ? `${s.title}, ${page ? t('p. {page}', { page }) : t('line {line}', { line: s.locator?.line ?? '?' })}` : '');

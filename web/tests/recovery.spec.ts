@@ -27,8 +27,8 @@ test('an interrupted supplement regenerates, pauses and stays paused after reloa
   await expect(supplement).toContainText('Regenerated supplement is still running.');
   await supplement.getByRole('button', { name: 'Pause supplement' }).click();
   await expect(supplement).toContainText('Paused · unfinished');
+  // Questions is still open after the reload.
   await page.reload();
-  await page.getByRole('button', { name: 'Questions' }).click();
   await expect(page.getByRole('region', { name: 'Foundation supplement' })).toContainText('Paused · unfinished');
   const state = await (await page.request.get(base + '/api/state')).json();
   const turn = state.turns.find((t: { id: string }) => t.id === 'supplement:recovery');

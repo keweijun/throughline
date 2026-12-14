@@ -104,11 +104,15 @@ body {
   overflow: clip;
 }
 
-/* The window never scrolls: the top bar stays put and the reading column and side panel each scroll on their own. */
+/* The window never scrolls: the top bar stays put and the reading column and side panel each scroll on their own.
+   The window can still be scrolled by focus or scrollIntoView once anything reaches past it, such as an absolutely placed
+   element far down a scrolled column, so the app box holds and clips everything placed against it. */
 #app {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100dvh;
+  overflow: clip;
 }
 
 button,

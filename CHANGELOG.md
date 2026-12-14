@@ -6,6 +6,10 @@ What changed for learners in each release of Throughline, newest first. Each rel
 
 - **Reloading the page keeps your place.** A reload, or closing the page and opening the course again in the same browser, used to start over at the top of your current section. It now comes back to what you had on screen: the section or chapter you were reading (even one before or after where you are in the course), how far down you had scrolled, Studio with the chat you had open, or the Review page you were on, and the side panel as you left it, with its document on the same page and the question you had open.
 
+## 0.70.2
+
+- **The screen no longer shifts up.** Asking about a passage, jumping to an exercise or opening a question near the end of a long section could push the whole window up, cutting off the top of the page and leaving an empty band at the bottom. The page now stays put and only the reading column or the side panel scrolls.
+
 ## 0.70.1
 
 - **An open chapter in the route is one capsule.** The chapter's badge and its sections now sit together in one band, instead of a badge with its own halo above a separate band of sections, so it is clearer which sections belong to which chapter. The band is also easier to see in the light theme.

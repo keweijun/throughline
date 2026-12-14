@@ -8,7 +8,28 @@ test('a question being answered shows one Answering status, not two', async ({ p
   const thread = page.locator('#branch-panel .thread').filter({ hasText: 'What does the phase do?' });
   await expect(thread.getByText('Streaming paragraph 0')).toBeVisible();
   await expect(thread.getByText('Answering', { exact: true })).toHaveCount(1);
-  await expect(thread.getByRole('button', { name: 'Pause' })).toBeVisible();
+  // Stop sits by the Answering chip in the header, not under the growing answer, and does not toggle the thread.
+  const stop = thread.locator('.head').getByRole('button', { name: 'Stop' });
+  await expect(stop).toBeVisible();
+  await expect(thread.getByRole('button', { name: 'Stop' })).toHaveCount(1);
+  const top = () => thread.locator('.answer').evaluate((answer) => answer.getBoundingClientRect().top);
+  // Measured once the thread has finished sliding open.
+  await thread.locator('.body').evaluate((body) => Promise.all(body.getAnimations().map((a) => a.finished)));
+  const writing = await top();
+  await stop.click();
+  await expect(thread.locator('.head')).toContainText('Stopped · unfinished');
+  expect(await top()).toBe(writing);
+  // The paused answer's state shows once, in the header; Regenerate answer stays under the answer.
+  await expect(thread.getByText('Stopped · unfinished', { exact: true })).toHaveCount(1);
+  // Right after Stop the model may still be stopping, so Regenerate answer can ask for another try.
+  await expect(async () => {
+    await thread.getByRole('button', { name: 'Regenerate answer' }).click();
+    await expect(stop).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await thread.getByRole('button', { name: 'Collapse question' }).click();
+  await stop.click();
+  await expect(thread.getByRole('button', { name: 'Expand question' })).toBeVisible();
+  await expect(thread.locator('.head')).toContainText('Stopped · unfinished');
 });
 
 test('a question box grows with its text instead of offering a resize handle', async ({ page, course }) => {
@@ -164,7 +185,7 @@ test('a follow-up saved before its stream started can be retried after reopening
   const thread = page.locator('#thread-q');
   await thread.getByRole('button', { name: 'Expand question' }).click();
   await expect(thread.locator('.reply')).toContainText('This reply did not start. Try again.');
-  await thread.getByRole('button', { name: 'Answer again' }).click();
+  await thread.getByRole('button', { name: 'Regenerate answer' }).click();
   await expect(thread.locator('.reply .answer')).toHaveText('Recovered answer');
   await expect(thread.locator('.reply')).toHaveCount(1);
   // The open thread's follow-up box is the one pinned to the panel's bottom.

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { inkFor } from '../lib/design';
   import { coverPattern, HEIGHT, WIDTH } from '../lib/covers';
   import type { LibraryCourse } from '../lib/types';
 
@@ -32,7 +33,7 @@
   }
 </script>
 
-<div class="cover" class:large class:long aria-hidden="true">
+<div class="cover" data-print-ink={inkFor(course.name)} class:large class:long aria-hidden="true">
   <svg viewBox="0 0 {WIDTH} {HEIGHT}" preserveAspectRatio="xMaxYMid slice">
     {#each marks as mark}<path d={mark.d} class={mark.tone} class:dot={mark.dot} class:wide={mark.wide} />{/each}
   </svg>

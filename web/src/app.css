@@ -116,7 +116,7 @@ body {
   overflow: clip;
 }
 
-/* The window never scrolls: the top bar stays put and the reading column and side panel each scroll on their own.
+/* The window never scrolls: the sidebars and the course's places stay put and the reading column and side panel each scroll on their own.
    The window can still be scrolled by focus or scrollIntoView once anything reaches past it, such as an absolutely placed
    element far down a scrolled column, so the app box holds and clips everything placed against it. */
 #app {

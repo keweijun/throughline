@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { relay } from "../lib/design";
   import { fold } from '../lib/motion';
   import { t, diagnostic } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -148,7 +149,8 @@
   {#if app.folded}<FoldedRoute />{/if}
   <div class="full" bind:this={full}>
     <div class="head">
-      <h2>{t("Route")}</h2>
+      <!-- With no bar above the page, the route is headed by the course it belongs to. -->
+      <h2>{relay ? t('Course route') : app.state?.course.title ?? t('Route')}</h2>
       {#if foldable}
         <button
           class="fold"
@@ -261,9 +263,10 @@
 
   h2 {
     margin: 0;
-    font-size: var(--step--1);
+    font-family: var(--serif);
+    font-size: var(--step-1);
     font-weight: 600;
-    color: var(--pencil);
+    color: var(--ink);
   }
 
   .progress {

@@ -5,7 +5,7 @@
   import SourceViewer from './SourceViewer.svelte';
   import Notes from './Notes.svelte';
 
-  // The top bar's toggles are the panel's only navigation; each view keeps its own scroll position between visits.
+  // The rail's toggles are the panel's only navigation; each view keeps its own scroll position between visits.
   const scroll: Record<string, number> = {};
   let body: HTMLElement | undefined = $state();
   let panel: HTMLElement | undefined = $state();
@@ -25,7 +25,7 @@
   });
 
   // Opening the panel moves focus into it, unless something there already took it (such as the question box);
-  // closing it returns focus to the top-bar toggle when focus was inside, so keyboard users are not dropped on the page.
+  // closing it returns focus to the rail's toggle when focus was inside, so keyboard users are not dropped on the page.
   let wasOpen = app.panelShown;
   $effect.pre(() => {
     const open = app.panelShown;
@@ -44,7 +44,8 @@
   function startResize(event: PointerEvent) {
     const handle = event.currentTarget as HTMLElement;
     handle.setPointerCapture(event.pointerId);
-    const move = (e: PointerEvent) => app.resizePanel(window.innerWidth - e.clientX, true, false);
+    const rail = document.getElementById('panel-rail')?.offsetWidth ?? 0;
+    const move = (e: PointerEvent) => app.resizePanel(window.innerWidth - rail - e.clientX, true, false);
     // A drag can end without pointerup: the pointer is cancelled (a touch turned into a scroll) or capture is lost.
     const stop = () => {
       handle.removeEventListener('pointermove', move);
@@ -205,24 +206,25 @@
   @media (max-width: 79.99rem) {
     .panel {
       position: fixed;
-      top: var(--topbar);
-      right: 0;
+      /* With no bar above the page, the panel over it runs the window's full height, as the docked one does. */
+      top: 0;
+      right: var(--side-rail, 0px);
       bottom: 0;
       z-index: 30;
-      width: min(var(--panel), 100vw);
+      width: min(var(--panel), 100vw - var(--side-rail, 0px));
       height: auto;
       box-shadow: var(--shadow);
     }
 
     .panel[hidden] {
       margin-right: 0;
-      translate: 102% 0;
+      translate: calc(102% + var(--side-rail, 0px)) 0;
     }
 
     @starting-style {
       .panel {
         margin-right: 0;
-        translate: 102% 0;
+        translate: calc(102% + var(--side-rail, 0px)) 0;
       }
     }
   }

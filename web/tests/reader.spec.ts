@@ -163,7 +163,8 @@ test('in Studio only Source opens beside it; Questions and Notes go back to Lear
   await page.keyboard.press('s');
   await expect(page.getByRole('complementary', { name: 'Source' })).toBeVisible();
   await expect(page.locator('#toggle-source')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#course-title')).toBeVisible();
+  // Still in Studio; its column may fold away beside a wide document, so the frame is what shows it.
+  await expect(page.locator('#course-studio')).toBeVisible();
   await page.keyboard.press('s');
   await expect(panel).toBeHidden();
 
@@ -522,7 +523,7 @@ test('appearance offers the theme as cards and applies the choice at once', asyn
 
 test('Learn keeps its place while the learner goes to Studio and back', async ({ page, course }) => {
   await course('demo_course_fixture');
-  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.setViewportSize({ width: 1108, height: 800 });
   const stage = page.locator('#stage');
   await stage.evaluate((node) => node.scrollTo({ top: 400, behavior: 'instant' }));
   await expect.poll(() => stage.evaluate((node) => node.scrollTop)).toBe(400);

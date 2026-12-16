@@ -7,7 +7,7 @@
   // The last error stays written in the toast while it fades out after being dismissed.
   let message = $state<string | null>(null);
 
-  // An error floats just below the top bar rather than pushing the page down, and stays until dismissed. A manual
+  // An error floats near the window's top, below the course's places, rather than pushing the page down, and stays until dismissed. A manual
   // popover sits in the top layer, so it also shows above the Settings dialog; reopening it when a new error arrives
   // puts it back above anything shown since, such as a dialog opened after the last error.
   $effect(() => {

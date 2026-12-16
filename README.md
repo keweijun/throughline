@@ -83,9 +83,9 @@ Later courses work the same way: **New course** in the library, or `$throughline
 
 ## How it works
 
-Each course has three places, side by side in the top bar: **Studio · Learn · Review**.
+Each course has three places, side by side at the top of the page: **Studio · Learn · Review**. The sidebar on the left lists your courses and holds All courses, Search, Help and Settings; the rail on the right opens Questions, Source and Notes beside what you read.
 
-- **Studio** is Codex working on your course. Ask it to add a problem set, rebuild a chapter, check pages, teach a chapter more rigorously, or make you a mock exam or a formula sheet; attach or drop files, mention them with `@`, and approve what Codex asks. You can keep studying while it works: the top bar says when Studio needs you. Beside the chat stand the course's cover and goal, a strip of its chapters filled as you study, your Studio chats, and **How you're taught**: the preferences the teacher follows. Tell Studio how you like to be taught, and it is remembered for the course.
+- **Studio** is Codex working on your course. Ask it to add a problem set, rebuild a chapter, check pages, teach a chapter more rigorously, or make you a mock exam or a formula sheet; attach or drop files, mention them with `@`, and approve what Codex asks. You can keep studying while it works: a notice beside the three places says when Studio needs you. Beside the chat stand the course's cover and goal, a strip of its chapters filled as you study, your Studio chats, and **How you're taught**: the preferences the teacher follows. Tell Studio how you like to be taught, and it is remembered for the course.
 - **Learn** is where lessons, questions and practice happen. They run Codex in the background, so you never need Codex open to study.
 - **Review** is where you go over what you have studied, whenever you like (below).
 
@@ -126,12 +126,12 @@ Before a section that builds on something you studied a while ago, you are offer
 
 ![Review: a box to go over what you studied or be tested on it, then the key points, mistakes and a formula sheet to read, and earlier drill sessions](docs/images/review-en.png)
 
-The interface and new teaching default to English; switch to Simplified Chinese under Settings (the gear in the top bar) → Appearance → Language, where you can also choose light or dark and the text size for reading. Imported materials and earlier records keep their original language. **Settings → Activity** shows when you studied, as a calendar across all your courses. More in [using the interface](docs/learning-ui.md).
+The interface and new teaching default to English; switch to Simplified Chinese under Settings (the gear at the foot of the sidebar) → Appearance → Language, where you can also choose light or dark and the text size for reading. Imported materials and earlier records keep their original language. **Settings → Activity** shows when you studied, as a calendar across all your courses. More in [using the interface](docs/learning-ui.md).
 
 ## Where things live
 
 - **Courses:** your Throughline folder, `~/Throughline` (`C:\Users\<you>\Throughline` on Windows). It is deliberately outside Documents, which OneDrive and iCloud often sync: a course's database can be corrupted by sync. To use another folder, set `THROUGHLINE_HOME`; if you point it at a synced folder, open each course on only one computer at a time. It holds an `AGENTS.md` that tells Codex how to work there. Each course is one subfolder holding its source files (`inputs/`), snapshots, route, position and learning evidence, and in `backups/` a copy of the course from before each update of its format; to move a course, stop the app and copy its folder.
-- **Teacher settings:** open **Settings** (the gear in the top bar) to pick the teacher model, a small model for background preparation and note consolidation, reasoning effort for each, and fast mode; the model lists come from your Codex sign-in. Studio's own model and its access (Library or Full) are chosen in its writing box, as in Codex. They are saved per user in `~/.config/throughline/settings.json` (`%APPDATA%\throughline\settings.json` on Windows), never in a course.
+- **Teacher settings:** open **Settings** (the gear at the foot of the sidebar) to pick the teacher model, a small model for background preparation and note consolidation, reasoning effort for each, and fast mode; the model lists come from your Codex sign-in. Studio's own model and its access (Library or Full) are chosen in its writing box, as in Codex. They are saved per user in `~/.config/throughline/settings.json` (`%APPDATA%\throughline\settings.json` on Windows), never in a course.
 
 Extracted text does not verify formulas, images or coverage, so the library and reader show what still needs review. See [creating and reviewing a course](docs/course-import.md).
 

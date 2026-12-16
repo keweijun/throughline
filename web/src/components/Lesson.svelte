@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { relay } from "../lib/design";
   import { locale, t, diagnostic } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { markdown, RENDERED } from '../lib/markdown';
@@ -133,6 +134,13 @@
     {#if turn.id.startsWith('recap:')}<span class="number">{t("Chapter recap")}</span>
     {:else if units.length > 1}<span class="number">{t('Lesson {number}', { number })}</span>{/if}
     {#if step}
+      {#if relay && !unplanned}
+        <span class="steps" aria-hidden="true">
+          {#each step.lesson.steps as _, index}
+            <i class:filled={index < step.number}></i>
+          {/each}
+        </span>
+      {/if}
       <span class="number step-position">{position}</span>
       {#if !unplanned}<span class="step-title">{step.lesson.steps[step.number - 1].title}</span>{/if}
       {#if step.lesson.steps[step.number - 1].added}<span class="chip chip-accent">{t("Added step")}</span>{/if}

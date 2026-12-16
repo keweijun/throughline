@@ -15,6 +15,8 @@
   import SidePanel from './components/SidePanel.svelte';
   import SelectionAsk from './components/SelectionAsk.svelte';
   import SettingsDialog from './components/SettingsDialog.svelte';
+  import PanelRail, { railWidth } from './components/PanelRail.svelte';
+  import AppSidebar from './components/AppSidebar.svelte';
   import CitationPeek from './components/CitationPeek.svelte';
   import Help from './components/Help.svelte';
   import Search from './components/Search.svelte';
@@ -170,17 +172,22 @@
     requestAnimationFrame(apply);
   }
 
+  const studyingNow = $derived(!!app.state && !app.libraryOpen);
+
   // The route folds when the reading column has no room beside it (an open side panel, a narrow window), and is a
   // drawer on a phone. The stage is measured rather than queried in CSS so the rail, its capsule and the grid agree.
   // It is measured for the width it is heading to: a docked side panel counts at its full width while it slides in or
   // out, so the route folds or unfolds as the panel starts to move rather than partway through.
+  let sidebar: AppSidebar;
   let stage = $state<HTMLElement>();
   let room = $state(Infinity);
   $effect(() => {
     if (!stage) return;
     const workspace = stage.parentElement!;
     const scrollbar = () => stage!.offsetWidth - stage!.clientWidth;
-    const observer = new ResizeObserver(() => (room = workspace.clientWidth - scrollbar()));
+    // The rail at the window's edge is never room for the reading column.
+    const rail = () => document.getElementById('panel-rail')?.offsetWidth ?? 0;
+    const observer = new ResizeObserver(() => (room = workspace.clientWidth - scrollbar() - rail()));
     observer.observe(workspace);
     const phone = matchMedia('(max-width: 56rem)');
     const update = () => (app.phone = phone.matches);
@@ -257,10 +264,21 @@
 
 <svelte:window onkeydown={onKey} onkeyup={onKeyUp} onpointerdown={() => (shiftAlone = false)} />
 
-<TopBar />
+<!-- The app's own sidebar on the left, in the library and in a course alike; beside it the page, with the course's
+     places floating over it and the side panel's rail at the right edge. -->
+<div class="shell">
+<AppSidebar bind:this={sidebar} />
+<div
+  class="main-col"
+  class:floating={studyingNow}
+  style:--side-rail={studyingNow ? railWidth : '0px'}
+  style:--topbar={studyingNow ? undefined : '0px'}
+  style:--panel="{app.panelWidth}px"
+>
+<TopBar toggleSidebar={() => sidebar.toggle()} />
 
 <!-- The stage scrolls on its own, so its scrollbar ends where the side panel begins. -->
-<div class="workspace" style:--panel="{app.panelWidth}px">
+<div class="workspace">
 <div id="stage" class="stage" bind:this={stage}>
 <div class="layout" class:with-panel={app.panelShown} class:folded={app.folded && !app.libraryOpen} class:own-width={app.courseOpen || app.libraryOpen || app.reviewOpen}>
   {#if app.signedOut}
@@ -304,7 +322,10 @@
 </div>
 {#if app.state && !app.libraryOpen}
   <SidePanel />
+  <PanelRail />
 {/if}
+</div>
+</div>
 </div>
 
 <SelectionAsk />
@@ -316,6 +337,28 @@
 <ErrorToast />
 
 <style>
+  /* The sidebar beside everything else: the floating places over the workspace. */
+  .shell {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .main-col {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  /* With no bar, the places float over the page, which starts below them and scrolls under them. */
+  .main-col.floating .stage {
+    padding-top: var(--topbar);
+    /* A passage brought into view lands below the places, not under them. */
+    scroll-padding-top: var(--topbar);
+  }
+
   /* The side panel slides in and out past the window's edge, which must not scroll the window sideways. */
   .workspace {
     display: flex;
@@ -377,7 +420,7 @@
     padding: 2.5rem clamp(1rem, 4vw, 3.5rem) 6rem;
   }
 
-  /* Studio fills the window, from just under the top bar to just above its bottom edge. */
+  /* Studio fills the window, from just under the floating places to just above its bottom edge. */
   main:has(> :global(.page.filling)) {
     padding-block: 1.25rem;
   }

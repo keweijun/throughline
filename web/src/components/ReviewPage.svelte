@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { relay } from '../lib/design';
   import { passage } from '../lib/passage.svelte';
   import { t, type MessageKey } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -193,7 +194,7 @@
 
 {#if review}
   <article class="page still" aria-labelledby="review-title">
-    <!-- The top bar already says Review; the heading names the place for assistive technology. -->
+    <!-- The course's places already say Review; the heading names the place for assistive technology. -->
     <h1 id="review-title" class="visually-hidden">{t("Review")}</h1>
     {#if nothing}
       <section class="empty">
@@ -211,6 +212,7 @@
           </svg>
         </div>
         <header class="home-head">
+          {#if !relay}<p class="subject">{app.state?.course.title}</p>{/if}
           <h2 class="question" id="drill-title">{t("What shall we")} <mark class="swipe">{t("go over?")}</mark></h2>
         </header>
         <Composer

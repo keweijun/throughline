@@ -316,7 +316,7 @@
   <header>
     {#if making}
       <div>
-        <!-- The way back to the list is All courses in the top bar. -->
+        <!-- The way back to the list is All courses in the sidebar. -->
         <h1 id="library-title" class:visually-hidden={starting}>{t('New course')}</h1>
       </div>
       {#if library?.root && !starting}
@@ -545,7 +545,7 @@
           {t('Deleted courses ({count})', { count: trash.length })}
         </button>
       {/if}
-      {#if library?.root}<p class="root">{t('Library folder')} <code>{library.root}</code></p>{/if}
+      {#if library?.root}<details class="root"><summary>{t('Library folder')}</summary><code>{library.root}</code></details>{/if}
     </div>
     {#if showArchived && archivedCourses.length}
       <section class="kept" aria-labelledby="archived-title">

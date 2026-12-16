@@ -34,8 +34,14 @@
   --shadow-far-y: 8px;
   --shadow-far-blur: 28px;
 
-  --serif: 'Source Serif 4 Variable', 'Source Serif Pro', Georgia, 'Times New Roman', serif;
-  --sans: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  /* Chinese is named after the Latin faces, which have no Chinese, so Chinese keeps the face's kind wherever such a face
+     is installed: a Song face beside the serif, a Hei face beside the sans. Left to the system, Chinese in the serif can
+     come out in a sans (Linux often maps its Chinese serif to a Hei face). Where none is installed, the system's
+     default applies as before. */
+  --serif: 'Source Serif 4 Variable', 'Source Serif Pro', 'Noto Serif SC', 'Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC',
+    'STSong', Georgia, 'Times New Roman', serif;
+  --sans: 'IBM Plex Sans', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC',
+    'Source Han Sans SC', system-ui, -apple-system, sans-serif;
   --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
   --step--2: 0.75rem;

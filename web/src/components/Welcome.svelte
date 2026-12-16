@@ -306,7 +306,7 @@
     padding: 0;
     overflow: hidden;
     border: 1px solid var(--rule);
-    border-radius: 14px;
+    border-radius: var(--radius-l);
     background: var(--sheet);
     color: var(--ink);
     box-shadow: var(--shadow);
@@ -455,7 +455,7 @@
     min-height: 3.1rem;
     padding: 0.55rem 0.55rem 0.55rem 0.95rem;
     border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--rule));
-    border-radius: 12px;
+    border-radius: var(--radius-l);
     background: var(--raised);
     box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 14%, transparent);
   }
@@ -606,7 +606,7 @@
     align-items: center;
     padding: 0.85rem 2.4rem 0.85rem 0.9rem;
     border: 1.5px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     background: var(--raised);
     cursor: pointer;
     transition:
@@ -691,7 +691,7 @@
   }
   .pill {
     padding: 0.12rem 0.5rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: color-mix(in srgb, var(--marker) 55%, transparent);
     color: light-dark(#5a4600, #f3dc84);
     font-size: 0.68rem;

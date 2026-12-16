@@ -113,7 +113,7 @@
     width: min(21rem, calc(100vw - 24px));
     padding: 0.8rem 0.9rem;
     border: 1px solid var(--rule-strong);
-    border-radius: 8px;
+    border-radius: var(--radius-l);
     background: var(--raised);
     box-shadow: var(--shadow);
     font-size: var(--step--1);

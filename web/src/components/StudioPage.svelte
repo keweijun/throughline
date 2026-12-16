@@ -274,7 +274,7 @@
     top: 0.35rem;
     right: 0.35rem;
     padding: 0.15rem 0.3rem;
-    border-radius: var(--radius);
+    border-radius: var(--radius-pill);
     background: color-mix(in srgb, var(--sheet) 88%, transparent);
     color: var(--ink-soft);
     transition: background-color 0.15s ease, color 0.15s ease;
@@ -317,7 +317,7 @@
     position: fixed;
     z-index: 50;
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     background: var(--sheet);
     box-shadow: var(--shadow);
   }
@@ -430,7 +430,7 @@
     padding: 0;
     overflow: hidden;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--rule);
     cursor: pointer;
     transition: transform var(--quick) var(--ease-out);
@@ -488,7 +488,7 @@
     position: absolute;
     inset: 0;
     border: 1px solid var(--rule);
-    border-radius: var(--radius);
+    border-radius: var(--radius-l);
     background: var(--sheet);
     transition: inset 320ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 200ms ease;
   }
@@ -572,7 +572,7 @@
     margin-bottom: 0.2rem;
     overflow: hidden;
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
   }
 
   .cover :global(.name) {

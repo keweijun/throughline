@@ -291,7 +291,7 @@
     min-width: 0;
     padding: 0.3rem 0.55rem;
     border: 0;
-    border-radius: var(--radius);
+    border-radius: var(--radius-pill);
     background: transparent;
     color: var(--ink-soft);
     font: inherit;
@@ -358,7 +358,7 @@
     overflow-y: auto;
     list-style: none;
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     background: var(--sheet);
     box-shadow: var(--shadow);
   }
@@ -440,7 +440,7 @@
     display: flex;
     gap: 2px;
     padding: 3px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: color-mix(in srgb, var(--rule) 55%, transparent);
   }
 
@@ -451,7 +451,7 @@
     min-height: 2rem;
     padding: 0.25rem 0.9rem;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: transparent;
     /* The same text as the side panel's switcher on the right, so the bar's two switches read alike. */
     color: var(--accent);
@@ -481,7 +481,7 @@
     flex: none;
     width: 0.5rem;
     height: 0.5rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--marker);
   }
 
@@ -501,7 +501,7 @@
     margin-inline: 0.6rem 0.35rem;
     padding: 2px;
     border: 1px solid color-mix(in srgb, var(--rule) 70%, transparent);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     transition: border-color var(--quick) ease, background-color var(--quick) ease;
   }
 
@@ -512,13 +512,13 @@
 
   .switcher .btn {
     min-height: 2rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
   }
 
   .count {
     min-width: 1.25rem;
     padding: 0 0.35rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--marker);
     color: #2a2208;
     font-size: var(--step--2);
@@ -533,7 +533,7 @@
   .update {
     animation: enter-fade var(--settle) ease;
     gap: 0.3rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     border-color: transparent;
     background: var(--accent-wash);
     color: var(--accent);
@@ -557,7 +557,7 @@
   .studio-status {
     animation: enter-fade var(--settle) ease;
     gap: 0.4rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     border-color: var(--rule);
     background: var(--raised);
     color: var(--ink-soft);

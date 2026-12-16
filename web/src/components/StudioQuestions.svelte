@@ -75,7 +75,7 @@
     gap: 0.6rem;
     padding: 0.7rem 0.8rem;
     border: 1px solid var(--rule);
-    border-radius: calc(var(--radius) * 2);
+    border-radius: var(--radius-l);
     font-size: var(--step--1);
     transition:
       border-color var(--settle) ease,

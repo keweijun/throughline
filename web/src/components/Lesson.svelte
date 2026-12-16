@@ -343,7 +343,7 @@
     top: -0.45rem;
     right: -0.45rem;
     min-width: 1rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--accent);
     color: var(--on-accent);
     font-size: 0.62rem;

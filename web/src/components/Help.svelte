@@ -122,7 +122,7 @@
     max-height: calc(100vh - 3rem);
     padding: 1.5rem 1.6rem 1.25rem;
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     background: var(--sheet);
     color: var(--ink);
     box-shadow: var(--shadow);
@@ -225,7 +225,7 @@
     padding: 0.05rem 0.4rem;
     border: 1px solid var(--rule-strong);
     border-bottom-width: 2px;
-    border-radius: 4px;
+    border-radius: var(--radius-s);
     background: var(--raised);
     font-family: var(--mono);
     font-size: var(--step--2);

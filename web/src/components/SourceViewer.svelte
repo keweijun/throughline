@@ -262,7 +262,7 @@
   .switching {
     align-self: flex-start;
     padding: 0.15rem 0.6rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--accent-wash);
     color: var(--accent);
     font-size: var(--step--1);

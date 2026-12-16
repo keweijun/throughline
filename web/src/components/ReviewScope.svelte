@@ -147,7 +147,7 @@
     max-width: 100%;
     padding: 0.3rem 0.65rem;
     border: 1px solid var(--rule-strong);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--sheet);
     color: var(--ink);
     font: inherit;
@@ -197,7 +197,7 @@
     overflow-y: auto;
     padding: 0.6rem;
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     background: var(--sheet);
     box-shadow: var(--shadow);
   }
@@ -243,7 +243,7 @@
     gap: 0.3rem;
     padding: 0.3rem 0.45rem;
     border: 0;
-    border-radius: var(--radius);
+    border-radius: var(--radius-pill);
     background: none;
     color: var(--pencil);
     font: inherit;

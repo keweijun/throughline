@@ -754,7 +754,7 @@
     padding: 0.3rem;
     list-style: none;
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     background: var(--sheet);
     box-shadow: var(--shadow);
   }
@@ -835,7 +835,7 @@
     grid-column: 1 / -1;
     padding: 1.1rem 1.25rem 1.2rem;
     border: 1px solid var(--accent);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     background: var(--sheet);
   }
 
@@ -861,7 +861,7 @@
     margin-bottom: 0.75rem;
     padding: 0.4rem 0.5rem 0.4rem 1rem;
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     background: var(--sheet);
     font-size: var(--step--1);
   }
@@ -933,7 +933,7 @@
     gap: 1rem;
     padding: 0.6rem 0.8rem 0.6rem 1.25rem;
     border: 1px dashed var(--rule-strong);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
   }
 
   .trash li div {
@@ -1001,7 +1001,7 @@
     flex-direction: column;
     min-width: 0;
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     background: var(--sheet);
     transition: border-color 0.15s ease, box-shadow 0.15s ease, translate 0.15s ease;
   }
@@ -1037,7 +1037,7 @@
     height: 7rem;
     overflow: hidden;
     border-bottom: 1px solid var(--rule);
-    border-radius: 9px 9px 0 0;
+    border-radius: calc(var(--radius-l) - 1px) calc(var(--radius-l) - 1px) 0 0;
   }
 
   .text {
@@ -1083,7 +1083,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    border-radius: 10px;
+    border-radius: var(--radius-l);
   }
 
   .open:focus-visible {
@@ -1189,7 +1189,7 @@
     min-height: 10.5rem;
     border-right: 1px solid var(--rule);
     border-bottom: 0;
-    border-radius: 9px 0 0 9px;
+    border-radius: calc(var(--radius-l) - 1px) 0 0 calc(var(--radius-l) - 1px);
   }
 
   .leading .text {
@@ -1219,7 +1219,7 @@
 
   .where-now .track {
     height: 4px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--rule);
     overflow: hidden;
   }
@@ -1265,7 +1265,7 @@
       min-height: 0;
       border-right: 0;
       border-bottom: 1px solid var(--rule);
-      border-radius: 9px 9px 0 0;
+      border-radius: calc(var(--radius-l) - 1px) calc(var(--radius-l) - 1px) 0 0;
     }
 
     .leading .text {
@@ -1297,7 +1297,7 @@
     gap: 0.9rem;
     padding: 1.5rem 1.5rem 1.75rem;
     border: 1px dashed var(--rule-strong);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
   }
 
   .empty ol {
@@ -1317,7 +1317,7 @@
     margin-bottom: 1rem;
     padding: 0.85rem 1.25rem;
     border: 1px solid var(--caution);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     background: var(--caution-wash);
   }
 

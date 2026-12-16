@@ -96,7 +96,7 @@ The library is **All courses**: the course you studied last leads with **Continu
 ## Learn
 
 - **The route.** The left rail is the course: chapters, their sections, and how far you are ("Section 4 of 12"). A section opens with **About this section**: the question it answers, what you will be able to do, its steps and its sources.
-- **Lessons in steps.** The first lesson of a chapter opens with an overview of the chapter; later sections pick up from the one before. The teacher teaches a step at a time, often ending with a quick check, and **Continue** moves on. Text streams in and is saved when complete; you can pause, or have the section taught again as a new lesson with **Teach again…**.
+- **Lessons in steps.** The first lesson of a chapter opens with an overview of the chapter; later sections pick up from the one before. The teacher teaches a step at a time, often ending with a quick check, and **Continue** moves on. Text streams in and is saved when complete; you can **Stop** it, or have the section taught again as a new lesson with **Teach again…**.
 - **Key points.** Every section ends with its key points: the results, rules and methods to hold, each with when it holds and a common mistake, linked back to the step and page that taught it. A chapter's page gathers them.
 - **Questions on the side.** Select a sentence or formula, in a lesson or an exercise, and ask about it; the answer comes in the side panel and the lesson stays where it is. Questions that a later section answers properly are saved for that section.
 - **Sources.** Hover a citation to see the cited text; click it to open the exact page or line in the built-in reader. Unchecked sources stay marked "Not checked yet".

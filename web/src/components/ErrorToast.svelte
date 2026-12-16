@@ -51,7 +51,7 @@
     background: var(--raised);
     color: var(--ink);
     border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--rule));
-    border-radius: calc(var(--radius) + 2px);
+    border-radius: var(--radius-l);
     box-shadow: var(--shadow);
     font-size: var(--step-0);
   }
@@ -96,7 +96,7 @@
     margin: -0.2rem 0 0 0.2rem;
     padding: 0;
     border: 0;
-    border-radius: var(--radius);
+    border-radius: 50%;
     background: none;
     color: var(--pencil);
     cursor: pointer;

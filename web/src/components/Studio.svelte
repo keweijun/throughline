@@ -379,8 +379,8 @@
   {#snippet actions()}
     <StudioControls part="model" />
     {#if stopping}
-      <button type="button" class="btn btn-small stop" onclick={() => void studio.stop()} title={t("Stop Codex")}>
-        <span class="square" aria-hidden="true"></span>{t("Stop")}
+      <button type="button" class="btn btn-small btn-round" onclick={() => void studio.stop()} aria-label={t("Stop")} title={t("Stop Codex")}>
+        <span class="square" aria-hidden="true"></span>
       </button>
     {/if}
   {/snippet}
@@ -605,7 +605,7 @@
     gap: 0.45rem;
     padding: 0.35rem 0.8rem 0.35rem 0.65rem;
     border: 1px solid var(--rule-strong);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--sheet);
     color: var(--ink);
     font: inherit;
@@ -651,15 +651,9 @@
     color: var(--danger);
   }
 
-  .stop {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-  }
-
   .square {
-    width: 0.55rem;
-    height: 0.55rem;
+    width: 0.6rem;
+    height: 0.6rem;
     border-radius: 2px;
     background: currentColor;
   }
@@ -727,7 +721,7 @@
     max-width: 14rem;
     margin-left: 0.4rem;
     padding: 0 0.15rem 0 0.45rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--accent-wash);
     color: var(--accent);
     vertical-align: middle;

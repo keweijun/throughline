@@ -112,7 +112,7 @@
     row-gap: 0.2rem;
     padding: 0.85rem 0.95rem;
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     background: var(--raised);
   }
 
@@ -122,7 +122,7 @@
     place-items: center;
     width: 2.3rem;
     height: 2.3rem;
-    border-radius: 8px;
+    border-radius: var(--radius);
     background: var(--accent-wash);
   }
   .icon svg {

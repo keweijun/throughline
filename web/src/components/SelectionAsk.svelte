@@ -272,7 +272,7 @@
     z-index: 50;
     display: flex;
     border: 1px solid var(--rule-strong);
-    border-radius: 8px;
+    border-radius: var(--radius-l);
     background: var(--raised);
     box-shadow: var(--shadow);
   }
@@ -316,7 +316,7 @@
     height: 2rem;
     padding: 0 0.65rem 0 0.45rem;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-pill);
     background: none;
     color: var(--ink);
     font-size: var(--step--1);

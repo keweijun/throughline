@@ -658,21 +658,27 @@
   }
 
   /* How to go over it, chosen inside the box. It shares the box's one row with Start, so the key hint steps aside. */
+  /* The two ways as one switch, styled as .segmented (app.css) is: both in view, the chosen one filled. */
   .how {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-pill);
+    background: var(--raised);
   }
 
   .how button {
-    padding: 0.2rem 0.6rem;
-    border: 1px solid transparent;
-    border-radius: 999px;
+    padding: 0.2rem 0.8rem;
+    border: 0;
+    border-radius: var(--radius-pill);
     background: none;
     color: var(--pencil);
     font: inherit;
     font-size: var(--step--1);
+    white-space: nowrap;
     cursor: pointer;
+    transition: background-color var(--quick) ease, color var(--quick) ease;
   }
 
   .how button:hover {
@@ -680,9 +686,8 @@
   }
 
   .how button[aria-checked='true'] {
-    border-color: var(--rule-strong);
-    background: var(--raised);
-    color: var(--ink);
+    background: var(--accent-wash);
+    color: var(--accent);
     font-weight: 600;
   }
 

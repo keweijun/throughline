@@ -146,7 +146,7 @@
   .chip-way {
     padding: 0.2rem 0.7rem;
     border: 1px solid var(--rule-strong);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: transparent;
     color: var(--ink-soft);
     font-size: var(--step--1);
@@ -177,7 +177,7 @@
   .badge {
     margin-right: 0.3rem;
     padding: 0.05rem 0.45rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--accent);
     color: var(--accent-ink, white);
     font-size: var(--step--1);

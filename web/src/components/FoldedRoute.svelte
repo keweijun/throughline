@@ -112,7 +112,7 @@
     overflow-y: auto;
     scrollbar-width: none;
     border: 1px solid var(--rule);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--sheet);
     box-shadow: 0 1px 3px var(--shadow-near);
     pointer-events: auto;
@@ -180,7 +180,7 @@
     bottom: 0;
     left: calc(50% - 0.925rem);
     width: 1.85rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--route-tray);
     animation: capsule-fill var(--settle) ease;
   }

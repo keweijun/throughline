@@ -2,6 +2,12 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.73.0
+
+- **Send with a round arrow.** Every writing box (Studio, side questions, Review, practice, the drill, starting a lesson and answering an exercise) now sends with a round button in its corner instead of a worded one. Pointing at it still says what it does, such as Check answer or Start lesson. A note saves with a round check mark, since notes stay with you and go to no one. In a drill, the box now says what sending it empty does: more questions, or going on.
+- **One look for corners.** Buttons are capsules throughout, and buttons that hold only an icon are circles. Writing boxes, cards, menus and dialogs share one rounder corner, and fields and rows inside them a smaller one, so nothing sits more rounded than what it is in.
+- **Go over it or Test me is a clear switch.** In Review, the two ways to go over something now sit in one switch with the chosen one filled in, as the language and text size switches in Settings do.
+
 ## 0.72.0
 
 - **One look for "the teacher is writing".** Lessons, answers to your questions, exercises, practice and drill sessions now all show the same pulsing chip while the teacher writes, with a quiet Stop button right beside it, and the same state chip and button to write it again if it stops unfinished. The pulsing dot is the same colour everywhere, including a chapter being built and Studio at work.

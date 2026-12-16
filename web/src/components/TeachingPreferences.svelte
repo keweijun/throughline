@@ -144,7 +144,7 @@
     height: 1.4rem;
     padding: 0;
     border: 0;
-    border-radius: var(--radius);
+    border-radius: 50%;
     background: none;
     color: var(--pencil);
     cursor: pointer;

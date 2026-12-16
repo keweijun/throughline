@@ -346,7 +346,7 @@
     bottom: 0.1rem;
     left: 0.1rem;
     width: calc(var(--gutter) - 0.2rem);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--route-tray);
     animation: tray-in var(--settle) var(--ease-out);
   }
@@ -359,7 +359,7 @@
     bottom: 0.1rem;
     left: 0.15rem;
     width: calc(var(--gutter) - 0.3rem);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--route-tray);
     animation: tray-in var(--settle) var(--ease-out);
   }
@@ -528,7 +528,7 @@
     padding: var(--top) 0.75rem 1.25rem;
     background: var(--sheet);
     border: 1px solid var(--rule);
-    border-radius: calc(var(--radius) * 2);
+    border-radius: var(--radius-l);
     box-shadow: var(--shadow);
     pointer-events: auto;
     opacity: 0;

@@ -420,7 +420,7 @@
     gap: 0.85rem;
     padding: 1.25rem 1.35rem;
     border: 1px solid var(--rule);
-    border-radius: var(--radius);
+    border-radius: var(--radius-l);
     background: var(--sheet);
   }
 
@@ -609,7 +609,7 @@
     padding: 0.3rem;
     list-style: none;
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     background: var(--sheet);
     box-shadow: var(--shadow);
   }

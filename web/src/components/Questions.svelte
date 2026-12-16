@@ -248,7 +248,7 @@
     min-height: 1.9rem;
     padding: 0.15rem 0.6rem;
     border: 1px solid var(--rule);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: none;
     color: var(--pencil);
     font-size: var(--step--1);

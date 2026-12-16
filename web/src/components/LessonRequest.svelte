@@ -129,7 +129,7 @@
     margin-top: 0;
     padding: 1.5rem;
     border: 1px solid var(--rule);
-    border-radius: var(--radius);
+    border-radius: var(--radius-l);
     background: var(--sheet);
   }
 

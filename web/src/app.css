@@ -47,7 +47,13 @@
   --step-4: 2.25rem;
   --reading: 1.125rem;
 
-  --radius: 6px;
+  /* Corners say what a thing is, and a corner is never rounder than the corner around it. What you press is a capsule,
+     or a circle when it holds only an icon. Frames that hold things (cards, menus, dialogs, the writing box) share the
+     large radius; blocks, rows and plain fields inside them the middle one; small marks in text the small one. */
+  --radius-s: 4px;
+  --radius: 8px;
+  --radius-l: 12px;
+  --radius-pill: 999px;
   --topbar: 3.5rem;
   --rail: 18rem;
   --rail-folded: 3.5rem;
@@ -202,7 +208,7 @@ a {
   min-height: 2.25rem;
   padding: 0.4rem 0.9rem;
   border: 1px solid var(--rule-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-pill);
   background: var(--raised);
   color: var(--ink);
   font-size: var(--step-0);
@@ -282,6 +288,16 @@ a {
   min-height: 1.85rem;
   padding: 0.2rem 0.6rem;
   font-size: var(--step--1);
+}
+
+/* A button that holds only an icon is a circle; it carries its name in aria-label and title. */
+.btn-round {
+  width: 2.25rem;
+  padding: 0;
+}
+
+.btn-small.btn-round {
+  width: 1.85rem;
 }
 
 /* A quiet button whose text lines up with the content beside it: it keeps even padding, so its hover wash stays centred, and moves left by that padding instead. */
@@ -416,7 +432,7 @@ summary:focus-visible {
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--rule);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--raised);
   font-size: var(--step--1);
 }
@@ -424,7 +440,7 @@ summary:focus-visible {
 .segmented label {
   position: relative;
   padding: 0.2rem 0.8rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   color: var(--pencil);
   white-space: nowrap;
   cursor: pointer;
@@ -574,7 +590,7 @@ summary:focus-visible {
   align-items: center;
   gap: 0.35rem;
   padding: 0.1rem 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: var(--step--1);
   font-weight: 500;
   line-height: 1.5;
@@ -695,7 +711,7 @@ summary:focus-visible {
 
 .prose :not(pre) > code {
   padding: 0.08em 0.3em;
-  border-radius: 3px;
+  border-radius: var(--radius-s);
   background: var(--ground);
 }
 
@@ -882,7 +898,7 @@ summary:focus-visible {
   max-height: 34rem;
   margin-inline: auto;
   border: 1px solid var(--rule);
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: #fff;
 }
 
@@ -946,7 +962,7 @@ summary:focus-visible {
   margin: 0 0.15em;
   padding: 0 0.4em;
   border: 1px solid var(--rule-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: var(--raised);
   color: var(--accent);
   font-family: var(--sans);
@@ -1176,7 +1192,7 @@ dialog[open]::backdrop {
 
 ::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--scroll-thumb) padding-box;
 }
 

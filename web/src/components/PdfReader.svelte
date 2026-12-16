@@ -653,7 +653,7 @@
     top: -0.7rem;
     right: 0.6rem;
     padding: 0 0.45rem;
-    border-radius: 4px;
+    border-radius: var(--radius-s);
     background: var(--marker);
     color: #2a2208;
     font-size: var(--step--2);

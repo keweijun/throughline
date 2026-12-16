@@ -271,8 +271,16 @@ test('the sidebar and the places say where you are: all courses, this course, an
   await expect(current).toHaveText('Learn');
   await expect(page.locator('#route')).toBeVisible();
 
-  // The sidebar lists the courses with the open one marked, and leads to all of them.
+  // Only the expanded sidebar lists courses. The course name puts the filter in reach.
+  await expect(page.locator('.course-list')).toHaveCount(0);
+  const switcher = page.locator('#switch-course');
+  await switcher.click();
+  await expect(switcher).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('searchbox', { name: 'Find a course' })).toBeFocused();
   await expect(page.locator('.course-list [aria-current="page"]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(switcher).toBeFocused();
+  await expect(switcher).toHaveAttribute('aria-expanded', 'false');
   await page.locator('#open-courses').click();
   await expect(page.getByRole('heading', { name: 'All courses', level: 1 })).toBeVisible();
   await expect(page.locator('#open-courses')).toHaveAttribute('aria-current', 'page');

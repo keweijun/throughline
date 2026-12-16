@@ -17,12 +17,12 @@ test('the library lists courses, opens one and switches back', async ({ page, co
 
   await courses.filter({ hasText: 'Linear Algebra' }).getByRole('heading').getByRole('button').click();
   await expect(page.getByRole('heading', { name: 'Eigenvectors' }).first()).toBeVisible();
-  await expect(page.locator('.course-list [aria-current="page"]')).toHaveAccessibleName('Linear Algebra');
+  await expect(page.locator('#switch-course')).toHaveAccessibleName('Linear Algebra');
 
   await page.locator('#open-courses').click();
   await expect(courses.filter({ hasText: 'Linear Algebra' }).getByRole('button', { name: 'Continue' })).toBeVisible();
   await courses.filter({ hasText: 'Quantum' }).getByRole('heading').getByRole('button').click();
-  await expect(page.locator('.course-list [aria-current="page"]')).toHaveAccessibleName('Introductory Quantum Mechanics');
+  await expect(page.locator('#switch-course')).toHaveAccessibleName('Introductory Quantum Mechanics');
   await expect(page.getByRole('heading', { name: 'Superposition' }).first()).toBeVisible();
 
   // The open course leads the list, and its Continue is the way back into it.
@@ -31,6 +31,22 @@ test('the library lists courses, opens one and switches back', async ({ page, co
   await expect(page.getByRole('button', { name: /^Back to/ })).toHaveCount(0);
   await courses.first().getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('heading', { name: 'Superposition' }).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the course name opens a searchable list and the narrow rail stays free of courses', async ({ page, course }) => {
+  const { errors } = await course('library_browser_fixture');
+  await page.locator('.courses > li').filter({ hasText: 'Linear Algebra' }).getByRole('heading').getByRole('button').click();
+  const switcher = page.locator('#switch-course');
+  await expect(switcher).toHaveAccessibleName('Linear Algebra');
+  await expect(page.locator('#app-sidebar .course-list')).toHaveCount(0);
+  await switcher.press('Enter');
+  await page.getByRole('searchbox', { name: 'Find a course' }).fill('quantum');
+  await page.locator('.course-list').getByRole('button', { name: 'Introductory Quantum Mechanics' }).click();
+  await expect(switcher).toHaveAccessibleName('Introductory Quantum Mechanics');
+  await expect(page.locator('.course-list [aria-current="page"]')).toHaveAccessibleName('Introductory Quantum Mechanics');
+  await page.locator('#toggle-sidebar').click();
+  await expect(page.locator('#app-sidebar .course-list')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -115,7 +131,7 @@ test('a card is a cover, a title and one line, and the whole card opens the cour
   // Clicking anywhere on the card, its cover too, opens the course: the title's button reaches over the card.
   const cover = (await quantum.locator('.cover').boundingBox())!;
   await page.mouse.click(cover.x + cover.width / 2, cover.y + cover.height / 2);
-  await expect(page.locator('.course-list [aria-current="page"]')).toHaveAccessibleName('Introductory Quantum Mechanics');
+  await expect(page.locator('#switch-course')).toHaveAccessibleName('Introductory Quantum Mechanics');
   expect(errors).toEqual([]);
 });
 
@@ -283,7 +299,7 @@ test('a note from a page whose course was switched elsewhere is not saved into t
   await page.route('**/api/events', (route) => route.abort());
   const { base, errors } = await course('library_browser_fixture');
   await page.locator('.courses > li').filter({ hasText: 'Linear Algebra' }).getByRole('heading').getByRole('button').click();
-  await expect(page.locator('.course-list [aria-current="page"]')).toHaveAccessibleName('Linear Algebra');
+  await expect(page.locator('#switch-course')).toHaveAccessibleName('Linear Algebra');
   expect((await page.request.post(base + '/api/library/open', { data: { name: 'quantum-v1' } })).ok()).toBe(true);
 
   // Both courses have a section with the same ID, so the note would fit the other course.
@@ -292,7 +308,7 @@ test('a note from a page whose course was switched elsewhere is not saved into t
   await box.fill('Meant for Linear Algebra');
   await box.press('Control+Enter');
   // The page reloads into the open course instead of showing an error.
-  await expect(page.locator('.course-list [aria-current="page"]')).toHaveAccessibleName('Introductory Quantum Mechanics');
+  await expect(page.locator('#switch-course')).toHaveAccessibleName('Introductory Quantum Mechanics');
   await expect(page.getByRole('heading', { name: 'Superposition' }).first()).toBeVisible();
   await expect(page.locator('.toast')).toBeHidden();
   const state = await (await page.request.get(base + '/api/state')).json();

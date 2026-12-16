@@ -31,7 +31,7 @@ test('a course is renamed in place on its card', async ({ page, course }) => {
 
   // Opening it shows the new title in the top bar; the folder name stays, as the listing below shows.
   await renamed.getByRole('heading').getByRole('button').click();
-  await expect(page.locator('.topbar .course')).toHaveText('Linear Algebra for Physicists');
+  await expect(page.locator('.course-list [aria-current="page"]')).toHaveAccessibleName('Linear Algebra for Physicists');
   const library = await (await page.request.get(base + '/api/library')).json();
   expect(library.courses.map((c: { name: string }) => c.name).sort()).toEqual(['linear-algebra', 'quantum-v1', 'thermo']);
   expect(errors).toEqual([]);
@@ -57,11 +57,11 @@ test('an archived course leaves the list and comes back', async ({ page, course 
   await expect(archived).toHaveCount(1);
   await expect(archived).toContainText('Linear Algebra');
   await expect(archived.getByRole('heading').getByRole('button')).toBeVisible();
-  // The course switcher leaves it out too, once another course is open.
+  // The sidebar leaves it out too, once another course is open.
   await card(page, 'Introductory Quantum Mechanics').getByRole('heading').getByRole('button').click();
-  await page.locator('#course-switcher').click();
-  await expect(page.getByRole('menu', { name: 'Switch course' })).not.toContainText('Linear Algebra');
-  await page.getByRole('menu', { name: 'Switch course' }).getByRole('menuitem', { name: 'All courses' }).click();
+  await expect(page.locator('.course-list [aria-current="page"]')).toHaveAccessibleName('Introductory Quantum Mechanics');
+  await expect(page.locator('.course-list').getByRole('button', { name: /Linear Algebra/ })).toHaveCount(0);
+  await page.locator('#open-courses').click();
 
   await page.getByRole('button', { name: 'Archived courses (1)' }).click();
   await choose(page, 'Linear Algebra', 'Unarchive');

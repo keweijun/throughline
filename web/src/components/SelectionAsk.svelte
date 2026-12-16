@@ -49,8 +49,10 @@
     if (!pop || !anchor) return;
     const { width, height } = pop.getBoundingClientRect();
     const gap = 10;
-    // The top bar covers the top of the window, so the reading area's top is the edge to keep clear of.
-    const edge = (document.getElementById('stage')?.getBoundingClientRect().top ?? 0) + 8;
+    // The course's places float over the top of the reading area, which keeps that strip clear as its scroll padding.
+    const stage = document.getElementById('stage');
+    const clear = stage ? parseFloat(getComputedStyle(stage).scrollPaddingTop) || 0 : 0;
+    const edge = (stage?.getBoundingClientRect().top ?? 0) + clear + 8;
     const fitsAbove = anchor.top - gap - height >= edge;
     const fitsBelow = anchor.bottom + gap + height <= window.innerHeight - 8;
     side = fitsAbove || !fitsBelow ? 'above' : 'below';

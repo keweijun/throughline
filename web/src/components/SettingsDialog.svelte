@@ -524,7 +524,7 @@
         <div class="label"><h4 id="group-credits">{t("Credits")}</h4></div>
         <p>{t("Made by")} <a href="https://github.com/keweijun" target="_blank" rel="noreferrer">Keweijun</a> · <a href="https://github.com/keweijun/throughline" target="_blank" rel="noreferrer">{t("Source code on GitHub")}</a> · {t("MIT License")}</p>
         <p class="note">
-          {t("Built with PDF.js, KaTeX, marked and DOMPurify, set in Source Serif 4 and IBM Plex Sans.")}
+          {t("Built with PDF.js, KaTeX, marked and DOMPurify, set in Source Serif 4 and DM Sans.")}
           <a href="https://github.com/keweijun/throughline/blob/main/THIRD_PARTY_LICENSES.md" target="_blank" rel="noreferrer">{t("Their licenses")}</a>
         </p>
       </section>

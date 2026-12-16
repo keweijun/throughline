@@ -1,0 +1,118 @@
+/* Both desktop prototypes share the affordances for editing, progress and feedback. */
+:root[data-design] {
+  --sans: 'DM Sans Variable', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  --move: .24s;
+  --quick: .12s;
+  --ease-in-out: cubic-bezier(.22,.72,.18,1);
+  --shadow-near: light-dark(#1a253913, #0004);
+  --shadow-far: light-dark(#15243812, #0005);
+  --shadow: 0 2px 5px var(--shadow-near), 0 12px 30px -7px var(--shadow-far);
+  --marker: light-dark(#f5c755, #ffd275);
+  --marker-wash: light-dark(#ffdb734f, #ffc4543d);
+  --step--1: .84375rem;
+  --measure: 41rem;
+
+  & .btn { font-weight: 570; }
+  & .btn:disabled { cursor: default; }
+  & .sidebar .row { flex: none; }
+  & .sidebar .course-list { padding: 3px; }
+  & .sidebar .brand-name { font-size: 1.12rem; letter-spacing: -.03em; }
+  & .sidebar .row:focus-visible { outline-offset: -2px; }
+  & #panel-rail { align-items: center; padding: 12px 5px; gap: 8px; }
+  & #panel-rail .view { width: 100%; gap: 6px; font-size: .72rem; font-weight: 560; }
+  & #panel-rail .count { right: 6px; }
+  & #panel-rail .view::before { left: -5px; }
+  & #auxiliary .view:not([hidden]) { animation: enter-fade var(--settle) ease; }
+  & #auxiliary .panel-bar h2 { font-size: 1.25rem; letter-spacing: -.025em; }
+  & .panel-empty, & .empty, & .panel-intro { line-height: 1.6; text-wrap: pretty; }
+  & .panel-empty { padding: .9rem 1rem; background: var(--ground); border-radius: var(--radius); }
+  & .asked-passage { font-size: .94rem; border-radius: 0 5px 5px 0; }
+  & .thread .asked { border-radius: var(--radius); }
+  & .composer {
+    box-shadow: 0 1px 3px var(--shadow-near), 0 6px 18px -7px var(--shadow-far);
+    transition: box-shadow var(--settle) ease, border-color var(--quick) ease;
+  }
+  & .composer:focus-within, & .composer.dragging {
+    box-shadow: 0 0 0 3px var(--accent-wash), 0 8px 22px -5px var(--shadow-far);
+    border-color: var(--accent);
+  }
+  & .composer:not(.resting) .bar { padding: .5rem .65rem .6rem; }
+  & .composer .field .cm-content { font-family: var(--sans); line-height: 1.55; }
+  & .composer .icon:hover { color: var(--accent); }
+  & .turn .user { padding: .8rem 1rem; font-size: var(--step-0); max-width: 85%; }
+  & .studio-aside .head { gap: .7rem; }
+  & .studio-aside .head > .cover { height: 6.4rem; border: none; }
+  & .studio-aside .cover .cover { margin: 0; height: 100%; border: none; }
+  & .studio-aside .goal { font-size: .93rem; }
+  & .studio-aside .strip { margin-top: .5rem; }
+  & .studio .starts svg { display: none; }
+  & .studio .starts button { min-height: 2.25rem; font-size: var(--step--1); }
+  & .library .course { animation: enter-fade var(--settle) ease; }
+  & .library .more { opacity: .68; }
+  & .library .course:hover .more, & .library .more:focus-within { opacity: 1; }
+  & .library .leading .status { font-size: 1rem; }
+  & .library .course .title-row { gap: .1rem; }
+  & .library .header-actions .btn { min-height: 2.4rem; padding-inline: 1rem; font-size: .9rem; }
+  & .library .leading .continue { min-height: 2.45rem; padding-inline: 1.35rem; }
+  & .home .tile-name { white-space: normal; line-height: 1.25; text-wrap: balance; }
+  & .home .tile { height: 9.75rem; gap: .65rem; padding: 1.1rem; }
+  & .home .tile:hover { border-color: var(--accent); }
+  & .home .ways-in h3 { font-size: 1rem; color: var(--ink); letter-spacing: normal; }
+  & .home .glimpse:not(.page-glimpse) { font-size: .9rem; }
+  & .lesson .step-position { color: var(--accent); font-weight: 650; }
+  & .lesson .meta { gap: .7rem; }
+  & .lesson .step-title { font-size: var(--step--1); }
+  & .lesson .check { padding: 1.35rem; }
+  & .lesson .check .option { padding: .65rem .85rem; }
+  & .citation:not(.citation-missing) { background: var(--accent-wash); border-color: transparent; font-weight: 600; }
+  & .citation:hover { border-color: currentColor; }
+  & .route-badge.here:not(.done) { color: #20241a; }
+  & #route .meta { font-size: .75rem; }
+  & #route .chapter-name .name { font-weight: 620; }
+  & #route .entry { gap: .22rem; }
+  & #route .chapter + .chapter { margin-top: .8rem; }
+  & .toast:popover-open { border-inline-start: 4px solid var(--danger); }
+  & main.loading[aria-busy='true']::before, & .course.opening::before {
+    content: ''; display: block; height: 3px; border-radius: 3px;
+    background: linear-gradient(90deg, var(--accent-wash), var(--accent), var(--accent-wash)) 0 0 / 200% 100%;
+    animation: opening 1.3s linear infinite;
+  }
+  & main.loading[aria-busy='true']::before { width: 8rem; margin: 1rem auto; }
+  & .course.opening::before { position: absolute; inset: 0 0 auto; z-index: 1; }
+  & .studio-status:not(.needs) .pulse, & .live-dot, & .status.working .dot {
+    background: var(--accent); animation: working 1.6s ease-out infinite;
+  }
+  & .studio-status.needs .pulse { animation: none; }
+}
+@keyframes opening { to { background-position: 200% 0; } }
+@keyframes working {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 40%, transparent); }
+  80%,100% { box-shadow: 0 0 0 5px transparent; }
+}
+
+:root[data-design] {
+  & .sidebar { z-index: 2; }
+  & #route .head h2 { text-wrap: balance; overflow-wrap: anywhere; }
+  & .studio-aside .chat .name { white-space: normal; overflow-wrap: anywhere; }
+  & .turn .said-by-codex { font-size: 1rem; }
+  & .library .folded .root { font-size: .8rem; }
+  & .library .folded .root code { display: block; margin-top: .5rem; }
+  & .library .folded .root summary { text-align: right; }
+  & .studio.starting .welcome .panel-empty { padding: .1rem .5rem; background: transparent; }
+  & .studio-aside .chats .chat { padding-block: .65rem; }
+  & .sidebar .course .label { line-height: 1.45; }
+  & .sidebar .course:focus-visible { outline-offset: -2px; }
+}
+
+/* The section overview is replaced in place. Paint progress on its edge without changing its height. */
+:root[data-design] .page .head > .overview.loading {
+  position: relative;
+}
+:root[data-design] .page .head > .overview.loading::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 0 / 200% 100%;
+  animation: opening 1.3s linear infinite;
+}

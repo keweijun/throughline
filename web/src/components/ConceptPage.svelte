@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Bookmark, BookmarkCheck } from 'lucide';
+  import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
@@ -162,7 +164,7 @@
           onclick={() => app.toggleBookmark(concept.id)}
           title={t("Bookmarks are yours. The teacher does not see them.")}
         >
-          <span aria-hidden="true">{bookmarked ? '★' : '☆'}</span>
+          <Icon icon={bookmarked ? BookmarkCheck : Bookmark} size={16} />
           {bookmarked ? t("Bookmarked") : t("Bookmark section")}
         </button>
       </div>

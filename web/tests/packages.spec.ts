@@ -31,7 +31,7 @@ test('a course shared as a package is imported fresh, and its written lesson is 
   await page.getByRole('button', { name: 'Import', exact: true }).click();
 
   // The copy opens as a shared course: built for someone else's goal, and every section unstudied.
-  await expect(page.locator('.topbar .course')).toHaveText('Introductory Quantum Mechanics');
+  await expect(page.locator('.course-list [aria-current="page"]')).toHaveAccessibleName('Introductory Quantum Mechanics');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await expect(page.getByText('Shared course')).toBeVisible();
   await expect(page.getByText('Built for someone else’s goal: Pass the midterm')).toBeVisible();

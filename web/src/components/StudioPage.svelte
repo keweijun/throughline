@@ -111,7 +111,7 @@
       <!-- An empty chat has no sheet: the question and the box stand on the page (ADR 0027). The sheet comes with the
            chat, opening out from the middle as the box goes to its foot. -->
       <div class="sheet" class:starting={studio.starting} class:unplaced={!studio.placed}>
-        <div class="paper" aria-hidden="true"></div>
+        <div class="paper card" aria-hidden="true"></div>
         <div class="frame studio-frame" data-scroller>
           <Studio active={app.courseOpen} />
         </div>
@@ -254,7 +254,7 @@
     position: absolute;
     inset: 0 auto 0 0;
     background: var(--accent);
-    transition: width 0.4s var(--ease-out);
+    transition: width var(--move) var(--ease-out);
   }
 
   .now {
@@ -294,14 +294,13 @@
   .paper {
     position: absolute;
     inset: 0;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-l);
     background: var(--sheet);
-    transition: inset 320ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 200ms ease;
+    transform-origin: bottom;
+    transition: transform var(--move) var(--ease-out), opacity var(--settle) var(--ease-out);
   }
 
   .starting .paper {
-    inset: 40% 0 0;
+    transform: scaleY(0.6);
     opacity: 0;
   }
 

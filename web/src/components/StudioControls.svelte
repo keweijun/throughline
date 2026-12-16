@@ -130,7 +130,7 @@
 
   {#if open === 'model'}
     <!-- Effort first: it is switched more often than the model, and stays in view above a long list of models. -->
-    <div class="menu" role="group" transition:pop aria-label={t("Studio's model and reasoning effort")}>
+    <div class="menu popover" role="group" transition:pop aria-label={t("Studio's model and reasoning effort")}>
       <p class="label">{t("Reasoning effort")}</p>
       <div class="segmented" role="radiogroup" aria-label={t("Reasoning effort")}>
         {#each efforts as option (option.id)}
@@ -148,7 +148,7 @@
       <p class="note">{t("Applies to Studio from the next message. Lessons keep the teacher's model, set in Settings.")}</p>
       <p class="label">{t("Model")}</p>
       {#if !studio.models}
-        <p class="note" role="status">{modelsError ? `${t("Could not load models from Codex:")} ${modelsError}` : t("Loading models from Codex…")}</p>
+        <p class="note" role="status" class:error-message={!!modelsError}>{modelsError ? `${t("Could not load models from Codex:")} ${modelsError}` : t("Loading models from Codex…")}</p>
       {/if}
       <div class="options models" role="radiogroup" aria-label={t("Model")}>
         <label class="option">
@@ -165,7 +165,7 @@
       </div>
     </div>
   {:else if open === 'access'}
-    <div class="menu" role="group" transition:pop aria-label={t("Access")}>
+    <div class="menu popover" role="group" transition:pop aria-label={t("Access")}>
       {#if studio.access?.sandbox_missing}
         <p class="note">{t("Codex's sandbox is not set up on this Windows computer: Library access needs it.")}</p>
       {/if}
@@ -204,13 +204,11 @@
     min-width: 3rem;
     max-width: 16rem;
     overflow: hidden;
-    padding: 0.1rem 0.5rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-pill);
+    display: block;
+    border: var(--frame-border);
     background: none;
     color: var(--pencil);
     font-size: var(--step--2);
-    white-space: nowrap;
     text-overflow: ellipsis;
     cursor: pointer;
   }
@@ -240,10 +238,6 @@
     gap: 0.4rem;
     width: min(22rem, 80vw);
     padding: 0.6rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-l);
-    background: var(--sheet);
-    box-shadow: var(--shadow);
     user-select: none;
   }
 
@@ -275,7 +269,7 @@
     padding: 0.3rem 0.45rem;
     border-radius: var(--radius);
     cursor: pointer;
-    transition: background-color var(--quick) ease;
+    transition: background-color var(--quick) var(--ease-out);
   }
 
   .option:hover {

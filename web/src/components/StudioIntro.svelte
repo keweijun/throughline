@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { X } from 'lucide';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { studio } from '../lib/studio.svelte';
@@ -44,11 +46,11 @@
 </script>
 
 {#if shown}
-  <aside class="intro" aria-labelledby="studio-intro-title">
+  <aside class="intro card card-accent" aria-labelledby="studio-intro-title">
     <header>
       <h2 id="studio-intro-title">{t("Codex works on this course with you")}</h2>
-      <button class="btn btn-quiet btn-small close" onclick={() => app.markSeen(KEY)} aria-label={t("Close")} title={t("Close")}>
-        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
+      <button class="btn btn-quiet btn-small btn-round close" onclick={() => app.markSeen(KEY)} aria-label={t("Close")} title={t("Close")}>
+        <Icon icon={X} size={16} />
       </button>
     </header>
     <p>{t("Lessons, questions and reviews here are quick. Anything bigger goes to Studio, where Codex works on the course itself: it reads your files, writes sheets and mock exams, adds problem sets as exercises and rebuilds sections. Try one:")}</p>
@@ -61,7 +63,7 @@
     {#if studio.access && !studio.access.full_access && !app.seen?.includes('studio-access')}
       <div class="access">
         <p>{t("Studio asks before each request. With full access it simply starts, and Codex can change files in this course's folder without asking.")}</p>
-        <button class="btn btn-small" disabled={switching} onclick={fullAccess}>{t("Use full access")}</button>
+        <button class="btn btn-small" aria-busy={switching} disabled={switching} onclick={fullAccess}>{t("Use full access")}</button>
       </div>
     {/if}
   </aside>
@@ -73,9 +75,6 @@
     gap: 0.75rem;
     margin-bottom: 2rem;
     padding: 1rem 1.2rem;
-    border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--rule));
-    border-radius: var(--radius);
-    background: var(--accent-wash);
   }
 
   header {
@@ -87,7 +86,6 @@
 
   .close {
     margin: -0.3rem -0.4rem -0.3rem 0;
-    padding: 0.25rem;
     color: var(--pencil);
   }
 

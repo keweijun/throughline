@@ -42,11 +42,11 @@
     {#if status === 'failed' || status === 'interrupted'}
       <div class="problem" role="alert">
         <p>{status === 'failed' ? t("Building this chapter failed.") : t("Building this chapter was interrupted when Throughline stopped.")}</p>
-        {#if status === 'failed' && build?.error}<p class="error">{build.error}</p>{/if}
+        {#if status === 'failed' && build?.error}<p class="error error-message">{build.error}</p>{/if}
       </div>
     {/if}
     <div class="actions">
-      <button class="btn btn-primary" class:btn-small={compact} disabled={busy || !!other} onclick={start}>
+      <button class="btn btn-primary" class:btn-small={compact} aria-busy={busy} disabled={busy || !!other} onclick={start}>
         {status ? t("Try building again") : t("Build this chapter")}
       </button>
       {#if (status === 'failed' || status === 'interrupted') && course}
@@ -76,7 +76,7 @@
   }
 
   .progress {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     display: flex;
     align-items: center;
     gap: 0.55rem;
@@ -108,9 +108,6 @@
 
   .error {
     font-family: var(--mono);
-    font-size: var(--step--1);
-    color: var(--danger);
-    overflow-wrap: anywhere;
   }
 
   .note {

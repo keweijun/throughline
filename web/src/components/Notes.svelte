@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { duration, scrollBehavior } from '../lib/motion';
   import InlineConfirm from './InlineConfirm.svelte';
   import Composer from './Composer.svelte';
   import AttachedImages from './AttachedImages.svelte';
@@ -39,7 +40,6 @@
   });
   const groups = $derived(groupBySection(all.filter(matches), scope, sectionOf, ownerOf));
   const shown = $derived(groups.reduce((n, g) => n + g.items.length, 0));
-
 
   const total = $derived(app.state?.annotations.length ?? 0);
 
@@ -112,8 +112,8 @@
       if (item && !item.from_sender) start(item);
     }
     flash = id;
-    requestAnimationFrame(() => document.getElementById(`annotation-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
-    const timer = setTimeout(() => (flash = null), 1600);
+    requestAnimationFrame(() => document.getElementById(`annotation-${id}`)?.scrollIntoView({ block: 'center', behavior: scrollBehavior() }));
+    const timer = setTimeout(() => (flash = null), duration('highlight'));
     return () => clearTimeout(timer);
   });
 </script>
@@ -139,7 +139,7 @@
 
   <div class="panel-list">
     {#snippet note(item: Annotation)}
-      <article id="annotation-{item.id}" class="item {item.kind}" class:flash={flash === item.id}>
+      <article id="annotation-{item.id}" class="item card {item.kind}" class:flash={flash === item.id}>
         <p class="kind">
           {label(item)}{#if item.source?.label}<span class="where"> · {item.source.label}</span>{:else if item.task_id}<span class="where"> · {t("Exercise")}</span>{:else if item.key_points}<span class="where"> · {t("Key points")}</span>{:else if item.sheet_id}<span class="where"> · {app.state?.sheets.find((s) => s.id === item.sheet_id)?.title ?? t("Sheets")}</span>{:else if app.turn(item.turn_id)?.channel === 'drill'}<span class="where"> · {t("Drill session")}</span>{:else if app.turn(item.turn_id)?.channel === 'sidequestion'}<span class="where"> · {t("Answer to a side question")}</span>{/if}{#if item.from_sender}<span class="where"> · {t("From the shared course")}</span>{/if}
         </p>
@@ -220,25 +220,11 @@
 
 <style>
   .item {
+    --flash: var(--mine-wash);
     display: grid;
     gap: 0.35rem;
     padding: 0.6rem 0.7rem;
-    border: 1px solid var(--rule);
     border-left: 3px solid var(--mine);
-    border-radius: var(--radius-l);
-    background: var(--raised);
-  }
-
-  .item.flash {
-    animation: flash 1.6s ease-out;
-  }
-
-  @keyframes flash {
-    0%,
-    30% {
-      background: var(--mine-wash);
-      box-shadow: 0 0 0 0.4rem var(--mine-wash);
-    }
   }
 
   .kind {

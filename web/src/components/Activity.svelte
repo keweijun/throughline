@@ -107,9 +107,9 @@
 <div class="head">
   <h3>{t('Activity')}</h3>
   {#if failed}
-    <p class="lead" role="status">{t('Could not read your activity:')} {failed}</p>
+    <p class="error-message" role="status">{t('Could not read your activity:')} {failed}</p>
   {:else if !summary}
-    <p class="lead" role="status">{t('Reading your courses…')}</p>
+    <p class="lead opening-line" aria-busy="true" role="status">{t('Reading your courses…')}</p>
   {:else if !shown.length}
     <p class="lead">{t('Nothing yet. Days you study show here.')}</p>
   {:else}

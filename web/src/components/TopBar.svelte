@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChevronsUpDown } from 'lucide';
+  import { ArrowUp, BookOpen, ChevronsUpDown, Menu, RotateCcw, Search, Sparkles } from 'lucide';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -35,20 +35,20 @@
     {/if}
     {#if studying && place === 'study'}
       <button
-        class="btn btn-quiet menu"
+        class="btn btn-round btn-quiet menu"
         aria-label={t("Course contents")}
         aria-expanded={app.routeOpen}
         aria-controls="route"
         onclick={() => (app.routeOpen = !app.routeOpen)}
       >
-        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
+        <Icon icon={Menu} />
       </button>
     {/if}
   </div>
 
   {#if studying}
     <!-- The three places of one course, centred in the bar; the one you are in is always marked, so the way back is always the same. -->
-    <div class="places" role="group" aria-label={t("This course")}>
+    <div class="places" class:learn={place === 'study'} class:review={place === 'review'} role="group" aria-label={t("This course")}>
       <button
         id="open-course"
         class="place" aria-label={t("Studio")}
@@ -56,10 +56,10 @@
         title={t("Codex working on this course: changes, files, sheets and mock exams (d)")}
         onclick={() => app.showStudio()}
       >
-        <svg class="narrow-only" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 2.5l1.7 4.6 4.8 1.4-4.8 1.4L10 14.5l-1.7-4.6-4.8-1.4 4.8-1.4zM15.5 13l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg><span class="wide-only">{t("Studio")}</span>{#if suggested}<span class="dot" aria-label={t("A preference to confirm")}></span>{/if}
+        <span class="narrow-only"><Icon icon={Sparkles} size={16} /></span><span class="wide-only">{t("Studio")}</span>{#if suggested}<span class="dot" aria-label={t("A preference to confirm")}></span>{/if}
       </button>
       <button id="open-study" class="place" aria-label={t("Learn")} aria-current={place === 'study' ? 'page' : undefined} onclick={() => ((app.courseOpen = false), (app.reviewOpen = false))}>
-        <svg class="narrow-only" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 4.5c2.5-1 5-1 7 .5v11c-2-1.5-4.5-1.5-7-.5zM17 4.5c-2.5-1-5-1-7 .5v11c2-1.5 4.5-1.5 7-.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg><span class="wide-only">{t("Learn")}</span>
+        <span class="narrow-only"><Icon icon={BookOpen} size={16} /></span><span class="wide-only">{t("Learn")}</span>
       </button>
       {#if review}
         <button
@@ -69,7 +69,7 @@
           title={t("Answer questions from memory on what you have studied")}
           onclick={() => app.showReview()}
         >
-          <svg class="narrow-only" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M15.5 10a5.5 5.5 0 1 1-1.6-3.9M14.5 3v3.4h-3.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg><span class="wide-only">{t("Review")}</span>
+          <span class="narrow-only"><Icon icon={RotateCcw} size={16} /></span><span class="wide-only">{t("Review")}</span>
         </button>
       {/if}
     </div>
@@ -84,12 +84,13 @@
     {#if studying && !app.studioShown && (studio.waiting.length || studio.working.length)}
       <!-- What Codex is doing in Studio, on every page; the question itself stays in Studio's transcript. -->
       <button
+        aria-label={studio.waiting.length ? t("Studio needs you") : t("Studio working…")}
         class="btn btn-small studio-status"
         class:needs={studio.waiting.length > 0}
         onclick={() => app.showStudio({ thread: studio.attention })}
         title={studio.waiting.length ? t("Codex is waiting for your answer in Studio") : t("Codex is working on your course in Studio")}
       >
-        <span class="pulse" aria-hidden="true"></span>
+        <span class="live-dot" aria-hidden="true"></span>
         <span class="notice-label">{studio.waiting.length ? t("Studio needs you") : t("Studio working…")}</span>
       </button>
     {/if}
@@ -97,14 +98,15 @@
       <!-- The host is expected to go away while Codex installs; this replaces the reconnecting notice. -->
       <button
         class="btn btn-small update"
+        aria-label={t("Updating · {percent}%", { percent: Math.round(app.updating.progress) })}
         onclick={() => {
           app.settingsPane = 'about';
           app.settingsOpen = true;
         }}
         title={t("Codex is installing version {version}. Throughline comes back by itself.", { version: app.updating.to })}
       >
-        <span class="pulse" aria-hidden="true"></span>
-        <span>{t("Updating · {percent}%", { percent: Math.round(app.updating.progress) })}</span>
+        <span class="live-dot" aria-hidden="true"></span>
+        <span class="update-label">{t("Updating · {percent}%", { percent: Math.round(app.updating.progress) })}</span>
       </button>
     {:else if app.update?.available && studying}
       <!-- Noticeable but quiet: a small pill beside the places, never a banner or a toast. Settings in the sidebar carries
@@ -118,8 +120,20 @@
         title={t("Version {latest} is available. Open About to update.", { latest: app.update.latest })}
         aria-label={t("Update available")}
       >
-        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        <Icon icon={ArrowUp} size={16} />
         <span class="wide-only update-label">{t("Update available")}</span>
+      </button>
+    {/if}
+    {#if studying}
+      <button
+        id="open-search"
+        class="btn btn-quiet btn-round"
+        aria-label={t('Search this course')}
+        aria-keyshortcuts="Control+k Meta+k"
+        title={t('Search this course (Shift Shift)')}
+        onclick={() => (app.searchOpen = true)}
+      >
+        <Icon icon={Search} />
       </button>
     {/if}
   </div>
@@ -128,13 +142,14 @@
 <style>
   .topbar {
     position: relative;
+    container: course-bar / inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     flex: none;
     gap: 1rem;
     height: var(--topbar);
-    padding-inline: 1.25rem;
+    padding-inline: calc((var(--side-rail) - var(--control)) / 2);
     z-index: 30;
   }
 
@@ -154,10 +169,10 @@
     align-items: center;
     gap: 0.6rem;
     min-width: 0;
-    padding: 0.5rem;
+    padding: 0.5rem 1rem;
     background: none;
     border: 0;
-    border-radius: var(--radius);
+    border-radius: var(--radius-pill);
     cursor: pointer;
     font-size: 1rem;
     font-weight: 650;
@@ -183,8 +198,32 @@
   .places {
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: 7rem;
-    gap: 0.25rem;
+    position: relative;
+    isolation: isolate;
+    --place-width: 6rem;
+    --gap: 0.25rem;
+    grid-auto-columns: var(--place-width);
+    gap: var(--gap);
+  }
+
+  /* One tint follows the learner. Labels and the position of the group never move. */
+  .places::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: -1;
+    width: var(--place-width);
+    border-radius: var(--radius-pill);
+    background: var(--accent-wash);
+    transition: transform var(--move) var(--ease-in-out);
+  }
+
+  .places.learn::before {
+    transform: translateX(calc(100% + var(--gap)));
+  }
+
+  .places.review::before {
+    transform: translateX(calc(200% + 2 * var(--gap)));
   }
 
   .place {
@@ -195,7 +234,7 @@
     min-height: 2.4rem;
     padding: 0.35rem 0.65rem;
     border: 0;
-    border-radius: var(--radius-s);
+    border-radius: var(--radius-pill);
     background: transparent;
     color: var(--pencil);
     font-size: var(--step-0);
@@ -203,26 +242,19 @@
     cursor: pointer;
   }
 
-  .switch:hover,
-  .place:hover {
+  .place:not([aria-current]):hover {
+    background: var(--ground);
+    color: var(--ink);
+  }
+
+  .switch:hover {
     background: var(--accent-wash);
     color: var(--accent);
   }
 
-  /* The open place carries a ribbon in the colour of the line on the book. */
   .place[aria-current] {
-    background: var(--navy);
-    color: white;
-    font-weight: 650;
-  }
-
-  .place[aria-current]::before {
-    content: '';
-    flex: none;
-    width: 0.62rem;
-    height: 1rem;
-    background: var(--yellow);
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+    color: var(--accent);
+    font-weight: 700;
   }
 
   .dot {
@@ -237,15 +269,19 @@
     position: relative;
     grid-column: 3;
     justify-self: end;
+    max-width: 100%;
     display: flex;
     align-items: center;
     gap: 0.25rem;
   }
 
+  #open-search {
+    color: var(--ink-soft);
+  }
+
   .update {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     gap: 0.3rem;
-    border-radius: var(--radius-pill);
     border-color: transparent;
     background: var(--accent-wash);
     color: var(--accent);
@@ -254,7 +290,18 @@
 
   /* In a course the bar also carries the three places in its middle; below a wide window the pill keeps only its arrow,
      so it never runs into them (its title and name still say what it is). */
-  @media (max-width: 85rem) {
+  @container course-bar (max-width: 76rem) {
+    .topbar.studying .actions > [role='status'] {
+      overflow: hidden;
+      white-space: normal;
+      font-size: var(--step--2);
+    }
+
+    .topbar.studying :is(.update, .studio-status) {
+      width: var(--control-small);
+      padding: 0;
+    }
+
     .topbar.studying .update-label,
     .topbar.studying .notice-label {
       display: none;
@@ -267,9 +314,8 @@
   }
 
   .studio-status {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     gap: 0.4rem;
-    border-radius: var(--radius-pill);
     border-color: var(--rule);
     background: var(--raised);
     color: var(--ink-soft);
@@ -282,22 +328,9 @@
     font-weight: 600;
   }
 
-  .pulse {
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
+  .needs .live-dot {
     background: currentColor;
-    animation: studio-pulse 1.2s ease-in-out infinite;
-  }
-
-  .studio-status:not(.needs) .pulse {
-    background: var(--accent);
-  }
-
-  @keyframes studio-pulse {
-    50% {
-      opacity: 0.3;
-    }
+    animation: none;
   }
 
   .narrow-only {
@@ -320,12 +353,24 @@
       gap: 0.25rem;
     }
 
-    .places {
-      grid-auto-columns: auto;
+    .topbar.studying .actions > [role='status'] {
+      max-width: 4rem;
+      line-height: 1.1;
+      overflow-wrap: anywhere;
     }
 
-    .place[aria-current]::before {
-      display: none;
+    .places {
+      --place-width: var(--control);
+    }
+
+    .place {
+      min-height: var(--control);
+      padding: 0;
+    }
+
+    .dot {
+      position: absolute;
+      margin: -1.45rem 0 0 1.45rem;
     }
   }
 
@@ -336,13 +381,13 @@
       gap: 0.2rem;
     }
 
-    .place {
-      padding: 0.25rem 0.5rem;
+    .places {
+      --gap: 0px;
     }
   }
 
   /* Connecting and reconnecting come and go with the host; they fade rather than blink. */
   .actions > [role='status'] {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
   }
 </style>

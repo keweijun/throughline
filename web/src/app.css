@@ -61,6 +61,16 @@
   --radius: 8px;
   --radius-l: 12px;
   --radius-pill: 999px;
+  --control: 2.25rem;
+  --control-small: 1.875rem;
+  --control-mini: 1.5rem;
+  --tool-size: 2.75rem;
+  --frame-border: 1px solid var(--rule);
+  --field-border: 1px solid var(--rule-strong);
+  --field-ring: 0 0 0 3px var(--accent-wash);
+  --shadow-card: 0 1px 2px var(--shadow-near);
+  --shadow-field: 0 1px 3px var(--shadow-near), 0 6px 18px -7px var(--shadow-far);
+  --scrim: rgb(17 20 27 / 0.4);
   --nav: light-dark(#1b2850, #0c1019);
   --logo: #2f4486;
   --tooltip-background: var(--ink);
@@ -157,7 +167,6 @@ a {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 3px;
 }
 
 ::selection {
@@ -179,6 +188,22 @@ a {
 /* The passage a search opened, marked for a moment. */
 ::highlight(found) {
   background-color: var(--marker-wash);
+}
+
+/* The passage toolbar and lesson margin use the same two markers. */
+.passage-mark {
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid #c9a82b;
+  border-radius: var(--radius-pill);
+  background: var(--marker);
+  color: #2a2208;
+}
+
+.passage-mark.mine {
+  border-color: var(--mine);
+  background: var(--mine-wash);
+  color: var(--ink);
 }
 
 /* A formula inside a highlighted or asked passage is painted whole: KaTeX's glyph boxes would leave gaps. */
@@ -225,10 +250,10 @@ a {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  min-height: 2.25rem;
+  min-height: var(--control);
   padding: 0.4rem 0.9rem;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius);
+  border: var(--field-border);
+  border-radius: var(--radius-pill);
   background: var(--raised);
   color: var(--ink);
   font-size: var(--step-0);
@@ -239,11 +264,13 @@ a {
   white-space: nowrap;
 }
 
-.btn:hover {
+.btn:where(:not(:disabled, [aria-disabled='true'])):hover {
   border-color: var(--pencil);
 }
 
-.btn:disabled {
+.btn[aria-disabled='true'],
+.btn:disabled,
+:is(input, select, textarea):disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -254,14 +281,21 @@ a {
   color: var(--on-accent);
 }
 
-.btn-primary:hover {
+.btn-primary:where(:not(:disabled, [aria-disabled='true'])):hover {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
 }
 
+.btn[aria-busy='true'] {
+  /* Keep a pending action's label readable throughout the pulse. */
+  --pulse-opacity: 0.75;
+  opacity: 1;
+  cursor: progress;
+  animation: pulse var(--pulse) var(--ease-in-out) infinite;
+}
+
 /* A primary action that is not ready yet (nothing typed) goes neutral rather than a faded accent. */
-.btn-primary:disabled,
-.btn-primary:disabled:hover {
+.btn-primary:is(:disabled, [aria-disabled='true']) {
   opacity: 1;
   background: var(--rule);
   border-color: var(--rule);
@@ -280,12 +314,6 @@ a {
   text-underline-offset: 3px;
 }
 
-.codex-link:not(.studio-link)::after {
-  content: '↗';
-  margin-left: 0.25em;
-  font-size: 0.9em;
-}
-
 .btn-quiet {
   border-color: transparent;
   background: transparent;
@@ -293,19 +321,20 @@ a {
   padding-inline: 0.55rem;
 }
 
-.btn-quiet:hover {
+.btn-quiet:where(:not(:disabled, [aria-disabled='true'])):hover {
   background: var(--accent-wash);
   border-color: transparent;
 }
 
 /* A toggle that is on (an open panel, the page you are on) stays marked, not just while hovered. */
+.btn-quiet[aria-expanded='true'],
 .btn-quiet[aria-pressed='true'] {
   background: var(--accent-wash);
   font-weight: 600;
 }
 
 .btn-small {
-  min-height: 1.85rem;
+  min-height: var(--control-small);
   padding: 0.2rem 0.6rem;
   font-size: var(--step--1);
 }
@@ -313,12 +342,31 @@ a {
 /* A button that holds only an icon is a circle; it carries its name in aria-label and title. */
 .btn-round {
   border-radius: var(--radius-pill);
-  width: 2.25rem;
+  flex: none;
+  width: var(--control);
+  height: var(--control);
   padding: 0;
 }
 
 .btn-small.btn-round {
-  width: 1.85rem;
+  width: var(--control-small);
+  height: var(--control-small);
+}
+
+.btn.btn-mini {
+  min-height: var(--control-mini);
+  height: var(--control-mini);
+  width: var(--control-mini);
+}
+
+.btn-danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.btn-danger:enabled:hover {
+  background: var(--danger-wash);
+  border-color: var(--danger);
 }
 
 /* A quiet button whose text lines up with the content beside it: it keeps even padding, so its hover wash stays centred, and moves left by that padding instead. */
@@ -342,6 +390,7 @@ a {
   color: var(--ink-soft);
 }
 
+input:not([type]),
 input[type='text'],
 input[type='password'],
 input[type='url'],
@@ -351,16 +400,14 @@ select,
 textarea {
   width: 100%;
   padding: 0.55rem 0.75rem;
-  border: 1px solid var(--rule-strong);
+  border: var(--field-border);
   border-radius: var(--radius);
   background: var(--raised);
   font-size: var(--step-0);
   line-height: 1.5;
 }
 
-input:hover,
-select:hover,
-textarea:hover {
+:is(input, select, textarea):enabled:hover {
   border-color: var(--pencil);
 }
 
@@ -377,12 +424,10 @@ textarea {
   overflow-y: auto;
 }
 
-input:focus,
-select:focus,
-textarea:focus {
+:is(input, select, textarea):focus:enabled {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-wash);
+  box-shadow: var(--field-ring);
 }
 
 /* Selects draw the same chevron as disclosures instead of each browser's arrow. */
@@ -390,9 +435,9 @@ select {
   appearance: none;
   padding-right: 2.1rem;
   /* The disclosure chevron, pointing down; a mid grey reads on both themes. */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%238a92a5' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%238a92a5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-position: right 0.7rem center;
-  background-size: 0.8rem;
+  background-size: 1rem;
   background-repeat: no-repeat;
   cursor: pointer;
 }
@@ -439,7 +484,7 @@ details[open] > summary::before,
 summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-s);
 }
 
 /* A small set of exclusive choices, such as which questions to list. The radios stay for keyboard and screen readers. */
@@ -458,7 +503,9 @@ summary:focus-visible {
   font-size: var(--step--1);
 }
 
-.segmented label {
+.segmented :is(label, button) {
+  border: 0;
+  background: transparent;
   position: relative;
   padding: 0.2rem 0.8rem;
   border-radius: var(--radius-pill);
@@ -467,7 +514,7 @@ summary:focus-visible {
   cursor: pointer;
 }
 
-.segmented label:hover {
+.segmented :is(label, button):hover {
   color: var(--ink);
 }
 
@@ -479,6 +526,7 @@ summary:focus-visible {
   opacity: 0;
 }
 
+.segmented button[aria-checked='true'],
 .segmented label:has(input:checked) {
   background: var(--accent-wash);
   color: var(--accent);
@@ -490,7 +538,11 @@ summary:focus-visible {
   outline-offset: 1px;
 }
 
-/* Status chips carry state, so each color has a meaning. */
+.segmented label:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 /* Route markers, shared by the full route and its folded capsule so the two read as one system. A chapter is a
    numbered badge whose rim fills with the share studied (--progress), solid once finished, with a yellow centre for the
    chapter being studied and a dashed rim when not built. A section is a dot: filled once visited, yellow with a halo
@@ -512,7 +564,7 @@ summary:focus-visible {
   cursor: pointer;
   transition:
     transform var(--quick) var(--ease-out),
-    box-shadow var(--quick) ease;
+    box-shadow var(--quick) var(--ease-out);
 }
 
 .route-badge::after {
@@ -569,8 +621,8 @@ summary:focus-visible {
   background: var(--marker-ground, var(--sheet));
   transition:
     transform var(--quick) var(--ease-out),
-    background-color var(--settle) ease,
-    border-color var(--settle) ease;
+    background-color var(--settle) var(--ease-out),
+    border-color var(--settle) var(--ease-out);
 }
 
 :hover > .route-dot {
@@ -599,13 +651,8 @@ summary:focus-visible {
   box-shadow: 0 0 0 3px var(--accent-wash);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .route-badge,
-  .route-dot {
-    transition: none;
-  }
-}
-
+/* A badge is the compact version of a status chip. */
+.badge,
 .chip {
   display: inline-flex;
   align-items: center;
@@ -618,6 +665,12 @@ summary:focus-visible {
   background: var(--accent-wash);
   color: var(--accent);
   white-space: nowrap;
+}
+
+.badge {
+  padding: 0.05rem 0.45rem;
+  font-size: var(--step--2);
+  font-weight: 600;
 }
 
 .chip-good {
@@ -648,18 +701,20 @@ summary:focus-visible {
   height: 0.45rem;
   border-radius: 50%;
   background: var(--accent);
-  animation: pulse 1.4s ease-in-out infinite;
+  animation: pulse var(--pulse) var(--ease-in-out) infinite;
 }
 
 @keyframes pulse {
   50% {
-    opacity: 0.25;
+    opacity: var(--pulse-opacity, 0.25);
   }
 }
 
 /* Both rails name their tools on hover and keyboard focus. */
 .rail-tool {
   position: relative;
+  /* On phones the viewport edge is only two pixels away. */
+  outline-offset: -2px;
 }
 
 .rail-tool:is(:hover, :focus-visible)::after {
@@ -683,6 +738,161 @@ summary:focus-visible {
 
 #panel-rail .rail-tool::after {
   inset-inline: auto calc(100% + 1rem);
+}
+
+/* Cards share a frame with menus and dialogs. Elevation distinguishes floating surfaces. */
+.card,
+.empty-state,
+.popover,
+dialog {
+  border: var(--frame-border);
+  border-radius: var(--radius-l);
+  background: var(--raised);
+  color: var(--ink);
+}
+
+.card-accent {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--rule));
+  background: var(--accent-wash);
+}
+
+button.card {
+  text-align: left;
+  cursor: pointer;
+}
+
+button.card:enabled:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-card);
+}
+
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  padding: 1.25rem 1.35rem;
+  border: 1px dashed var(--rule-strong);
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: var(--step-0);
+}
+
+.empty-state h2 {
+  font: 600 var(--step-2)/1.25 var(--serif);
+  color: var(--ink);
+}
+
+dialog,
+.popover {
+  box-shadow: var(--shadow);
+}
+
+dialog {
+  background: var(--sheet);
+}
+
+dialog::backdrop {
+  background: var(--scrim);
+}
+
+.dialog-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 1;
+}
+
+.dialog-close:not(:hover) {
+  background: var(--sheet);
+}
+
+.action-menu {
+  position: absolute;
+  top: calc(100% + 0.3rem);
+  right: 0;
+  z-index: 50;
+  display: grid;
+  min-width: 11rem;
+  margin: 0;
+  padding: 0.3rem;
+  list-style: none;
+}
+
+.action-menu :is(button, a.menu-link) {
+  display: block;
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: 400 var(--step--1)/1.5 var(--sans);
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.action-menu :is(button, a.menu-link):not(:disabled):is(:hover, :focus-visible) {
+  background: var(--accent-wash);
+  text-decoration: none;
+}
+
+.action-menu button:disabled {
+  color: var(--pencil);
+  cursor: not-allowed;
+}
+
+.suggestion,
+.confirmation,
+.studio-prompt {
+  animation: enter-rise var(--settle) var(--ease-out);
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius);
+  background: var(--caution-wash);
+  color: var(--ink);
+  font-size: var(--step--1);
+}
+
+.studio-prompt {
+  border: 1px solid var(--caution);
+  border-radius: var(--radius-l);
+}
+
+.suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin-top: 1rem;
+  padding: 0.55rem 0.6rem 0.55rem 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--rule));
+  background: var(--accent-wash);
+  font-size: var(--step-0);
+}
+
+.suggestion > .lucide {
+  color: var(--accent);
+}
+
+.suggestion > p {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.2rem;
+}
+
+.error-message {
+  animation: enter-fade var(--settle) var(--ease-out);
+  color: var(--danger);
+  font-size: var(--step--1);
+  overflow-wrap: anywhere;
 }
 
 /* Long-form reading text. */
@@ -1065,7 +1275,9 @@ button.file-link:hover {
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  dialog::backdrop,
+  details::details-content {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
@@ -1085,10 +1297,13 @@ button.file-link:hover {
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-in: cubic-bezier(0.5, 0, 0.75, 0.2);
   --ease-in-out: cubic-bezier(0.45, 0, 0.2, 1);
-  --quick: 0.1s;
-  --settle: 0.16s;
-  --leave: 0.15s;
-  --move: 0.2s;
+  --quick: 100ms;
+  --settle: 160ms;
+  --leave: 130ms;
+  --move: 200ms;
+  --pulse: 1400ms;
+  --highlight: 1600ms;
+  --spotlight: 900ms;
 }
 
 button,
@@ -1100,15 +1315,15 @@ input,
 select,
 textarea {
   transition:
-    background-color var(--quick) ease,
-    border-color var(--quick) ease,
-    color var(--quick) ease,
-    box-shadow var(--quick) ease,
-    opacity var(--quick) ease,
-    translate var(--quick) ease;
+    background-color var(--quick) var(--ease-out),
+    border-color var(--quick) var(--ease-out),
+    color var(--quick) var(--ease-out),
+    box-shadow var(--quick) var(--ease-out),
+    opacity var(--quick) var(--ease-out),
+    translate var(--quick) var(--ease-out);
 }
 
-.btn:active:not(:disabled) {
+:is(.btn, .rail-tool, .places button, .switch, .action-menu button):active:not(:disabled) {
   translate: 0 1px;
 }
 
@@ -1149,7 +1364,7 @@ textarea {
 
 /* Changing places leaves the reading position and any newly focused field still. */
 #main > .page {
-  animation: enter-fade var(--settle) ease;
+  animation: enter-fade var(--settle) var(--ease-out);
 }
 
 /* An indeterminate line on the edge of content that is being loaded. */
@@ -1158,12 +1373,31 @@ textarea {
   display: block;
   height: 3px;
   border-radius: var(--radius-s);
-  background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 0 / 200% 100%;
-  animation: opening 1.3s linear infinite;
+  background: var(--accent);
+  animation: pulse var(--pulse) var(--ease-in-out) infinite;
 }
 
-@keyframes opening {
-  to { background-position: 200% 0; }
+/* Show loading feedback only when a request outlasts a normal page change. */
+.opening-line[aria-busy='true'] {
+  animation: enter-fade var(--settle) var(--ease-out) var(--move) backwards;
+}
+
+.panel-list > article,
+.course-list > li,
+.tiles > li,
+.rows > li {
+  animation: enter-fade var(--settle) var(--ease-out);
+}
+
+.panel-list .flash {
+  animation: flash var(--highlight) var(--ease-out);
+}
+
+@keyframes flash {
+  0%, 30% {
+    background: var(--flash, var(--marker-wash));
+    box-shadow: 0 0 0 0.4rem var(--flash, var(--marker-wash));
+  }
 }
 
 /* What a disclosure reveals settles into place under its summary. Where the browser can animate a disclosure's
@@ -1204,7 +1438,7 @@ dialog[open] {
 }
 
 dialog[open]::backdrop {
-  animation: enter-fade var(--settle) ease;
+  animation: enter-fade var(--settle) var(--ease-out);
 }
 
 @supports (overlay: auto) {
@@ -1367,8 +1601,7 @@ dialog[open]::backdrop {
   z-index: 60;
   outline: 2px solid var(--marker);
   outline-offset: 3px;
-  border-radius: var(--radius);
-  animation: spotlight 0.9s ease-out 3;
+  animation: spotlight var(--spotlight) var(--ease-out) 3;
 }
 
 @keyframes spotlight {

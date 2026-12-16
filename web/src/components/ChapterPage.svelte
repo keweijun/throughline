@@ -106,7 +106,7 @@
     </header>
 
     {#if !ids.length}
-      <section class="unbuilt">
+      <section class="unbuilt empty-state">
         <h2>{t("This chapter is not built yet")}</h2>
         <ChapterBuild {chapter} />
       </section>
@@ -116,7 +116,7 @@
         <ol class="sections">
           {#each rows as row (row.id)}
             <li>
-              <button class="open" onclick={() => app.view(row.id)}>
+              <button class="open card" onclick={() => app.view(row.id)}>
                 <span class="title">{row.title}</span>
                 <span class="meta">
                   <span class="chip chip-{row.state.tone}">{row.state.label}</span>
@@ -235,16 +235,6 @@
     gap: 0.3rem;
     width: 100%;
     padding: 0.65rem 0.85rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    background: var(--raised);
-    color: var(--ink);
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .open:hover {
-    border-color: var(--accent);
   }
 
   .title {
@@ -300,15 +290,6 @@
     display: inline-block;
     margin-top: 0.5rem;
     font-size: var(--step--1);
-  }
-
-  .unbuilt {
-    display: grid;
-    justify-items: start;
-    gap: 0.75rem;
-    padding: 1.25rem 1.35rem;
-    border: 1px dashed var(--rule-strong);
-    border-radius: var(--radius);
   }
 
   .actions {

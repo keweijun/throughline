@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { ArrowUpRight } from 'lucide';
+  import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { newId } from '../lib/api';
@@ -28,7 +30,7 @@
     label: string;
     request: string;
     context: StudioOrigin;
-    /** offer: a card; link: reads as a link; button: a small bordered button; chip: a pill among other choices. */
+    /** offer: a card; link: reads as a link; button: a primary action; chip: a pill among other choices. */
     variant?: 'offer' | 'link' | 'button' | 'chip';
     onsent?: () => void;
   } = $props();
@@ -88,7 +90,7 @@
 {/snippet}
 
 <!-- The variant's class is prefixed: a bare `chip` would take the global chip badge's look. -->
-<div class="handoff as-{variant}" role="group" aria-label={t("Studio: {label}", { label })}>
+<div class="handoff as-{variant}" class:card={variant === 'offer'} class:card-accent={variant === 'offer'} role="group" aria-label={t("Studio: {label}", { label })}>
   {#if variant === 'offer'}
     <p class="what"><span class="badge">{t("Studio")}</span> {label}</p>
   {/if}
@@ -105,14 +107,14 @@
   {:else if variant === 'offer'}
     <button class="btn btn-small btn-primary actions" onclick={start}>{t("Do this in Studio")}</button>
   {:else if variant === 'button'}
-    <button class="btn btn-small" onclick={start}>{label}</button>
+    <button class="btn btn-small btn-primary" onclick={start}>{label}</button>
   {:else if variant === 'chip'}
-    <button class="chip-way" onclick={start}>↗ {label}</button>
+    <button class="btn btn-small" onclick={start}><Icon icon={ArrowUpRight} size={16} /> {label}</button>
   {:else}
-    <button class="link studio-link" onclick={start}>{label}</button>
+    <button class="link studio-link" onclick={start}><Icon icon={ArrowUpRight} size={16} /> {label}</button>
   {/if}
   {#if problem}
-    <p class="problem">
+    <p class="problem error-message">
       {problem}
       {#if unrecorded}<button class="link" onclick={() => app.showStudio({ thread: unrecorded! })}>{t("Open")}</button>
       {:else}{t("The request is copied: paste it into a Codex chat.")}{/if}
@@ -130,9 +132,6 @@
     justify-content: space-between;
     gap: 0.5rem 1rem;
     padding: 0.6rem 0.6rem 0.6rem 0.9rem;
-    border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--rule));
-    border-radius: var(--radius);
-    background: var(--accent-wash);
   }
 
   .handoff.as-link,
@@ -141,21 +140,6 @@
     display: grid;
     justify-items: start;
     gap: 0.3rem;
-  }
-
-  .chip-way {
-    padding: 0.2rem 0.7rem;
-    border: 1px solid var(--rule-strong);
-    border-radius: var(--radius-pill);
-    background: transparent;
-    color: var(--ink-soft);
-    font-size: var(--step--1);
-    cursor: pointer;
-  }
-
-  .chip-way:hover {
-    border-color: var(--accent);
-    color: var(--accent);
   }
 
   .what {
@@ -176,12 +160,6 @@
 
   .badge {
     margin-right: 0.3rem;
-    padding: 0.05rem 0.45rem;
-    border-radius: var(--radius-pill);
-    background: var(--accent);
-    color: var(--accent-ink, white);
-    font-size: var(--step--1);
-    font-weight: 600;
   }
 
   .row {
@@ -219,13 +197,7 @@
     color: var(--pencil);
   }
 
-  .studio-link::before {
-    content: '↗ ';
-  }
-
   .problem {
     margin: 0;
-    font-size: var(--step--1);
-    color: var(--danger);
   }
 </style>

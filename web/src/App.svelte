@@ -311,7 +311,7 @@
     </main>
   {:else if app.stateError}
     <main id="main" class="loading" role="alert">
-      <p class="problem">{t('This course could not be opened: {error}', { error: diagnostic(app.stateError) })}</p>
+      <p class="problem error-message">{t('This course could not be opened: {error}', { error: diagnostic(app.stateError) })}</p>
       <button class="btn btn-small" onclick={() => app.retryLoad()}>{t('Try again')}</button>
     </main>
   {:else if !app.error}
@@ -425,10 +425,6 @@
     margin: 1rem auto;
   }
 
-  .loading .problem {
-    color: var(--danger);
-  }
-
   .signed-out {
     margin-bottom: 0.6rem;
     color: var(--ink);
@@ -445,6 +441,10 @@
   }
 
   @media (max-width: 56rem) {
+    .shell {
+      padding-left: var(--sidebar);
+    }
+
     .layout.folded,
     .layout {
       grid-template-columns: minmax(0, 1fr);
@@ -464,11 +464,11 @@
       position: fixed;
       inset: var(--topbar) 0 0;
       z-index: 30;
-      background: rgb(17 20 27 / 0.4);
+      background: var(--scrim);
       opacity: 0;
       visibility: hidden;
       transition:
-        opacity var(--move) ease,
+        opacity var(--move) var(--ease-out),
         visibility 0s linear var(--move);
     }
 
@@ -476,7 +476,7 @@
       opacity: 1;
       visibility: visible;
       transition:
-        opacity var(--move) ease,
+        opacity var(--move) var(--ease-out),
         visibility 0s;
     }
   }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Bookmark, BookmarkCheck } from 'lucide';
+  import { Bookmark, BookmarkCheck, ChevronDown, X } from 'lucide';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
   import { untrack } from 'svelte';
@@ -104,20 +104,17 @@
     return () => (current = false);
   });
 
-
-
   function toggleOverview(event: Event) {
     overviewOpen = (event.currentTarget as HTMLDetailsElement).open;
   }
 </script>
 
 {#snippet chevron()}
-  <svg class="chev" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+  <span class="chev"><Icon icon={ChevronDown} size={16} /></span>
 {/snippet}
 
-
 {#if !conceptId || !concept}
-  <section class="empty">
+  <section class="empty empty-state">
     <h2>{t("No learning route yet")}</h2>
     <p>{t("Codex builds the route from your files. This page updates by itself when it is done.")}</p>
     {#if app.libraryCourse}
@@ -203,7 +200,7 @@
     {/if}
 
     {#if explanations.length}
-      <section class="saved" aria-labelledby="saved-title">
+      <section class="saved card" aria-labelledby="saved-title">
         <h2 id="saved-title">{t("Saved for this section")}</h2>
         <p class="note">
           {#if explanations.some((e) => e.status === 'pending')}
@@ -227,7 +224,6 @@
         </ul>
       </section>
     {/if}
-
 
     {#if lessons.length}
       <div class="lessons">
@@ -268,17 +264,17 @@
     {#if isCurrent && !lessons.length}
       <!-- A warm-up on prerequisites studied a while ago, offered once and never in the way of the lesson (ADR 0014). -->
       {#if warmUpSession}
-        <aside class="warm-up session" aria-label={t("Warm-up")}>
+        <aside class="warm-up card session" aria-label={t("Warm-up")}>
           <h2 class="warm-title">{t("Warm-up")}</h2>
           <DrillSession session={warmUpSession} />
         </aside>
       {:else if warmUp}
         <!-- Title and dismissal on top, what it is and the choice to take it on one row below. -->
-        <aside class="warm-up" aria-label={t("Warm-up")}>
+        <aside class="warm-up card" aria-label={t("Warm-up")}>
           <header class="warm-head">
             <h2 class="warm-title">{t("Warm-up")}</h2>
-            <button class="btn btn-quiet btn-small dismiss" onclick={() => app.dismissWarmUp(conceptId)} aria-label={t("No thanks")} title={t("No thanks")}>
-              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
+            <button class="btn btn-quiet btn-small btn-round dismiss" onclick={() => app.dismissWarmUp(conceptId)} aria-label={t("No thanks")} title={t("No thanks")}>
+              <Icon icon={X} size={16} />
             </button>
           </header>
           <div class="warm-offer">
@@ -305,14 +301,6 @@
   .empty {
     max-width: var(--measure);
     margin: 4rem auto;
-    color: var(--pencil);
-  }
-
-  .empty h2 {
-    font-family: var(--serif);
-    font-size: var(--step-3);
-    color: var(--ink);
-    margin-bottom: 0.5rem;
   }
 
   .previewing {
@@ -397,7 +385,6 @@
     text-wrap: balance;
   }
 
-
   .left-off {
     margin-top: 0.9rem;
     font-size: var(--step-0);
@@ -470,7 +457,7 @@
   .overview .chev {
     flex: none;
     color: var(--accent);
-    transition: rotate var(--quick) ease;
+    transition: rotate var(--quick) var(--ease-out);
   }
 
   .overview[open] .chev {
@@ -507,8 +494,6 @@
   .saved {
     margin-bottom: 2rem;
     padding: 0.85rem 1.1rem;
-    border-radius: var(--radius);
-    border: 1px solid var(--rule);
     border-left: 3px solid var(--accent);
   }
 
@@ -585,10 +570,7 @@
     gap: 0.6rem;
     margin: 1.5rem 0 1rem;
     padding: 1rem 1rem 1.1rem 1.35rem;
-    border: 1px solid var(--rule);
     border-left: 3px solid var(--marker);
-    border-radius: var(--radius);
-    background: var(--raised);
     font-size: var(--step-0);
     color: var(--ink-soft);
   }

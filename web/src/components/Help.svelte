@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { X } from 'lucide';
+  import Icon from './Icon.svelte';
   import { t, type MessageKey } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { spotlight, shown } from '../lib/spotlight';
@@ -49,6 +51,7 @@
 
   const keys: [string, MessageKey][] = [
     ['Shift Shift', 'Search this course'],
+    [/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl+K', 'Search this course'],
     ['c', 'Continue the lesson'],
     ['/', 'Ask a side question'],
     ['[', 'Previous section'],
@@ -77,6 +80,9 @@
 </script>
 
 <dialog bind:this={dialog} use:lightDismiss onclose={() => (app.helpOpen = false)} aria-labelledby="help-title">
+  <button class="btn btn-quiet btn-round dialog-close" onclick={() => (app.helpOpen = false)} aria-label={t("Close")}>
+    <Icon icon={X} size={16} />
+  </button>
   <header>
     <h2 id="help-title">{t('Help')}</h2>
     <p class="lead">{t('What you can do, from the whole app down to the section you are reading.')}</p>
@@ -112,8 +118,6 @@
       {/each}
     </dl>
   </details>
-
-  <button class="btn btn-small done" onclick={() => (app.helpOpen = false)}>{t('Done')}</button>
 </dialog>
 
 <style>
@@ -121,19 +125,11 @@
     width: min(58rem, calc(100vw - 2rem));
     max-height: calc(100vh - 3rem);
     padding: 1.5rem 1.6rem 1.25rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-l);
-    background: var(--sheet);
-    color: var(--ink);
-    box-shadow: var(--shadow);
-  }
-
-  dialog::backdrop {
-    background: rgb(17 20 27 / 0.35);
   }
 
   header {
     margin-bottom: 1.25rem;
+    padding-right: var(--control);
   }
 
   h2 {
@@ -231,10 +227,5 @@
     font-size: var(--step--2);
     font-weight: 400;
     text-align: center;
-  }
-
-  .done {
-    display: block;
-    margin: 1.25rem 0 0 auto;
   }
 </style>

@@ -36,7 +36,7 @@
           <button class="chat" aria-current={thread.id === studio.threadId ? 'true' : undefined} onclick={() => thread.id !== studio.threadId && void studio.open(thread.id)}>
             <span class="name">{studio.label(thread.id)}</span>
             {#if thread.running || studio.working.includes(thread.id)}
-              <span class="dot" title={t('Codex is working')} aria-label={t('Codex is working')}></span>
+              <span class="live-dot" title={t('Codex is working')} aria-label={t('Codex is working')}></span>
             {:else}
               <span class="when">{when(thread.updated_at)}</span>
             {/if}
@@ -84,7 +84,7 @@
   }
 
   li {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
   }
 
   .chat {
@@ -130,20 +130,5 @@
     font-size: var(--step--2);
     font-weight: 400;
     color: var(--pencil);
-  }
-
-  .dot {
-    flex: none;
-    width: 0.45rem;
-    height: 0.45rem;
-    border-radius: 50%;
-    background: var(--accent);
-    animation: pulse 1.2s ease-in-out infinite;
-  }
-
-  @keyframes pulse {
-    50% {
-      opacity: 0.3;
-    }
   }
 </style>

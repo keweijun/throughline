@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { LayoutGrid, CircleHelp, Settings, PanelLeftClose, Search, PanelLeftOpen } from 'lucide';
+  import { LayoutGrid, CircleHelp, Settings, PanelLeftClose, PanelLeftOpen } from 'lucide';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import type { LibraryCourse } from '../lib/types';
@@ -46,8 +46,6 @@
     }
   }
 
-  const studying = $derived(!!app.state && !app.libraryOpen);
-
   $effect(() => {
     if (!app.library) void app.loadLibrary(true);
   });
@@ -82,7 +80,11 @@
       data-tip={t('Expand the sidebar')}
     >
       <svg class="mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="7.5" fill="var(--logo)" /><path d="M6.5 9.2c3.4-1.5 6.6-1.5 9 0v15.6c-2.4-1.5-5.6-1.5-9 0z" fill="#fbfcfd" opacity=".78" /><path d="M16.5 9.2c2.4-1.5 5.6-1.5 9 0v15.6c-3.4-1.5-6.6-1.5-9 0z" fill="#fbfcfd" /><path d="M3.8 20.6c4.6 0 6.3-6.9 12.2-6.9s7.6 6.9 12.2 6.9" fill="none" stroke="var(--logo)" stroke-width="4.6" stroke-linecap="round" /><path d="M3.8 20.6c4.6 0 6.3-6.9 12.2-6.9s7.6 6.9 12.2 6.9" fill="none" stroke="var(--yellow)" stroke-width="2.5" stroke-linecap="round" /></svg>
-      {#if expanded}<span class="label brand-name">{t('Throughline')}</span><span class="collapse"><Icon icon={PanelLeftClose} /></span>{/if}
+      {#if !expanded}
+        <span class="expand"><Icon icon={PanelLeftOpen} /></span>
+      {:else}
+        <span class="label brand-name">{t('Throughline')}</span><span class="collapse"><Icon icon={PanelLeftClose} /></span>
+      {/if}
     </button>
 
     <button id="open-courses" class="row" class:rail-tool={!expanded} aria-current={app.libraryOpen ? 'page' : undefined} onclick={() => { if (app.phone && expanded) close(); app.showLibrary(); }} aria-label={t('All courses')} data-tip={expanded ? undefined : t('All courses')}>
@@ -90,19 +92,7 @@
       {#if expanded}<span class="label">{t('All courses')}</span>{/if}
     </button>
 
-    {#if studying}
-      <!-- Finding something in this course is a way of getting somewhere, so it sits with the other ways. -->
-      <button id="open-search" class="row" class:rail-tool={!expanded} onclick={() => (app.searchOpen = true)} data-tip={expanded ? undefined : t('Search this course (Shift Shift)')} aria-label={t('Search this course')}>
-        <span class="glyph"><Icon icon={Search} /></span>
-        {#if expanded}<span class="label">{t('Search this course')}</span>{/if}
-      </button>
-    {/if}
-
-    {#if !expanded && courses.length}
-      <button class="row rail-tool" onclick={switchCourse} aria-label={t('Switch course')} data-tip={t('Switch course')}>
-        <span class="glyph"><Icon icon={PanelLeftOpen} /></span>
-      </button>
-    {:else if courses.length}
+    {#if expanded && courses.length}
       <div class="rule" aria-hidden="true"></div>
       <input bind:this={search} type="search" placeholder={t('Find a course')} aria-label={t('Find a course')} bind:value={filter} />
       <ul class="course-list" aria-label={t('Courses')}>
@@ -142,7 +132,7 @@
     gap: 0.5rem;
     width: var(--sidebar);
     height: 100dvh;
-    padding: 0.65rem min(0.65rem, (var(--sidebar) - 2.75rem) / 2);
+    padding: 0.65rem min(0.65rem, (var(--sidebar) - var(--tool-size)) / 2);
     z-index: 29;
     color-scheme: dark;
     --accent: #c4d1fa;
@@ -151,14 +141,18 @@
     --pencil: #b3bdd6;
     --rule: #ffffff30;
     --accent-wash: #ffffff18;
+    --field-ring: 0 0 0 3px var(--accent-wash);
     background: var(--nav);
     transition: width var(--move) var(--ease-in-out);
   }
 
   .sidebar.expanded {
-    width: 16rem;
-    padding-inline: 0.65rem;
+    width: min(16rem, 100vw);
     overflow: hidden;
+  }
+
+  .expanded :is(input, .course-list) {
+    animation: enter-fade var(--settle) var(--ease-out);
   }
 
   .top,
@@ -182,10 +176,10 @@
     gap: 0.7rem;
     width: 100%;
     min-width: 0;
-    min-height: 2.7rem;
+    min-height: var(--tool-size);
     flex: none;
     outline-offset: -2px;
-    padding: 0 0.45rem;
+    padding: 0 calc((var(--tool-size) - 1.75rem) / 2);
     border: 0;
     border-radius: var(--radius);
     background: transparent;
@@ -209,12 +203,27 @@
   }
 
   .brand {
-    padding-inline: 0.3rem;
+    padding-inline: calc((var(--tool-size) - 2rem) / 2);
     margin-bottom: 1rem;
   }
 
-  .brand:hover {
-    background: transparent;
+  .expand {
+    position: absolute;
+    display: grid;
+    opacity: 0;
+  }
+
+  .expand,
+  .mark {
+    transition: opacity var(--quick) var(--ease-out);
+  }
+
+  .brand.rail-tool:is(:hover, :focus-visible) .expand {
+    opacity: 1;
+  }
+
+  .brand.rail-tool:is(:hover, :focus-visible) .mark {
+    opacity: 0;
   }
 
   .brand-name {
@@ -243,7 +252,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
   }
 
   .rule {
@@ -282,6 +291,10 @@
   }
 
   .sidebar:not(.expanded) .row {
+    align-self: start;
+    justify-self: start;
+    width: var(--tool-size);
+    border-radius: var(--radius-pill);
     justify-content: center;
     padding-inline: 0;
   }
@@ -323,9 +336,14 @@
   }
 
   @media (max-width: 56rem) {
-    .sidebar.expanded {
-      z-index: 32;
+    .sidebar {
       position: absolute;
+      left: 0;
+    }
+
+    .sidebar.expanded {
+      padding-inline: 0.65rem;
+      z-index: 32;
       box-shadow: var(--shadow);
     }
   }

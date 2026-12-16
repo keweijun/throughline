@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { X } from 'lucide';
   import { t } from '../lib/i18n.svelte';
   import { app, type PanelTab } from '../lib/store.svelte';
   import Questions from './Questions.svelte';
@@ -82,8 +84,8 @@
     onpointerdown={startResize}
     onkeydown={resizeByKey}
   ></div>
-  <button id="close-aux" class="btn btn-quiet close" onclick={() => (app.panelOpen = false)} aria-label={t("Close panel")} title={t("Close panel")}>
-    <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+  <button id="close-aux" class="btn btn-quiet btn-round close" onclick={() => (app.panelOpen = false)} aria-label={t("Close panel")} title={t("Close panel")}>
+    <Icon icon={X} size={16} />
   </button>
   <div class="body" class:fill={app.panelTab === 'source'} bind:this={body}>
     <div class="view docked" id="panel-questions" hidden={app.panelTab !== 'questions'}><Questions /></div>
@@ -150,14 +152,13 @@
     top: 0.7rem;
     right: 0.6rem;
     z-index: 2;
-    padding-inline: 0.45rem;
     background: var(--sheet);
     color: var(--pencil);
   }
 
   /* A view that comes into view fades in rather than replacing the last one in a blink. */
   .view:not([hidden]) {
-    animation: enter-fade var(--quick) ease;
+    animation: enter-fade var(--quick) var(--ease-out);
   }
 
   /* The views carry the vertical padding, so a sticky header or composer inside one sits flush with the panel's edge. */

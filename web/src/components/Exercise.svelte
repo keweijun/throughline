@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { Ellipsis, Pencil } from 'lucide';
   import { locale, t, diagnostic, type MessageKey } from '../lib/i18n.svelte';
   import { api } from '../lib/api';
   import { app } from '../lib/store.svelte';
@@ -183,7 +185,7 @@
   }
 </script>
 
-<article class="exercise" id="exercise-{task.id}" bind:this={article} class:solved aria-label={task.session_id ? t('Question {number}', { number: number ?? 0 }) : task.origin === 'review' ? (number ? t('Review question {number}', { number }) : t("Review question")) : task.origin === 'chapter_quiz' ? (number ? t('Quiz question {number}', { number }) : t("Quiz question")) : number ? t('Exercise {number}', { number }) : t("Exercise")}>
+<article class="exercise card" id="exercise-{task.id}" bind:this={article} class:solved aria-label={task.session_id ? t('Question {number}', { number: number ?? 0 }) : task.origin === 'review' ? (number ? t('Review question {number}', { number }) : t("Review question")) : task.origin === 'chapter_quiz' ? (number ? t('Quiz question {number}', { number }) : t("Quiz question")) : number ? t('Exercise {number}', { number }) : t("Exercise")}>
   <header>
     <span class="label">
       {#if task.origin === 'review'}
@@ -206,24 +208,24 @@
     </span>
     {#if noted.length}
       <button class="btn btn-quiet btn-small your-notes" onclick={() => app.showAnnotation(noted[0].id)}>
-        <span aria-hidden="true">✎</span> {noted.length === 1 ? t("1 note") : t("{count} notes", { count: noted.length })}
+        <span aria-hidden="true"><Icon icon={Pencil} size={12} /></span> {noted.length === 1 ? t("1 note") : t("{count} notes", { count: noted.length })}
       </button>
     {/if}
     {#if status}<span class="chip chip-{status.tone}">{status.label}</span>{/if}
     {#if composing && !working && (variantable || deferrable || skippable)}
       <span class="more" bind:this={more}>
         <button
-          class="btn btn-quiet btn-small more-button"
+          class="btn btn-quiet btn-small btn-round more-button"
           aria-haspopup="menu"
           aria-expanded={moreOpen}
           aria-label={t("More actions")}
           title={t("More actions")}
           onclick={() => (moreOpen = !moreOpen)}
         >
-          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="4.5" cy="10" r="1.5" fill="currentColor" /><circle cx="10" cy="10" r="1.5" fill="currentColor" /><circle cx="15.5" cy="10" r="1.5" fill="currentColor" /></svg>
+          <Icon icon={Ellipsis} size={16} />
         </button>
         {#if moreOpen}
-          <ul class="menu" role="menu" aria-label={t("More actions")} transition:pop={{ from: 'above' }}>
+          <ul class="menu action-menu popover" role="menu" aria-label={t("More actions")} transition:pop={{ from: 'above' }}>
             {#if variantable}
               <li role="none"><button role="menuitem" disabled={busy || writingExercises} onclick={() => ((moreOpen = false), act('variant'))}>{t("Another like this")}</button></li>
             {/if}
@@ -341,7 +343,7 @@
     </p>
   {:else}
     {#if failedJob}
-      <p class="problem">{t("The last request did not finish:")} {diagnostic(failedJob.error ?? latestTurn?.error ?? t("The response was interrupted. Please try again."))}</p>
+      <p class="problem error-message">{t("The last request did not finish:")} {diagnostic(failedJob.error ?? latestTurn?.error ?? t("The response was interrupted. Please try again."))}</p>
     {/if}
     {#if !composing && !asking}
       <div class="solved-row">
@@ -387,7 +389,7 @@
     {/if}
     {/if}
     {#if confirmSolution}
-      <div class="confirm" role="group" aria-label={t("Confirm full solution")}>
+      <div class="confirm confirmation" role="group" aria-label={t("Confirm full solution")}>
         <p>{t("After you see the solution, a correct answer to this exercise counts as solved with help, not on your own.")}</p>
         <div>
           <button class="btn btn-small" onclick={() => act('solution')}>{t("Show the solution")}</button>
@@ -395,7 +397,7 @@
         </div>
       </div>
     {:else if confirmSkip}
-      <div class="confirm" role="group" aria-label={t("Skip this exercise")}>
+      <div class="confirm confirmation" role="group" aria-label={t("Skip this exercise")}>
         <p>{t("A skipped exercise is closed: it is not counted as open and does not come back later. Why skip it?")}</p>
         <div>
           {#each Object.entries(skipReasons) as [reason, label]}
@@ -419,8 +421,6 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 0.85rem;
     padding: 1.25rem 1.35rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-l);
     background: var(--sheet);
   }
 
@@ -488,7 +488,7 @@
   }
 
   .parts {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem 1rem;
@@ -593,63 +593,8 @@
     margin-left: auto;
   }
 
-  .more-button {
-    padding-inline: 0.35rem;
-    color: var(--pencil);
-  }
-
-  .menu {
-    position: absolute;
-    top: calc(100% + 0.3rem);
-    right: 0;
-    z-index: 50;
-    display: grid;
-    min-width: 11rem;
-    margin: 0;
-    padding: 0.3rem;
-    list-style: none;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-l);
-    background: var(--sheet);
-    box-shadow: var(--shadow);
-  }
-
-  .menu button {
-    width: 100%;
-    padding: 0.4rem 0.6rem;
-    border: 0;
-    border-radius: var(--radius);
-    background: transparent;
-    color: var(--ink);
-    font: inherit;
-    font-size: var(--step--1);
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .menu button:hover:not(:disabled),
-  .menu button:focus-visible {
-    background: var(--accent-wash);
-  }
-
-  .menu button:disabled {
-    color: var(--pencil);
-    cursor: default;
-  }
-
   .solved-row {
     gap: 0.5rem;
-  }
-
-  .confirm {
-    animation: enter-rise var(--settle) var(--ease-out);
-    display: grid;
-    gap: 0.5rem;
-    padding: 0.75rem 0.9rem;
-    border-radius: var(--radius);
-    background: var(--caution-wash);
-    color: var(--ink);
-    font-size: var(--step-0);
   }
 
   .confirm div {
@@ -659,15 +604,9 @@
   }
 
   .note {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     font-size: var(--step--1);
     color: var(--pencil);
-  }
-
-  .problem {
-    animation: enter-rise var(--settle) var(--ease-out);
-    font-size: var(--step-0);
-    color: var(--danger);
   }
 
   .working {

@@ -37,8 +37,8 @@
       aria-keyshortcuts={view.key}
       onclick={() => toggle(view.tab)}
     >
-      <Icon icon={view.icon} size={21} />
-      {#if view.tab === 'questions' && openQuestions}<span class="count">{openQuestions}</span>{/if}
+      <Icon icon={view.icon} />
+      {#if view.tab === 'questions' && openQuestions}<span class="count badge">{openQuestions}</span>{/if}
     </button>
   {/each}
 </nav>
@@ -54,7 +54,7 @@
     gap: 0.75rem;
     width: var(--side-rail);
     padding: 1rem var(--inset);
-    --inset: min(0.5rem, (var(--side-rail) - 2.75rem) / 2);
+    --inset: min(0.5rem, (var(--side-rail) - var(--tool-size)) / 2);
     border-left: 1px solid var(--rule);
     background: var(--sheet);
   }
@@ -65,14 +65,12 @@
     place-items: center;
     padding: 0.6rem 0;
     border: 0;
-    border-radius: var(--radius);
+    border-radius: var(--radius-pill);
     background: transparent;
     color: var(--ink-soft);
-    height: 2.75rem;
+    width: var(--tool-size);
+    height: var(--tool-size);
     cursor: pointer;
-    transition:
-      color var(--quick) ease,
-      background-color var(--quick) ease;
   }
 
   .view:hover,
@@ -99,11 +97,9 @@
     right: 0;
     min-width: 1.1rem;
     padding: 0 0.3rem;
-    border-radius: var(--radius-pill);
+    justify-content: center;
     background: var(--marker);
     color: #2a2208;
-    font-size: var(--step--2);
-    font-weight: 600;
     line-height: 1.1rem;
     text-align: center;
   }

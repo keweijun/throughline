@@ -104,7 +104,7 @@
       {@render question(task)}
     {/each}
   {/each}
-  {#if stopped}<p class="problem">{t("The teacher's reply stopped before it finished. Ask again.")}</p>{/if}
+  {#if stopped}<p class="problem error-message">{t("The teacher's reply stopped before it finished. Ask again.")}</p>{/if}
 
   <!-- Sent empty, the box asks for more questions, or in a walkthrough goes on; with words, it asks about an answer or
        says what to go over next. -->
@@ -159,14 +159,6 @@
     color: var(--ink-soft);
   }
 
-  .badge {
-    padding: 0.05rem 0.45rem;
-    border-radius: var(--radius-pill);
-    background: var(--accent);
-    color: var(--accent-ink, white);
-    font-weight: 600;
-  }
-
   .note {
     margin: -0.5rem 0 0;
     font-size: var(--step-0);
@@ -175,11 +167,6 @@
 
   .status {
     font-size: var(--step--1);
-  }
-
-  .problem {
-    font-size: var(--step--1);
-    color: var(--danger, var(--accent));
   }
 
   /* The box stays at the foot of the window however long the session is, as Studio's does. */

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { Ellipsis, X } from 'lucide';
   import { onDestroy, onMount, untrack } from 'svelte';
   import { api } from '../lib/api';
   import { t, locale, diagnostic } from '../lib/i18n.svelte';
@@ -9,12 +11,11 @@
   import { studio } from '../lib/studio.svelte';
   import CourseImport from './CourseImport.svelte';
   import CourseShare from './CourseShare.svelte';
-  import { pop } from '../lib/motion';
+  import { duration, pop } from '../lib/motion';
   import InlineConfirm from './InlineConfirm.svelte';
   import CourseCover from './CourseCover.svelte';
   import { backdrop, BACKDROP } from '../lib/covers';
   import { fade } from 'svelte/transition';
-  import { prefersReducedMotion } from 'svelte/motion';
 
   let opening = $state<string | null>(null);
   let checks = $state<CodexCheck[]>([]);
@@ -351,7 +352,7 @@
           <li><strong>{what}</strong> {fix}</li>
         {/each}
       </ul>
-      <button class="btn btn-small" disabled={checking} onclick={() => loadChecks(true)}>{checking ? t('Checking…') : t('Check again')}</button>
+      <button class="btn btn-small" aria-busy={checking} disabled={checking} onclick={() => loadChecks(true)}>{checking ? t('Checking…') : t('Check again')}</button>
     </div>
   {/if}
 
@@ -362,11 +363,11 @@
          moves into that course's own Studio by itself. -->
     <section class="studio-part" aria-label={t('Studio')}>
       {#if starting}
-        <svg class="backdrop" viewBox="0 0 {BACKDROP.width} {BACKDROP.height}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" out:fade={{ duration: prefersReducedMotion.current ? 0 : 220 }}>
+        <svg class="backdrop" viewBox="0 0 {BACKDROP.width} {BACKDROP.height}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" out:fade={{ duration: duration('leave') }}>
           {#each backdrop() as mark}<path d={mark.d} class={mark.tone} />{/each}
         </svg>
       {/if}
-      <div class="frame" data-scroller>
+      <div class="frame card" data-scroller>
         <Studio scope="library">
           {#snippet after()}
             <p class="have">{t('Have a course file from someone?')} <button class="link" onclick={() => picker?.click()}>{t('Import a course')}</button></p>
@@ -376,13 +377,13 @@
     </section>
   {:else if !library && app.libraryError}
     <div class="load-failed" role="alert">
-      <p class="problem">{t('Your courses could not be loaded: {error}', { error: diagnostic(app.libraryError) })}</p>
+      <p class="problem error-message">{t('Your courses could not be loaded: {error}', { error: diagnostic(app.libraryError) })}</p>
       <button class="btn btn-small" onclick={() => app.retryLoad()}>{t('Try again')}</button>
     </div>
   {:else if !library}
-    <p class="muted" aria-busy="true">{t('Loading your courses…')}</p>
+    <p class="muted opening-line" aria-busy="true">{t('Loading your courses…')}</p>
   {:else if !library.courses.length && !library.trash?.length}
-    <div class="empty">
+    <div class="empty empty-state">
       <h2>{t('Create your first course')}</h2>
       <ol>
         <li>{t('Choose New course in Codex, or start any Codex chat with $throughline. A chat opens with the request typed in.')}</li>
@@ -396,20 +397,21 @@
       {@const active = course.path === library?.active}
       {@const ready = !course.error && !!course.concepts}
       {@const go = () => (active ? (app.libraryOpen = false) : void open(course))}
-      <li class="course" class:leading class:ready class:sharing={sharing === course.name} class:menu-open={menuFor === course.name} class:opening-line={opening === course.name}>
+      <li class="course" class:leading class:card={leading} class:ready class:sharing={sharing === course.name} class:menu-open={menuFor === course.name} class:opening-line={opening === course.name}>
         <div class="front"><CourseCover {course} large={leading} /></div>
         <div class="text">
           <div class="title-row">
             {#if renaming === course.name}
               <form class="rename" onsubmit={(event) => (event.preventDefault(), void rename(course))}>
                 <input
+                  type="text"
                   id="rename-{course.name}"
                   aria-label={t('Course title')}
                   bind:value={newTitle}
                   maxlength="200"
                   onkeydown={(event) => event.key === 'Escape' && (renaming = null)}
                 />
-                <button class="btn btn-small" type="submit" disabled={busy || !newTitle.trim()}>{t('Save')}</button>
+                <button class="btn btn-small" type="submit" aria-busy={busy} disabled={busy || !newTitle.trim()}>{t('Save')}</button>
                 <button class="btn btn-quiet btn-small" type="button" onclick={() => (renaming = null)}>{t('Cancel')}</button>
               </form>
             {:else if ready}
@@ -421,16 +423,16 @@
             <!-- Rarely used, so kept out of sight in a small menu (ADR 0022). -->
             <div class="more" data-menu={course.name}>
               <button
-                class="btn btn-quiet btn-small more-button"
+                class="btn btn-quiet btn-small btn-round more-button"
                 aria-haspopup="menu"
                 aria-expanded={menuFor === course.name}
                 aria-label={t('More actions for {course}', { course: label(course) })}
                 onclick={() => (menuFor = menuFor === course.name ? null : course.name)}
               >
-                <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="4.5" cy="10" r="1.5" fill="currentColor" /><circle cx="10" cy="10" r="1.5" fill="currentColor" /><circle cx="15.5" cy="10" r="1.5" fill="currentColor" /></svg>
+                <Icon icon={Ellipsis} size={16} />
               </button>
               {#if menuFor === course.name}
-                <ul class="card-menu" role="menu" transition:pop={{ from: 'above' }} aria-label={t('More actions for {course}', { course: label(course) })}>
+                <ul class="card-menu action-menu popover" role="menu" transition:pop={{ from: 'above' }} aria-label={t('More actions for {course}', { course: label(course) })}>
                   {#if !course.error && library?.root && studioHere}
                     <!-- Work on one course goes to that course's own Studio. -->
                     <li role="none"><button role="menuitem" onclick={() => ((menuFor = null), courseStudio(course.name, t('$throughline add these files to the course {course}: ', { course: course.name })))}>{t('Add files')}</button></li>
@@ -451,11 +453,11 @@
             </div>
           </div>
           {#if course.error}
-            <p class="problem">{t('This course could not be read: {error}', { error: course.error })}</p>
+            <p class="problem error-message">{t('This course could not be read: {error}', { error: course.error })}</p>
           {:else if course.studio === 'waiting'}
             <p class="status waiting"><span class="dot"></span>{t('Studio needs your answer')}</p>
           {:else if course.studio === 'working'}
-            <p class="status working"><span class="dot"></span>{t('Studio is working on it')}</p>
+            <p class="status working"><span class="live-dot"></span>{t('Studio is working on it')}</p>
           {:else if !course.concepts}
             <p class="status">
               {t('Route not built yet')}
@@ -476,7 +478,7 @@
             </div>
           {/if}
           {#if leading && ready}
-            <button class="btn btn-primary continue" disabled={opening !== null} onclick={go}>{opening === course.name ? t('Opening…') : t('Continue')}</button>
+            <button class="btn btn-primary continue" aria-busy={opening === course.name} disabled={opening !== null} onclick={go}>{opening === course.name ? t('Opening…') : t('Continue')}</button>
           {/if}
         </div>
         {#if deleting === course.name}
@@ -507,7 +509,7 @@
       <p class="done" role="status">
         <span>{done.kind === 'deleted' ? t('“{course}” is in the trash.', { course: done.title }) : t('“{course}” is archived.', { course: done.title })}</span>
         <button class="btn btn-quiet btn-small" disabled={busy} onclick={() => void undo()}>{t('Undo')}</button>
-        <button class="btn btn-quiet btn-small" aria-label={t('Dismiss')} title={t('Dismiss')} onclick={() => (done = null)}><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg></button>
+        <button class="btn btn-quiet btn-small btn-round" aria-label={t('Dismiss')} title={t('Dismiss')} onclick={() => (done = null)}><Icon icon={X} size={16} /></button>
       </p>
     {/if}
     <ul class="courses">
@@ -521,7 +523,7 @@
           <div class="text">
             <h2>{t('New course')}</h2>
             <p class="status" class:waiting={unfinished.waiting.length > 0} class:working={!unfinished.waiting.length}>
-              <span class="dot"></span>{unfinished.waiting.length ? t('Codex is waiting for your answer.') : t('Codex is making it.')}
+              <span class="dot" class:live-dot={!unfinished.waiting.length}></span>{unfinished.waiting.length ? t('Codex is waiting for your answer.') : t('Codex is making it.')}
               <!-- The whole card opens the chat. -->
               <button class="link open" onclick={() => (app.libraryView = 'new')}>{t('Open the chat')}</button>
             </p>
@@ -602,8 +604,6 @@
     /* Scrolling past the transcript's ends never carries on into the page, which would move the frame away. */
     overscroll-behavior: contain;
     padding: 1.1rem 1.1rem 0;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
     background: var(--sheet);
   }
 
@@ -662,7 +662,7 @@
 
   /* The frame's paper comes in as the chat begins. */
   .studio-part .frame {
-    transition: background-color 0.3s ease, border-color 0.3s ease;
+    transition: background-color var(--move) var(--ease-out), border-color var(--move) var(--ease-out);
   }
 
   /* Files held over the page are for the box, wherever they are let go. */
@@ -712,7 +712,7 @@
   /* A contour map behind the question, fading out all round, in the hand of the covers the courses will have. */
   .backdrop {
     /* The map comes up slowly behind the question, after it. */
-    animation: enter-fade 700ms ease 80ms backwards;
+    animation: enter-fade var(--settle) var(--ease-out) backwards;
     position: fixed;
     inset: var(--topbar) 0 0;
     width: 100%;
@@ -722,7 +722,6 @@
     mask-image: radial-gradient(ellipse 70% 75% at 50% 42%, transparent 34%, #000 62%, transparent 100%);
   }
 
-
   .picker {
     display: none;
   }
@@ -731,66 +730,6 @@
      confirmations and notices where the course is. */
   .more {
     position: relative;
-  }
-
-  .more-button {
-    padding-inline: 0.35rem;
-    color: var(--pencil);
-  }
-
-  .more-button:hover,
-  .more-button[aria-expanded='true'] {
-    color: var(--ink);
-  }
-
-  .card-menu {
-    position: absolute;
-    top: calc(100% + 0.3rem);
-    right: 0;
-    z-index: 50;
-    display: grid;
-    min-width: 11rem;
-    margin: 0;
-    padding: 0.3rem;
-    list-style: none;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-l);
-    background: var(--sheet);
-    box-shadow: var(--shadow);
-  }
-
-  .card-menu button {
-    width: 100%;
-    padding: 0.4rem 0.6rem;
-    border: 0;
-    border-radius: var(--radius);
-    background: transparent;
-    color: var(--ink);
-    font: inherit;
-    font-size: var(--step--1);
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .card-menu button:hover,
-  .card-menu button:focus-visible {
-    background: var(--accent-wash);
-  }
-
-  /* Where Studio cannot run, Add files opens a Codex chat; it reads as the menu's other items do. */
-  .card-menu :global(a.menu-link) {
-    display: block;
-    padding: 0.4rem 0.6rem;
-    border-radius: var(--radius);
-    color: var(--ink);
-    font-size: var(--step--1);
-    font-weight: 400;
-    white-space: nowrap;
-  }
-
-  .card-menu :global(a.menu-link:hover) {
-    background: var(--accent-wash);
-    text-decoration: none;
   }
 
   .card-menu .danger {
@@ -803,8 +742,7 @@
     color: var(--danger);
   }
 
-  .card-menu .danger button:hover,
-  .card-menu .danger button:focus-visible {
+  .card-menu .danger button:enabled:is(:hover, :focus-visible) {
     background: var(--danger-wash);
   }
 
@@ -820,10 +758,6 @@
     flex: 1 1 14rem;
     min-width: 0;
     padding: 0.3rem 0.55rem;
-    border: 1px solid var(--accent);
-    border-radius: var(--radius);
-    background: var(--raised);
-    color: var(--ink);
     font-family: var(--serif);
     font-size: var(--step-1);
     font-weight: 600;
@@ -851,7 +785,6 @@
   .course.sharing {
     border-color: var(--accent);
   }
-
 
   .done {
     animation: enter-rise var(--settle) var(--ease-out);
@@ -996,7 +929,7 @@
   }
 
   .course {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     position: relative;
     display: flex;
     flex-direction: column;
@@ -1026,8 +959,8 @@
     height: 8rem;
     overflow: hidden;
     border-radius: var(--radius-l);
-    box-shadow: 0 1px 2px var(--shadow-near);
-    transition: box-shadow var(--quick) ease;
+    box-shadow: var(--shadow-card);
+    transition: box-shadow var(--quick) var(--ease-out);
   }
 
   .course.ready:is(:hover, :focus-within) .front {
@@ -1104,7 +1037,7 @@
     z-index: 2;
     margin-top: -0.15rem;
     opacity: 0.68;
-    transition: opacity 0.15s ease;
+    transition: opacity var(--quick) var(--ease-out);
   }
 
   .course:hover .more,
@@ -1122,7 +1055,8 @@
     white-space: nowrap;
   }
 
-  .status .dot {
+  .status .dot,
+  .status .live-dot {
     display: inline-block;
     width: 0.45rem;
     height: 0.45rem;
@@ -1175,7 +1109,6 @@
     grid-column: 1 / -1;
     flex-flow: row wrap;
     background: var(--sheet);
-    border: 1px solid var(--rule);
     box-shadow: var(--shadow);
   }
 
@@ -1265,12 +1198,6 @@
     }
   }
 
-
-  .problem {
-    color: var(--danger);
-    font-size: var(--step--1);
-  }
-
   .load-failed {
     display: flex;
     flex-wrap: wrap;
@@ -1284,12 +1211,6 @@
 
   .empty {
     animation: enter-rise var(--settle) var(--ease-out);
-    display: grid;
-    justify-items: start;
-    gap: 0.9rem;
-    padding: 1.5rem 1.5rem 1.75rem;
-    border: 1px dashed var(--rule-strong);
-    border-radius: var(--radius-l);
   }
 
   .empty ol {
@@ -1342,6 +1263,6 @@
      Studio's box never moves under a learner already typing in it. */
   .studio-part,
   header > div {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
   }
 </style>

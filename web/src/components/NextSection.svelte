@@ -75,7 +75,7 @@
     {#if confirmMove && app.moveStops}
       <InlineConfirm message={app.moveStops} confirmLabel={t("Enter next section")} onconfirm={() => advance(true)} oncancel={() => (confirmMove = false)} />
     {:else}
-      <button class="btn" class:btn-primary={studied} disabled={busy || activeSupplement} onclick={() => advance()}>{t("Enter next section")}</button>
+      <button class="btn" class:btn-primary={studied} aria-busy={busy} disabled={busy || activeSupplement} onclick={() => advance()}>{t("Enter next section")}</button>
     {/if}
   </section>
 {:else if unbuilt}
@@ -124,7 +124,7 @@
   }
 
   .chapter-end {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     margin-top: 3rem;
   }
 

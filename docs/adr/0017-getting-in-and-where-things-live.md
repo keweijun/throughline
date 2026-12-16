@@ -70,11 +70,11 @@ The column scrolls on its own, however many chats and preferences there are, so 
 
 ### Navigation in the library and in a course
 
-The navy sidebar belongs to Throughline. It carries All courses, Search within the open course, the course switcher, Help and Settings. Widening it with the logo reveals names and a searchable list of course titles and current sections. The browser remembers the width. The narrow sidebar leaves courses out, since abbreviated titles need room and initials can repeat.
+The navy sidebar belongs to Throughline. It carries All courses, the course switcher, Help and Settings. Widening it with the logo reveals names and a searchable list of course titles and current sections. The browser remembers the width. The narrow sidebar leaves courses out, since abbreviated titles need room and initials can repeat.
 
 The bar above the workspace belongs to the open course. Selecting the course name opens the same list and focuses its filter. It matches the title, short name, current section or folder name. The list marks the open course and omits archived courses unless one is open. The library card's ⋯ menu holds whole-course actions (ADR 0022).
 
-**Studio · Learn · Review** stay centred in the course bar. A yellow bookmark on navy marks the current place. Keeping the bar above the workspace lets a learner open a source or question without shifting these controls or covering the first lines of a lesson. Learn and Studio keep their course columns against the same edge. A raised sheet separates the lesson from the route and tools.
+**Studio · Learn · Review** stay centred in the course bar. A soft ink tint marks the current place. Search sits at the right of the same bar because its results belong to this course. Keeping the bar above the workspace lets a learner open a source or question without shifting these controls or covering the first lines of a lesson. Learn and Studio keep their course columns against the same edge. A raised sheet separates the lesson from the route and tools.
 
 The right rail opens Questions, Source and Notes, in that order. Selecting the open view closes it. Both narrow rails give their icons accessible names and show tooltips on hover and keyboard focus.
 

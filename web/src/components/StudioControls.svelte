@@ -206,7 +206,7 @@
     overflow: hidden;
     padding: 0.1rem 0.5rem;
     border: 1px solid var(--rule);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: none;
     color: var(--pencil);
     font-size: var(--step--2);
@@ -241,7 +241,7 @@
     width: min(22rem, 80vw);
     padding: 0.6rem;
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     background: var(--sheet);
     box-shadow: var(--shadow);
     user-select: none;

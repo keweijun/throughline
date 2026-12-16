@@ -35,6 +35,7 @@
     tools,
     actions,
     submit = true,
+    mark = 'send',
     rows = 2,
     compact = false,
     completions,
@@ -76,6 +77,8 @@
     actions?: Snippet;
     /** False when `actions` holds the one button that stands where Send does, as Stop does while Codex works. */
     submit?: boolean;
+    /** The round button's sign: an arrow where the text goes to the teacher or Codex, a check where it stays with the learner (notes). Its name is submitLabel. */
+    mark?: 'send' | 'save';
     rows?: number;
     /** Empty and unfocused, the box rests as one line, its header and tools out of the way of what is listed above it. */
     compact?: boolean;
@@ -290,7 +293,13 @@
     {@render tools?.()}
     <span class="keys" id={hintId}>{t("Enter to send, Shift+Enter for a new line")}</span>
     {@render actions?.()}
-    {#if submit}<button class="btn btn-small btn-primary send" type="submit" disabled={!ready}>{submitLabel}</button>{/if}
+    {#if submit}
+      <button class="btn btn-small btn-primary btn-round send" type="submit" disabled={!ready} aria-label={submitLabel} title={submitLabel}>
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          {#if mark === 'save'}<path d="M4.5 10.5l3.5 3.5 7.5-8" />{:else}<path d="M10 15.5v-11M5.5 9 10 4.5 14.5 9" />{/if}
+        </svg>
+      </button>
+    {/if}
   </div>
 </form>
 
@@ -300,7 +309,7 @@
     display: grid;
     min-width: 0;
     border: 1px solid var(--rule-strong);
-    border-radius: calc(var(--radius) * 2);
+    border-radius: var(--radius-l);
     background: var(--raised);
     transition: border-color var(--quick) ease, box-shadow var(--quick) ease;
   }
@@ -450,7 +459,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem 0.35rem;
-    padding: 0.3rem 0.4rem 0.4rem 0.45rem;
+    padding: 0.3rem 0.5rem 0.5rem 0.5rem;
   }
 
   .icon {
@@ -461,7 +470,7 @@
     height: 1.9rem;
     padding: 0;
     border: 0;
-    border-radius: var(--radius);
+    border-radius: var(--radius-pill);
     background: none;
     color: var(--pencil);
     font-size: 1rem;

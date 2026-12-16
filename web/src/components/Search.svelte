@@ -238,7 +238,7 @@
     margin: 9vh auto auto;
     padding: 0;
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     background: var(--sheet);
     color: var(--ink);
     box-shadow: var(--shadow);
@@ -268,7 +268,7 @@
     gap: 0.35rem;
     padding: 0.25rem 0.65rem;
     border: 1px solid transparent;
-    border-radius: var(--radius);
+    border-radius: var(--radius-pill);
     background: none;
     color: var(--ink-soft);
     font: inherit;
@@ -416,7 +416,7 @@
     padding: 0 0.3rem;
     border: 1px solid var(--rule-strong);
     border-bottom-width: 2px;
-    border-radius: 4px;
+    border-radius: var(--radius-s);
     background: var(--raised);
     font-family: var(--mono);
     font-size: var(--step--2);

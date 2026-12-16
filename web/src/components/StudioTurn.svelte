@@ -331,7 +331,7 @@
     gap: 0.3rem;
     max-width: 92%;
     padding: 0.5rem 0.75rem;
-    border-radius: calc(var(--radius) * 2);
+    border-radius: var(--radius-l);
     background: var(--accent-wash);
     color: var(--ink);
     font-size: var(--step--1);
@@ -360,7 +360,7 @@
 
   .chip {
     padding: 0.02rem 0.3rem;
-    border-radius: 5px;
+    border-radius: var(--radius-s);
     background: var(--raised);
     color: var(--accent);
     font-family: var(--mono);
@@ -436,7 +436,7 @@
   .count {
     flex: none;
     padding: 0 0.35rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--raised);
     font-size: 0.7rem;
   }

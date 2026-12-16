@@ -114,7 +114,7 @@
       value={draft}
       onvalue={(value) => app.drafts.set(draftKey, value)}
       label={t("Message to the teacher")}
-      placeholder={walkthrough ? t("Ask about any of it, or say what to go over next") : t("Ask about an answer, or say what to drill next")}
+      placeholder={walkthrough ? t("Ask about any of it, or say what to go over next · send empty to go on") : t("Ask about an answer, or say what to drill next · send empty for more questions")}
       submitLabel={draft.trim() ? t("Send") : walkthrough ? t("Go on") : t("More questions")}
       allowEmpty
       disabled={busy || replying}
@@ -161,7 +161,7 @@
 
   .badge {
     padding: 0.05rem 0.45rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--accent);
     color: var(--accent-ink, white);
     font-weight: 600;

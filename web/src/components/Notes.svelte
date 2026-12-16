@@ -154,6 +154,7 @@
             label={t("Note")}
             placeholder={t("Write your note…")}
             submitLabel={t("Save")}
+            mark="save"
             onsubmit={() => void saveEdit(item)}
             header={editingNote}
             onclose={() => stopEditing(item)}
@@ -204,6 +205,7 @@
         label={quote ? t("Note on this passage") : t("Add a note to this section")}
         placeholder={quote ? t("Write your note on this passage…") : t("Add a note to this section…")}
         submitLabel={t("Add note")}
+        mark="save"
         onsubmit={add}
         header={target}
         quote={quote ? { text: quote.passage, source: quote.source?.label, id: 'note-selection' } : null}
@@ -223,7 +225,7 @@
     padding: 0.6rem 0.7rem;
     border: 1px solid var(--rule);
     border-left: 3px solid var(--mine);
-    border-radius: var(--radius);
+    border-radius: var(--radius-l);
     background: var(--raised);
   }
 

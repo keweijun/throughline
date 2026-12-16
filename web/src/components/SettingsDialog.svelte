@@ -583,7 +583,7 @@
     height: min(38rem, calc(100vh - 4rem));
     padding: 0;
     border: 1px solid var(--rule);
-    border-radius: 12px;
+    border-radius: var(--radius-l);
     background: var(--sheet);
     color: var(--ink);
     box-shadow: var(--shadow);
@@ -635,7 +635,7 @@
     gap: 0.6rem;
     padding: 0.35rem 0.5rem 0.35rem 0.35rem;
     border: 1px solid transparent;
-    border-radius: 8px;
+    border-radius: var(--radius);
     background: none;
     color: var(--ink-soft);
     font: inherit;
@@ -654,7 +654,7 @@
     flex: none;
     width: 1.75rem;
     height: 1.75rem;
-    border-radius: 7px;
+    border-radius: var(--radius);
     color: var(--pencil);
     transition:
       background-color var(--quick) var(--ease-out),
@@ -669,7 +669,7 @@
   .tag {
     margin-inline-start: auto;
     padding: 0.05rem 0.45rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--accent-wash);
     color: var(--accent);
     font-size: var(--step--2);
@@ -799,7 +799,7 @@
 
   .pane :global(.card) {
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     background: var(--raised);
   }
 
@@ -849,7 +849,7 @@
   .progress {
     grid-column: 1 / -1;
     height: 0.375rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--rule);
     overflow: hidden;
   }
@@ -875,7 +875,7 @@
     width: 2.5rem;
     height: 1.4rem;
     margin: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--rule-strong);
     cursor: pointer;
     transition: background var(--quick) var(--ease-out);
@@ -914,7 +914,7 @@
     gap: 0.5rem;
     padding: 0.625rem;
     border: 1px solid var(--rule);
-    border-radius: 8px;
+    border-radius: var(--radius);
     background: var(--sheet);
     color: var(--ink-soft);
     font-size: var(--step--1);

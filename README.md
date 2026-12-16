@@ -83,7 +83,7 @@ Later courses work the same way: **New course** in the library, or `$throughline
 
 ## How it works
 
-Each course has three places, side by side at the top of the page: **Studio · Learn · Review**. The sidebar on the left lists your courses and holds All courses, Search, Help and Settings; the rail on the right opens Questions, Source and Notes beside what you read.
+The course bar keeps **Studio · Learn · Review** in view. A yellow bookmark marks where you are. Select the course name or widen the navy sidebar to find another course. The sidebar also holds All courses, Search, Help and Settings. The rail on the right opens Questions, Source and Notes beside what you read.
 
 - **Studio** is Codex working on your course. Ask it to add a problem set, rebuild a chapter, check pages, teach a chapter more rigorously, or make you a mock exam or a formula sheet; attach or drop files, mention them with `@`, and approve what Codex asks. You can keep studying while it works: a notice beside the three places says when Studio needs you. Beside the chat stand the course's cover and goal, a strip of its chapters filled as you study, your Studio chats, and **How you're taught**: the preferences the teacher follows. Tell Studio how you like to be taught, and it is remembered for the course.
 - **Learn** is where lessons, questions and practice happen. They run Codex in the background, so you never need Codex open to study.

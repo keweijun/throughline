@@ -18,7 +18,7 @@ done
 kill %1 %2
 ```
 
-`shots.mjs` opens the course, takes the library, Learn at *Adding amplitudes*, the cited page in the reader, the side question, Studio and Review, at 1440×900 and twice the pixel density, and asks Studio for the formula sheet again, since `studio.py` keeps chats only while it runs. Look at every image before committing it: a change to the interface can move what a step clicks.
+`shots.mjs` opens the course, takes the library, Learn at *Adding amplitudes*, the side question at the default panel width, the cited page in the wider reader, Studio and Review, at 1440×900 and twice the pixel density, and asks Studio for the formula sheet again, since `studio.py` keeps chats only while it runs. Look at every image before committing it: a change to the interface can move what a step clicks.
 
 ## Pieces
 

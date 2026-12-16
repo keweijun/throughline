@@ -62,20 +62,21 @@ The places choose what fills the reading column; the side panel accompanies it. 
 
 **The Studio place** is the course-level place, labelled **Studio**, the first of the course's three places. The route rail steps aside for it, since its strip of chapters shows the route. It has no tabs. Studio stands in a frame from just under the three places to just above the window's foot, at most 46rem wide, since a chat needs height to read back its history, questions and work, not width. Beside it, a column, as Codex lists its threads beside a chat:
 
-1. **The course**: its title, its goal, a strip of its chapters, each as wide as its sections and filled as they are studied (each opens its chapter page), and which chapter the learner is in. A course of one chapter shows no chapter line, since the title already names it.
+1. **The course**: its cover, its goal, a strip of its chapters, each as wide as its sections and filled as they are studied (each opens its chapter page), and which chapter the learner is in. A course of one chapter shows no chapter line, since the title already names it.
 2. **Chats**: this course's Studio threads, most recent first.
 3. **How you're taught**: the confirmed preferences in course memory. Each has a × to delete it, confirmed beside it, since the teacher does not add a deleted one back; changing one is asked of Studio, as adding one is. They are added where they come up: a preference the teacher suggests is asked inline, right after what suggested it, and a lasting requirement told to Studio is recorded by it. A Memory tab with its own writing box came first; it duplicated Studio (ADR 0010).
 
 The column scrolls on its own, however many chats and preferences there are, so the page never scrolls. Where Studio and the column no longer fit side by side, such as with a document open beside Studio, the column folds away, as Codex hides its list of threads, and Studio's own chats menu comes back above the transcript. `d` opens Studio with the caret in its box. The learner profile joins the column when it can be shown and corrected (#73).
 
-### Desktop design experiment
+### Navigation in the library and in a course
 
-The two prototypes share one navigation model. The left sidebar holds All courses, Search within the open course, Help and Settings. The logo expands it to show course titles and current sections. A filter matches titles, short names and current sections. The open course is marked, and archived courses stay out of the list unless one is open. The browser remembers the sidebar width separately for each design. The rail on the right opens Questions, Source and Notes, in that order. Selecting the open view closes it.
+The navy sidebar belongs to Throughline. It carries All courses, Search within the open course, the course switcher, Help and Settings. Widening it with the logo reveals names and a searchable list of course titles and current sections. The browser remembers the width. The narrow sidebar leaves courses out, since abbreviated titles need room and initials can repeat.
 
-- **Folio** (`?design=folio`, the default) gives the sidebar enough width to use each subject's short name directly. Its course route and reading sheet sit beside each other. The switch for Studio, Learn and Review floats above the page, tracking the space left when a panel opens. The rail labels its tools.
-- **Relay** (`?design=relay`) keeps the name of the course and the three places in a stationary row. Selecting the name or the switcher in the narrow sidebar reveals the course list. The course column stays in the same position across Studio and Learn. The rail shows tool names and shortcuts on hover and keyboard focus.
+The bar above the workspace belongs to the open course. Selecting the course name opens the same list and focuses its filter. It matches the title, short name, current section or folder name. The list marks the open course and omits archived courses unless one is open. The library card's ⋯ menu holds whole-course actions (ADR 0022).
 
-The choice lasts for the tab, including reloads to open another course. The designs test the cost of a permanent course list against a second action to switch courses. They also test whether floating navigation or fixed tabs work better when reading beside a source. In both, the library card's ⋯ is the one place for whole-course actions (ADR 0022).
+**Studio · Learn · Review** stay centred in the course bar. A yellow bookmark on navy marks the current place. Keeping the bar above the workspace lets a learner open a source or question without shifting these controls or covering the first lines of a lesson. Learn and Studio keep their course columns against the same edge. A raised sheet separates the lesson from the route and tools.
+
+The right rail opens Questions, Source and Notes, in that order. Selecting the open view closes it. Both narrow rails give their icons accessible names and show tooltips on hover and keyboard focus.
 
 Review stays one of the three places rather than a part of Studio: it is studying, used often. A plain course button, and before it a course title that opened the page, were tried first; learners did not read a title as something to click, and "Courses" beside a course's name (课程 beside 物理化学) read as two names for the same thing.
 

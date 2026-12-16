@@ -1,12 +1,11 @@
 <script lang="ts">
   import { ChevronsUpDown } from 'lucide';
-  import { relay } from '../lib/design';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { studio } from '../lib/studio.svelte';
 
-  let { toggleSidebar }: { toggleSidebar: () => void } = $props();
+  let { expanded, switchCourse }: { expanded: boolean; switchCourse: () => void } = $props();
   const studying = $derived(!!app.state && !app.libraryOpen);
   // Whether Codex is already busy in this course's Studio, say in a chat left running before a reload; asking does not
   // start Codex. Events keep it current from then on.
@@ -27,32 +26,29 @@
   const review = $derived(app.state?.review);
 </script>
 
-<!-- No bar: the course's places and any notice float over the page, which scrolls under them. The ways around the app
-     are in the sidebar on the left; what accompanies the reading is in the rail on the right. -->
-<header class="topbar" class:studying class:beside-panel={studying && app.panelShown}>
+<header class="topbar" class:studying>
   <div class="start">
-  {#if studying}
-  {#if relay}
-    <button class="switch" title={t('Switch course')} onclick={toggleSidebar}>
-      <span>{app.state?.course.title}</span><Icon icon={ChevronsUpDown} size={16} />
-    </button>
-  {/if}
-  <button
-    class="btn btn-quiet menu"
-    aria-label={t("Course contents")}
-    aria-expanded={app.routeOpen}
-    aria-controls="route"
-    onclick={() => (app.routeOpen = !app.routeOpen)}
-  >
-    <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
-  </button>
-  {/if}
-
+    {#if studying}
+      <button id="switch-course" class="switch" title={t('Switch course')} aria-expanded={expanded} aria-controls="app-sidebar" onclick={switchCourse}>
+        <span>{app.state?.course.title}</span><Icon icon={ChevronsUpDown} size={16} />
+      </button>
+    {/if}
+    {#if studying && place === 'study'}
+      <button
+        class="btn btn-quiet menu"
+        aria-label={t("Course contents")}
+        aria-expanded={app.routeOpen}
+        aria-controls="route"
+        onclick={() => (app.routeOpen = !app.routeOpen)}
+      >
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
+      </button>
+      {/if}
   </div>
 
   {#if studying}
     <!-- The three places of one course, centred in the bar; the one you are in is always marked, so the way back is always the same. -->
-    <div class="places" data-place={place} role="group" aria-label={t("This course")}>
+    <div class="places" role="group" aria-label={t("This course")}>
       <button
         id="open-course"
         class="place" aria-label={t("Studio")}
@@ -131,111 +127,101 @@
 
 <style>
   .topbar {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: var(--side-rail, 0px);
-    z-index: 40;
-    /* Three columns of equal sides, so the course's places sit in the middle whatever the sides hold. */
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    gap: 1.25rem;
-    height: 3.5rem;
-    padding: 0 clamp(0.75rem, 2vw, 1.5rem);
-    pointer-events: none;
-    transition: right var(--move) var(--ease-in-out);
+    flex: none;
+    gap: 1rem;
+    height: var(--topbar);
+    padding-inline: 1.25rem;
+    z-index: 30;
   }
 
-  /* The places belong to the reading area: with the side panel open, docked or over the page, they centre on what is
-     left of it and move aside as the panel slides in, rather than standing over the panel. */
-  .topbar.beside-panel {
-    right: calc(var(--side-rail, 0px) + min(var(--panel), 100vw - var(--side-rail, 0px)));
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .topbar {
-      transition: none;
-    }
-  }
-
-  .topbar .places,
-  .topbar .menu,
-  .actions > :global(*) {
-    pointer-events: auto;
-  }
-
-  /* Around the places, the page softens and blurs away, so the pill sits on clear ground rather than in the text. */
-  .topbar.studying::before {
-    content: '';
-    position: absolute;
-    top: -1rem;
-    left: 50%;
-    width: 36rem;
-    max-width: 100%;
-    height: 5.75rem;
-    translate: -50% 0;
-    background: color-mix(in srgb, var(--ground) 72%, transparent);
-    backdrop-filter: blur(6px);
-    mask-image: radial-gradient(closest-side, #000 45%, transparent);
+  .topbar.studying {
+    border-bottom: 1px solid var(--rule);
+    background: var(--sheet);
   }
 
   .start {
-    grid-column: 1;
     display: flex;
     align-items: center;
     min-width: 0;
+  }
+
+  .switch {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    padding: 0.5rem;
+    background: none;
+    border: 0;
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  .switch span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .switch :global(svg) {
+    flex: none;
+    color: var(--pencil);
   }
 
   .menu {
     display: none;
   }
 
-  /* The places float: a raised pill casting a shadow over whatever passes under it. */
+  /* Keep the places centred in the course, even when a panel opens or a notice arrives. */
   .places {
-    grid-column: 2;
-    display: flex;
-    gap: 2px;
-    padding: 4px;
-    border: 1px solid color-mix(in srgb, var(--rule) 75%, transparent);
-    border-radius: var(--radius-pill);
-    background: color-mix(in srgb, var(--raised) 94%, transparent);
-    backdrop-filter: blur(12px);
-    box-shadow:
-      0 1px 2px var(--shadow-near),
-      0 6px 16px var(--shadow-far),
-      0 14px 36px var(--shadow-far);
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 0.25rem;
   }
 
   .place {
     display: inline-flex;
+    justify-content: center;
     align-items: center;
-    gap: 0.35rem;
-    min-height: 2rem;
-    padding: 0.25rem 0.9rem;
+    gap: 0.45rem;
+    min-height: 2.4rem;
+    padding: 0.35rem 1.25rem;
     border: 0;
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-s);
     background: transparent;
-    color: var(--accent);
-    font: inherit;
+    color: var(--pencil);
     font-size: var(--step-0);
-    font-weight: 500;
-    line-height: 1.2;
+    font-weight: 550;
     cursor: pointer;
-    transition:
-      color var(--quick) ease,
-      background-color var(--quick) ease,
-      box-shadow var(--quick) ease;
   }
 
+  .switch:hover,
   .place:hover {
     background: var(--accent-wash);
+    color: var(--accent);
   }
 
-  .place[aria-current='page'] {
-    background: var(--accent);
-    color: var(--on-accent);
-    font-weight: 600;
+  /* The open place carries a ribbon in the colour of the line on the book. */
+  .place[aria-current] {
+    background: #24366e;
+    color: white;
+    font-weight: 650;
+  }
+
+  .place[aria-current]::before {
+    content: '';
+    width: 0.62rem;
+    height: 1rem;
+    background: #f0d25c;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
   }
 
   .dot {
@@ -246,11 +232,10 @@
     background: var(--marker);
   }
 
-  /* Notices sit just after the places, on the halo, so they never reach the side panel's heading. Above the halo. */
   .actions {
     position: relative;
     grid-column: 3;
-    justify-self: start;
+    justify-self: end;
     display: flex;
     align-items: center;
     gap: 0.25rem;
@@ -329,7 +314,17 @@
     }
 
     .topbar {
-      gap: 0.5rem;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      padding-inline: 0.25rem;
+      gap: 0.25rem;
+    }
+
+    .place[aria-current]::before {
+      display: none;
+    }
+
+    .place {
+      padding-inline: 0.65rem;
     }
   }
 

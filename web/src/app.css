@@ -40,12 +40,12 @@
      default applies as before. */
   --serif: 'Source Serif 4 Variable', 'Source Serif Pro', 'Noto Serif SC', 'Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC',
     'STSong', Georgia, 'Times New Roman', serif;
-  --sans: 'IBM Plex Sans', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC',
+  --sans: 'DM Sans Variable', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC',
     'Source Han Sans SC', system-ui, -apple-system, sans-serif;
   --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
   --step--2: 0.75rem;
-  --step--1: 0.8125rem;
+  --step--1: 0.84375rem;
   --step-0: 0.9375rem;
   --step-1: 1.125rem;
   --step-2: 1.375rem;
@@ -53,15 +53,18 @@
   --step-4: 2.25rem;
   --reading: 1.125rem;
 
-  /* Corners say what a thing is, and a corner is never rounder than the corner around it. What you press is a capsule,
-     or a circle when it holds only an icon. Frames that hold things (cards, menus, dialogs, the writing box) share the
+  /* Corners say what a thing is, and a corner is never rounder than the corner around it. Frames that hold things (cards, menus, dialogs, the writing box) share the
      large radius; blocks, rows and plain fields inside them the middle one; small marks in text the small one. */
   --radius-s: 4px;
   --radius: 8px;
   --radius-l: 12px;
   --radius-pill: 999px;
-  --topbar: 3.5rem;
-  --rail: 18rem;
+  --nav: light-dark(#1b2850, #0c1019);
+  --logo: #2f4486;
+  --sidebar: 4rem;
+  --side-rail: 3.75rem;
+  --topbar: 3.875rem;
+  --rail: 19rem;
   --rail-folded: 3.5rem;
   --panel: 25rem;
   --measure: 40rem;
@@ -214,11 +217,11 @@ a {
   min-height: 2.25rem;
   padding: 0.4rem 0.9rem;
   border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius);
   background: var(--raised);
   color: var(--ink);
   font-size: var(--step-0);
-  font-weight: 500;
+  font-weight: 570;
   line-height: 1.2;
   cursor: pointer;
   text-decoration: none;
@@ -642,11 +645,35 @@ summary:focus-visible {
   }
 }
 
+/* Both rails name their tools on hover and keyboard focus. */
+.rail-tool {
+  position: relative;
+}
+
+.rail-tool:is(:hover, :focus-visible)::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: calc(100% + 1rem);
+  background: var(--ink);
+  color: var(--ground);
+  font: 500 var(--step--1)/1.4 var(--sans);
+  padding: 0.35rem 0.65rem;
+  white-space: pre;
+  border-radius: var(--radius-s);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+
+#panel-rail .rail-tool::after {
+  inset-inline: auto calc(100% + 1rem);
+}
+
 /* Long-form reading text. */
 .prose {
   font-family: var(--serif);
   font-size: var(--reading);
-  line-height: 1.72;
+  line-height: 1.68;
   color: var(--ink);
   overflow-wrap: anywhere;
   font-variant-numeric: oldstyle-nums;
@@ -672,7 +699,8 @@ summary:focus-visible {
 }
 
 .prose h2 {
-  font-size: var(--step-2);
+  letter-spacing: -0.02em;
+  font-size: 1.4em;
 }
 
 .prose h3 {
@@ -980,7 +1008,13 @@ summary:focus-visible {
   font-variant-numeric: lining-nums;
 }
 
-.citation:hover {
+.citation:not(.citation-missing) {
+  background: var(--accent-wash);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.citation:not(.citation-missing):hover {
   border-color: var(--accent);
 }
 
@@ -1035,10 +1069,10 @@ button.file-link:hover {
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-in: cubic-bezier(0.5, 0, 0.75, 0.2);
   --ease-in-out: cubic-bezier(0.45, 0, 0.2, 1);
-  --quick: 0.14s;
-  --settle: 0.22s;
+  --quick: 0.1s;
+  --settle: 0.16s;
   --leave: 0.15s;
-  --move: 0.28s;
+  --move: 0.2s;
 }
 
 button,
@@ -1100,7 +1134,7 @@ textarea {
 /* A page arrives the same way whichever page it is: a section, a chapter, review. Studio holds its
    writing box, which takes the caret as the page opens, so it fades in rather than moving under the learner. */
 #main > .page {
-  animation: enter-rise var(--settle) var(--ease-out);
+  animation: enter-fade var(--settle) var(--ease-out);
 }
 
 #main > .page.still {
@@ -1238,8 +1272,8 @@ dialog[open]::backdrop {
 }
 
 .panel-bar h2 {
-  font-size: var(--step-1);
-  font-weight: 600;
+  font: 600 1.4rem/1.25 var(--serif);
+  letter-spacing: -0.02em;
 }
 
 .panel-tools {

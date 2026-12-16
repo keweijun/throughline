@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { relay } from "../lib/design";
   import { fold } from '../lib/motion';
   import { t, diagnostic } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -150,7 +149,7 @@
   <div class="full" bind:this={full}>
     <div class="head">
       <!-- With no bar above the page, the route is headed by the course it belongs to. -->
-      <h2>{relay ? t('Course route') : app.state?.course.title ?? t('Route')}</h2>
+      <h2>{t('Course route')}</h2>
       {#if foldable}
         <button
           class="fold"
@@ -233,13 +232,15 @@
   .rail {
     --gutter: 1.75rem;
     --capsule: 2.25rem;
-    --marker-ground: var(--ground);
-    --top: 2.5rem;
+    --marker-ground: var(--sheet);
+    --top: 1.7rem;
     position: sticky;
     top: 0;
-    max-height: calc(100dvh - var(--topbar));
+    height: calc(100dvh - var(--topbar));
     overflow-y: auto;
-    padding: var(--top) 0.75rem 2rem clamp(0.75rem, 2vw, 1.5rem);
+    padding: var(--top) 1.1rem 2rem;
+    background: var(--sheet);
+    border-right: 1px solid var(--rule);
   }
 
   /* Unfolding brings the labels back in rather than snapping them. */
@@ -257,7 +258,7 @@
     justify-content: space-between;
     gap: 0.5rem;
     margin: calc(-1 * var(--top)) 0 0.75rem;
-    padding: var(--top) 0 0.4rem var(--gutter);
+    padding: var(--top) 0 0.4rem 0.45rem;
     background: var(--marker-ground);
   }
 
@@ -272,14 +273,14 @@
   .progress {
     display: grid;
     gap: 0.35rem;
-    margin: -0.35rem 0.55rem 1rem var(--gutter);
+    margin: -0.35rem 0.45rem 1.5rem;
     font-size: var(--step--1);
     color: var(--pencil);
     font-variant-numeric: tabular-nums;
   }
 
   .track {
-    height: 3px;
+    height: 5px;
     border-radius: 2px;
     background: var(--rule);
     overflow: hidden;
@@ -414,7 +415,7 @@
 
   .entry {
     display: grid;
-    gap: 0.1rem;
+    gap: 0.22rem;
     min-width: 0;
     padding: 0.4rem 0.55rem;
     border: 0;
@@ -446,14 +447,14 @@
 
   .current .name {
     font-weight: 600;
-    color: var(--ink);
+    color: var(--accent);
   }
 
   .meta {
     display: flex;
     flex-wrap: wrap;
     gap: 0 0.6rem;
-    font-size: var(--step--1);
+    font-size: var(--step--2);
     color: var(--pencil);
   }
 
@@ -508,8 +509,8 @@
     z-index: 20;
     display: flex;
     width: var(--rail-folded);
-    height: calc(100dvh - var(--topbar));
-    max-height: none;
+    background: transparent;
+    border: none;
     overflow: visible;
     padding: 0;
     pointer-events: none;
@@ -517,7 +518,6 @@
 
   /* Hidden, the card takes no pointer; while it fades out it still does, so the pointer can reach it across the gap. */
   .rail.folded .full {
-    --marker-ground: var(--sheet);
     --top: 1.25rem;
     position: absolute;
     top: 0;
@@ -573,17 +573,13 @@
 
   @media (max-width: 56rem) {
     .rail {
-      --marker-ground: var(--sheet);
       position: fixed;
       top: var(--topbar);
       bottom: 0;
       left: 0;
       z-index: 35;
       width: min(20rem, 86vw);
-      max-height: none;
       --top: 1.5rem;
-      background: var(--sheet);
-      border-right: 1px solid var(--rule);
       box-shadow: var(--shadow);
       transform: translateX(-102%);
       visibility: hidden;

@@ -966,7 +966,8 @@
 
   h1 {
     font-family: var(--serif);
-    font-size: var(--step-3);
+    font-size: 2.5rem;
+    letter-spacing: -0.04em;
     font-weight: 600;
   }
 
@@ -986,43 +987,25 @@
      one line; the whole card opens the course, and what is rarely needed waits in its menu. */
   .courses {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
     grid-auto-flow: row dense;
-    gap: 0.9rem;
+    gap: 1.25rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
   .course {
-    animation: enter-rise var(--settle) var(--ease-out) backwards;
+    animation: enter-fade var(--settle) ease;
     position: relative;
     display: flex;
     flex-direction: column;
     min-width: 0;
-    border: 1px solid var(--rule);
     border-radius: var(--radius-l);
-    background: var(--sheet);
-    transition: border-color 0.15s ease, box-shadow 0.15s ease, translate 0.15s ease;
   }
 
-  .course:nth-child(2) {
-    animation-delay: 40ms;
-  }
-
-  .course:nth-child(3) {
-    animation-delay: 80ms;
-  }
-
-  .course:nth-child(n + 4) {
-    animation-delay: 120ms;
-  }
-
-  .course.ready:hover,
-  .course.ready:focus-within,
-  .course.menu-open {
-    border-color: var(--rule-strong);
-    box-shadow: var(--shadow);
+  .course:hover .open {
+    color: var(--accent);
   }
 
   .course.menu-open {
@@ -1034,16 +1017,21 @@
   }
 
   .front {
-    height: 7rem;
+    height: 8rem;
     overflow: hidden;
-    border-bottom: 1px solid var(--rule);
-    border-radius: calc(var(--radius-l) - 1px) calc(var(--radius-l) - 1px) 0 0;
+    border-radius: var(--radius-l);
+    box-shadow: 0 1px 2px var(--shadow-near);
+    transition: box-shadow var(--quick) ease;
+  }
+
+  .course.ready:is(:hover, :focus-within) .front {
+    box-shadow: var(--shadow);
   }
 
   .text {
     display: grid;
     gap: 0.15rem;
-    padding: 0.8rem 0.6rem 0.9rem 1.1rem;
+    padding: 0.8rem 0.15rem 0.2rem;
   }
 
   .title-row {
@@ -1109,7 +1097,7 @@
   .more {
     z-index: 2;
     margin-top: -0.15rem;
-    opacity: 0;
+    opacity: 0.68;
     transition: opacity 0.15s ease;
   }
 
@@ -1180,11 +1168,13 @@
   .course.leading {
     grid-column: 1 / -1;
     flex-flow: row wrap;
+    background: var(--sheet);
+    border: 1px solid var(--rule);
     box-shadow: var(--shadow);
   }
 
   .leading .front {
-    flex: 0 0 42%;
+    flex: 0 0 46%;
     height: auto;
     min-height: 10.5rem;
     border-right: 1px solid var(--rule);
@@ -1201,7 +1191,8 @@
   }
 
   .leading h2 {
-    font-size: var(--step-2);
+    font-size: 1.8rem;
+    letter-spacing: -0.025em;
   }
 
   .leading .status {
@@ -1244,8 +1235,8 @@
   .course.unfinished {
     justify-content: center;
     min-height: 7rem;
-    border-style: dashed;
-    border-color: var(--rule-strong);
+    padding: 1rem;
+    border: 1px dashed var(--rule-strong);
     background: transparent;
   }
 

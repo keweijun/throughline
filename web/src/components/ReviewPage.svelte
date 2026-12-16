@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { relay } from '../lib/design';
   import { passage } from '../lib/passage.svelte';
   import { t, type MessageKey } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -212,7 +211,6 @@
           </svg>
         </div>
         <header class="home-head">
-          {#if !relay}<p class="subject">{app.state?.course.title}</p>{/if}
           <h2 class="question" id="drill-title">{t("What shall we")} <mark class="swipe">{t("go over?")}</mark></h2>
         </header>
         <Composer
@@ -578,9 +576,9 @@
     isolation: isolate;
     display: grid;
     gap: 1rem;
-    max-width: 46rem;
+    max-width: 51rem;
     margin-inline: auto;
-    padding: clamp(1rem, 7vh, 4rem) 0 2rem;
+    padding: 2rem 0;
   }
 
   /* The course's lines across the top of the page, as New course has its own, fading out on every side. */
@@ -645,7 +643,8 @@
 
   .question {
     font-family: var(--serif);
-    font-size: var(--step-3);
+    font-size: 2.45rem;
+    letter-spacing: -0.035em;
     font-weight: 600;
     line-height: 1.2;
     text-align: center;
@@ -777,8 +776,8 @@
     align-content: start;
     gap: 0.4rem;
     width: 100%;
-    height: 7.5rem;
-    padding: 0.8rem 1rem 0.75rem;
+    height: 10rem;
+    padding: 1rem;
     border: 1px solid var(--rule);
     border-radius: var(--radius);
     background: var(--raised);
@@ -794,11 +793,10 @@
   }
 
   .tile-name {
-    overflow: hidden;
-    font-size: var(--step-0);
-    font-weight: 600;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    font: 600 1.2rem/1.25 var(--serif);
+    letter-spacing: -0.02em;
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
   }
 
   /* A glimpse, quieter than the name: two whole lines at most, as the lesson sets them. */

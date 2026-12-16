@@ -99,9 +99,9 @@
     display: grid;
     gap: 0.6rem;
     margin-top: 1.75rem;
-    padding: 1rem 1.1rem;
+    padding: 1.3rem;
     border: 1px solid var(--rule);
-    border-left: 3px solid var(--accent);
+    border-top: 3px solid var(--accent);
     border-radius: var(--radius);
     background: var(--sheet);
     font-size: var(--step-0);
@@ -124,7 +124,7 @@
   }
 
   .option {
-    padding: 0.5rem 0.75rem;
+    padding: 0.65rem 0.85rem;
     border: 1px solid var(--rule-strong);
     border-radius: var(--radius);
     background: var(--raised);

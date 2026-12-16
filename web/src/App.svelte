@@ -15,7 +15,7 @@
   import SidePanel from './components/SidePanel.svelte';
   import SelectionAsk from './components/SelectionAsk.svelte';
   import SettingsDialog from './components/SettingsDialog.svelte';
-  import PanelRail, { railWidth } from './components/PanelRail.svelte';
+  import PanelRail from './components/PanelRail.svelte';
   import AppSidebar from './components/AppSidebar.svelte';
   import CitationPeek from './components/CitationPeek.svelte';
   import Help from './components/Help.svelte';
@@ -178,6 +178,7 @@
   // drawer on a phone. The stage is measured rather than queried in CSS so the rail, its capsule and the grid agree.
   // It is measured for the width it is heading to: a docked side panel counts at its full width while it slides in or
   // out, so the route folds or unfolds as the panel starts to move rather than partway through.
+  let expanded = $state(false);
   let sidebar: AppSidebar;
   let stage = $state<HTMLElement>();
   let room = $state(Infinity);
@@ -188,6 +189,7 @@
     // The rail at the window's edge is never room for the reading column.
     const rail = () => document.getElementById('panel-rail')?.offsetWidth ?? 0;
     const observer = new ResizeObserver(() => (room = workspace.clientWidth - scrollbar() - rail()));
+    observer.observe(stage);
     observer.observe(workspace);
     const phone = matchMedia('(max-width: 56rem)');
     const update = () => (app.phone = phone.matches);
@@ -239,6 +241,7 @@
     }
     if (event.key === 'Escape') {
       if (app.routeOpen) app.routeOpen = false;
+      else if (expanded && (event.target as HTMLElement).closest('#app-sidebar')) sidebar.close();
       else if (app.libraryOpen && app.state && !(event.target as HTMLElement).closest('dialog')) app.libraryOpen = false;
       else if (app.panelShown && panelCoversLesson()) app.panelOpen = false;
 
@@ -265,22 +268,20 @@
 <svelte:window onkeydown={onKey} onkeyup={onKeyUp} onpointerdown={() => (shiftAlone = false)} />
 
 <!-- The app's own sidebar on the left, in the library and in a course alike; beside it the page, with the course's
-     places floating over it and the side panel's rail at the right edge. -->
+     places above it and the side panel's rail at the right edge. -->
 <div class="shell">
-<AppSidebar bind:this={sidebar} />
+<AppSidebar bind:this={sidebar} bind:expanded />
 <div
   class="main-col"
-  class:floating={studyingNow}
-  style:--side-rail={studyingNow ? railWidth : '0px'}
   style:--topbar={studyingNow ? undefined : '0px'}
   style:--panel="{app.panelWidth}px"
 >
-<TopBar toggleSidebar={() => sidebar.toggle()} />
+<TopBar {expanded} switchCourse={() => sidebar.switchCourse()} />
 
 <!-- The stage scrolls on its own, so its scrollbar ends where the side panel begins. -->
 <div class="workspace">
 <div id="stage" class="stage" bind:this={stage}>
-<div class="layout" class:with-panel={app.panelShown} class:folded={app.folded && !app.libraryOpen} class:own-width={app.courseOpen || app.libraryOpen || app.reviewOpen}>
+<div class="layout" class:folded={app.folded && !app.libraryOpen} class:own-width={app.courseOpen || app.libraryOpen || app.reviewOpen}>
   {#if app.signedOut}
     <main id="main" class="loading" role="alert">
       <h1 class="signed-out">{t('Open Throughline from its launcher')}</h1>
@@ -337,7 +338,6 @@
 <ErrorToast />
 
 <style>
-  /* The sidebar beside everything else: the floating places over the workspace. */
   .shell {
     display: flex;
     flex: 1;
@@ -350,13 +350,6 @@
     flex: 1;
     flex-direction: column;
     min-width: 0;
-  }
-
-  /* With no bar, the places float over the page, which starts below them and scrolls under them. */
-  .main-col.floating .stage {
-    padding-top: var(--topbar);
-    /* A passage brought into view lands below the places, not under them. */
-    scroll-padding-top: var(--topbar);
   }
 
   /* The side panel slides in and out past the window's edge, which must not scroll the window sideways. */
@@ -374,21 +367,15 @@
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-gutter: stable;
+    scroll-padding-top: 1rem;
   }
 
-  /* The rail sits beside the reading column, and the two are centred together rather than drifting apart. */
-  /* Folding and unfolding the route slides the reading column rather than jumping it. */
+  /* The route stays against the app rail as the reading sheet centres in the remaining space. */
   .layout {
     display: grid;
     grid-template-columns: var(--rail) minmax(0, 1fr);
-    column-gap: clamp(1rem, 3vw, 3rem);
     align-items: start;
-    max-width: calc(var(--rail) + var(--measure) + 12rem);
-    margin-inline: auto;
-    transition:
-      grid-template-columns var(--move) var(--ease-in-out),
-      column-gap var(--move) var(--ease-in-out),
-      max-width var(--move) var(--ease-in-out);
+    transition: grid-template-columns var(--move) var(--ease-in-out);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -397,22 +384,12 @@
     }
   }
 
-  /* Folded, the capsule sits at the stage's left edge and the reading column centres in the rest. */
-  /* Studio, Review and the library set their own widths. */
-  .layout.own-width {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: none;
-  }
-
   .layout.folded {
     grid-template-columns: var(--rail-folded) minmax(0, 1fr);
-    column-gap: 0;
-    max-width: 100vw;
   }
 
-  .layout.own-width.folded {
+  .layout.own-width {
     grid-template-columns: minmax(0, 1fr);
-    max-width: none;
   }
 
   main {
@@ -420,9 +397,21 @@
     padding: 2.5rem clamp(1rem, 4vw, 3.5rem) 6rem;
   }
 
-  /* Studio fills the window, from just under the floating places to just above its bottom edge. */
+  .layout:not(.own-width) main {
+    padding: 1.35rem clamp(0.75rem, 2vw, 2rem) 4rem;
+  }
+
+  .layout:not(.own-width) main > :global(.page) {
+    max-width: calc(var(--measure) + 8rem);
+    margin-inline: auto;
+    padding: 2.5rem clamp(2.5rem, 4vw, 4rem) 5rem;
+    background: var(--sheet);
+    border-radius: var(--radius-l);
+    box-shadow: 0 0 0 1px var(--shadow-near), var(--shadow);
+  }
+
   main:has(> :global(.page.filling)) {
-    padding-block: 1.25rem;
+    padding: 0;
   }
 
   .loading {
@@ -451,13 +440,18 @@
   }
 
   @media (max-width: 56rem) {
-    .layout,
-    .layout.with-panel {
+    .layout.folded,
+    .layout {
       grid-template-columns: minmax(0, 1fr);
     }
 
-    main {
-      padding-top: 1.5rem;
+    .layout:not(.own-width) main {
+      padding: 0;
+    }
+
+    .layout:not(.own-width) main > :global(.page) {
+      padding: 1.5rem 1rem 4rem 2rem;
+      border-radius: 0;
     }
 
     .scrim {

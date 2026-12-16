@@ -311,6 +311,7 @@
     border: 1px solid var(--rule-strong);
     border-radius: var(--radius-l);
     background: var(--raised);
+    box-shadow: 0 1px 3px var(--shadow-near), 0 6px 18px -7px var(--shadow-far);
     transition: border-color var(--quick) ease, box-shadow var(--quick) ease;
   }
 
@@ -318,14 +319,14 @@
     border-color: var(--pencil);
   }
 
+  .composer.dragging,
   .composer:focus-within {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-wash);
+    box-shadow: 0 0 0 3px var(--accent-wash), 0 8px 22px -5px var(--shadow-far);
   }
 
   .composer.dragging {
     border-style: dashed;
-    border-color: var(--accent);
     background: var(--accent-wash);
   }
 
@@ -459,7 +460,10 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem 0.35rem;
-    padding: 0.3rem 0.5rem 0.5rem 0.5rem;
+    padding: 0.5rem 0.65rem 0.6rem;
+    background: var(--sheet);
+    border-top: 1px solid var(--rule);
+    border-radius: 0 0 var(--radius-l) var(--radius-l);
   }
 
   .icon {

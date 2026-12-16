@@ -301,11 +301,6 @@
 {/if}
 
 <style>
-  .page {
-    max-width: var(--measure);
-    margin-inline: auto;
-  }
-
   .empty {
     max-width: var(--measure);
     margin: 4rem auto;
@@ -389,8 +384,8 @@
     font-size: clamp(var(--step-3), 4.2vw, 2.75rem);
     font-weight: 600;
     font-optical-sizing: auto;
-    line-height: 1.1;
-    letter-spacing: -0.012em;
+    line-height: 1.16;
+    letter-spacing: -0.032em;
     text-wrap: balance;
   }
 
@@ -415,10 +410,8 @@
   /* The card under the title: the section's question, and About this section, which opens it. */
   .overview {
     margin-top: 1.25rem;
-    padding: 0.85rem 1.1rem;
-    border-radius: var(--radius);
-    background: var(--sheet);
-    border: 1px solid var(--rule);
+    padding-block: 0.75rem;
+    border-block: 1px solid var(--rule);
   }
 
   /* One line of the page's size, as the loading line is, so the card is the same height loaded or not. */

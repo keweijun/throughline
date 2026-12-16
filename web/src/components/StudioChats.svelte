@@ -72,7 +72,7 @@
   /* Long lists scroll on their own, so how the learner is taught stays in reach below. */
   ul {
     display: grid;
-    /* One column no wider than the list, so a long title is cut with an ellipsis and never pushes the time out of view. */
+    /* A title may wrap, but the time stays in view. */
     grid-template-columns: minmax(0, 1fr);
     gap: 0.1rem;
     max-height: 18rem;
@@ -92,7 +92,7 @@
     align-items: baseline;
     gap: 0.5rem;
     width: 100%;
-    padding: 0.35rem 0.55rem;
+    padding: 0.6rem 0.55rem;
     border: 0;
     border-radius: var(--radius);
     background: none;
@@ -117,9 +117,12 @@
   .name {
     flex: 1;
     min-width: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 
   .when {

@@ -49,7 +49,7 @@
     if (!pop || !anchor) return;
     const { width, height } = pop.getBoundingClientRect();
     const gap = 10;
-    // The course's places float over the top of the reading area, which keeps that strip clear as its scroll padding.
+    // Keep the toolbar inside the stage, below the course bar and clear of the scroll padding.
     const stage = document.getElementById('stage');
     const clear = stage ? parseFloat(getComputedStyle(stage).scrollPaddingTop) || 0 : 0;
     const edge = (stage?.getBoundingClientRect().top ?? 0) + clear + 8;

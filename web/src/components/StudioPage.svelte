@@ -32,7 +32,7 @@
 
 </script>
 
-<article class="page still filling" aria-labelledby="course-title">
+<article class="page filling" aria-labelledby="course-title">
   <div class="place" id="course-studio">
     <!-- The course, its chats and how the learner is taught; it folds away when a source beside Studio needs the room,
          and Studio's own chats menu comes back. -->
@@ -128,7 +128,7 @@
     height: max(24rem, calc(100dvh - var(--topbar)));
   }
 
-  /* Studio no wider than a chat reads well, the course column beside it, the two centred together. */
+  /* The course column lines up with the route. The chat centres in the rest of the workspace. */
   .place {
     display: grid;
     grid-template-columns: var(--rail) minmax(0, 1fr);

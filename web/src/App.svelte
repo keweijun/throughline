@@ -315,7 +315,7 @@
       <button class="btn btn-small" onclick={() => app.retryLoad()}>{t('Try again')}</button>
     </main>
   {:else if !app.error}
-    <main id="main" class="loading" aria-busy="true">
+    <main id="main" class="loading opening-line" aria-busy="true">
       <p>{t("Opening your course…")}</p>
     </main>
   {/if}
@@ -418,6 +418,11 @@
     grid-column: 1 / -1;
     color: var(--pencil);
     text-align: center;
+  }
+
+  .loading::before {
+    width: 8rem;
+    margin: 1rem auto;
   }
 
   .loading .problem {

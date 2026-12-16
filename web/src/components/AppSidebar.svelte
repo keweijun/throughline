@@ -1,11 +1,10 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { LayoutGrid, CircleHelp, Settings, PanelLeftClose, Search, PanelLeftOpen } from 'lucide';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import type { LibraryCourse } from '../lib/types';
   import Icon from './Icon.svelte';
-
-  import { tick } from 'svelte';
 
   let { expanded = $bindable() }: { expanded: boolean } = $props();
   let filter = $state('');
@@ -20,23 +19,26 @@
       return false;
     }
   }
-  // The course name takes keyboard users straight to the filter, even if the list is already open.
+
+  // The course name takes keyboard users straight to the filter and Escape returns them to it.
   export async function switchCourse() {
-    returnTo = document.getElementById('switch-course');
+    if (expanded) return close();
+    returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setExpanded(true);
     await tick();
     search?.focus();
   }
 
   export function close() {
+    const trigger = returnTo?.isConnected ? returnTo : document.getElementById('toggle-sidebar');
     setExpanded(false);
-    (returnTo ?? document.getElementById('toggle-sidebar'))?.focus();
-    returnTo = null;
+    trigger?.focus();
   }
 
   function setExpanded(value: boolean) {
     filter = '';
     expanded = value;
+    if (!value) returnTo = null;
     try {
       localStorage.setItem('sidebar-expanded', value ? '1' : '0');
     } catch {
@@ -54,11 +56,14 @@
   const courses = $derived(
     (app.library?.courses ?? []).filter((c) => !c.error && c.concepts && (!c.archived || c.path === app.library?.active)),
   );
-  const matching = $derived(courses.filter(c => [c.title, c.cover?.name, c.current, c.name]
-    .some(text => text?.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()))));
+  const query = $derived(filter.trim().toLocaleLowerCase());
+  const matching = $derived(
+    courses.filter((c) => [c.title, c.cover?.name, c.current, c.name].some((text) => text?.toLocaleLowerCase().includes(query))),
+  );
 
   const isOpen = (course: LibraryCourse) => !app.libraryOpen && course.path === app.library?.active;
   function open(course: LibraryCourse) {
+    if (app.phone) close();
     filter = '';
     if (course.path === app.library?.active) app.libraryOpen = false;
     else void app.openCourse(course.name);
@@ -70,16 +75,17 @@
     <button
       id="toggle-sidebar"
       class="row brand" class:rail-tool={!expanded}
+      title={expanded ? t('Collapse the sidebar') : undefined}
       onclick={() => setExpanded(!expanded)}
       aria-expanded={expanded}
       aria-label={expanded ? t('Collapse the sidebar') : t('Expand the sidebar')}
-      data-tip={expanded ? t('Collapse the sidebar') : t('Expand the sidebar')}
+      data-tip={t('Expand the sidebar')}
     >
-      <svg class="mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="7.5" fill="var(--logo)" /><path d="M6.5 9.2c3.4-1.5 6.6-1.5 9 0v15.6c-2.4-1.5-5.6-1.5-9 0z" fill="#fbfcfd" opacity=".78" /><path d="M16.5 9.2c2.4-1.5 5.6-1.5 9 0v15.6c-3.4-1.5-6.6-1.5-9 0z" fill="#fbfcfd" /><path d="M3.8 20.6c4.6 0 6.3-6.9 12.2-6.9s7.6 6.9 12.2 6.9" fill="none" stroke="var(--logo)" stroke-width="4.6" stroke-linecap="round" /><path d="M3.8 20.6c4.6 0 6.3-6.9 12.2-6.9s7.6 6.9 12.2 6.9" fill="none" stroke="#f0d25c" stroke-width="2.5" stroke-linecap="round" /></svg>
+      <svg class="mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="7.5" fill="var(--logo)" /><path d="M6.5 9.2c3.4-1.5 6.6-1.5 9 0v15.6c-2.4-1.5-5.6-1.5-9 0z" fill="#fbfcfd" opacity=".78" /><path d="M16.5 9.2c2.4-1.5 5.6-1.5 9 0v15.6c-3.4-1.5-6.6-1.5-9 0z" fill="#fbfcfd" /><path d="M3.8 20.6c4.6 0 6.3-6.9 12.2-6.9s7.6 6.9 12.2 6.9" fill="none" stroke="var(--logo)" stroke-width="4.6" stroke-linecap="round" /><path d="M3.8 20.6c4.6 0 6.3-6.9 12.2-6.9s7.6 6.9 12.2 6.9" fill="none" stroke="var(--yellow)" stroke-width="2.5" stroke-linecap="round" /></svg>
       {#if expanded}<span class="label brand-name">{t('Throughline')}</span><span class="collapse"><Icon icon={PanelLeftClose} /></span>{/if}
     </button>
 
-    <button id="open-courses" class="row" class:rail-tool={!expanded} aria-current={app.libraryOpen ? 'page' : undefined} onclick={() => app.showLibrary()} aria-label={t('All courses')} data-tip={expanded ? undefined : t('All courses')}>
+    <button id="open-courses" class="row" class:rail-tool={!expanded} aria-current={app.libraryOpen ? 'page' : undefined} onclick={() => { if (app.phone && expanded) close(); app.showLibrary(); }} aria-label={t('All courses')} data-tip={expanded ? undefined : t('All courses')}>
       <span class="glyph"><Icon icon={LayoutGrid} /></span>
       {#if expanded}<span class="label">{t('All courses')}</span>{/if}
     </button>
@@ -92,8 +98,8 @@
       </button>
     {/if}
 
-    {#if !expanded}
-      <button class="row" class:rail-tool={!expanded} onclick={() => setExpanded(true)} aria-label={t('Expand the sidebar')} data-tip={t('Expand the sidebar')}>
+    {#if !expanded && courses.length}
+      <button class="row rail-tool" onclick={switchCourse} aria-label={t('Switch course')} data-tip={t('Switch course')}>
         <span class="glyph"><Icon icon={PanelLeftOpen} /></span>
       </button>
     {:else if courses.length}
@@ -136,8 +142,8 @@
     gap: 0.5rem;
     width: var(--sidebar);
     height: 100dvh;
-    padding: 0.65rem;
-    z-index: 32;
+    padding: 0.65rem min(0.65rem, (var(--sidebar) - 2.75rem) / 2);
+    z-index: 29;
     color-scheme: dark;
     --accent: #c4d1fa;
     --ink: #fff;
@@ -151,6 +157,7 @@
 
   .sidebar.expanded {
     width: 16rem;
+    padding-inline: 0.65rem;
     overflow: hidden;
   }
 
@@ -252,7 +259,7 @@
     align-content: start;
     min-height: 0;
     overflow-y: auto;
-    gap: 0.5rem;
+    gap: 0.25rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -284,9 +291,9 @@
     grid-template-columns: minmax(0, 1fr);
     align-content: center;
     gap: 0.18rem;
-    min-height: 3.9rem;
-    padding-inline: 0.75rem;
-    font-size: 0.9rem;
+    min-height: 3.65rem;
+    padding-inline: 0.55rem;
+    font-size: 0.875rem;
   }
 
   .course small {
@@ -312,10 +319,12 @@
 
   input::placeholder {
     color: var(--ink-soft);
+    opacity: 1;
   }
 
   @media (max-width: 56rem) {
     .sidebar.expanded {
+      z-index: 32;
       position: absolute;
       box-shadow: var(--shadow);
     }

@@ -148,7 +148,6 @@
   {#if app.folded}<FoldedRoute />{/if}
   <div class="full" bind:this={full}>
     <div class="head">
-      <!-- With no bar above the page, the route is headed by the course it belongs to. -->
       <h2>{t('Course route')}</h2>
       {#if foldable}
         <button

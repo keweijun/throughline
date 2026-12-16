@@ -60,7 +60,7 @@
 
   .featured {
     --accent: #fbfcfd;
-    --marker: #f0d25c;
+    --marker: var(--yellow);
     background: linear-gradient(110deg, #1d2c5c, #30478a);
   }
 

@@ -9,10 +9,10 @@
   );
 
   // What accompanies the reading, in the side panel's order (ADR 0017): Questions, used most; Source; Notes.
-  const views: { tab: PanelTab; label: () => string; title: () => string; icon: IconNode }[] = [
-    { tab: 'questions', label: () => t('Questions'), title: () => t('Questions') + '  /', icon: MessagesSquare },
-    { tab: 'source', label: () => t('Source'), title: () => t('Source reader (s)'), icon: Files },
-    { tab: 'notes', label: () => t('Notes'), title: () => t('Notes') + '  n', icon: SquarePen },
+  const views: { tab: PanelTab; label: () => string; key: string; icon: IconNode }[] = [
+    { tab: 'questions', label: () => t('Questions'), key: '/', icon: MessagesSquare },
+    { tab: 'source', label: () => t('Source'), key: 's', icon: Files },
+    { tab: 'notes', label: () => t('Notes'), key: 'n', icon: SquarePen },
   ];
 
   // The side panel's views are switched only from here: picking another view swaps it, picking the open one closes the panel.
@@ -33,8 +33,8 @@
       aria-controls="auxiliary"
       aria-pressed={showing(view.tab)}
       aria-label={view.label()}
-      data-tip={view.title()}
-      aria-keyshortcuts={view.tab === 'questions' ? '/' : view.tab === 'source' ? 's' : 'n'}
+      data-tip={view.label() + '  ' + view.key}
+      aria-keyshortcuts={view.key}
       onclick={() => toggle(view.tab)}
     >
       <Icon icon={view.icon} size={21} />
@@ -53,7 +53,8 @@
     flex-direction: column;
     gap: 0.75rem;
     width: var(--side-rail);
-    padding: 1rem 0.5rem;
+    padding: 1rem var(--inset);
+    --inset: min(0.5rem, (var(--side-rail) - 2.75rem) / 2);
     border-left: 1px solid var(--rule);
     background: var(--sheet);
   }
@@ -86,7 +87,7 @@
     position: absolute;
     top: 0.5rem;
     bottom: 0.5rem;
-    left: -0.55rem;
+    left: calc(-1 * var(--inset));
     width: 3px;
     border-radius: var(--radius-pill);
     background: var(--accent);

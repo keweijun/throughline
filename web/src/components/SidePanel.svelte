@@ -207,23 +207,23 @@
     .panel {
       position: fixed;
       top: var(--topbar);
-      right: var(--side-rail, 0px);
+      right: var(--side-rail);
       bottom: 0;
       z-index: 30;
-      width: min(var(--panel), 100vw - var(--side-rail, 0px));
+      width: min(var(--panel), 100vw - var(--side-rail));
       height: auto;
       box-shadow: var(--shadow);
     }
 
     .panel[hidden] {
       margin-right: 0;
-      translate: calc(102% + var(--side-rail, 0px)) 0;
+      translate: calc(102% + var(--side-rail)) 0;
     }
 
     @starting-style {
       .panel {
         margin-right: 0;
-        translate: calc(102% + var(--side-rail, 0px)) 0;
+        translate: calc(102% + var(--side-rail)) 0;
       }
     }
   }

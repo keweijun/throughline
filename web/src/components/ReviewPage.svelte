@@ -192,7 +192,7 @@
 {/snippet}
 
 {#if review}
-  <article class="page still" aria-labelledby="review-title">
+  <article class="page" aria-labelledby="review-title">
     <!-- The course's places already say Review; the heading names the place for assistive technology. -->
     <h1 id="review-title" class="visually-hidden">{t("Review")}</h1>
     {#if nothing}
@@ -793,6 +793,11 @@
   }
 
   .tile-name {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
     font: 600 1.2rem/1.25 var(--serif);
     letter-spacing: -0.02em;
     text-wrap: pretty;

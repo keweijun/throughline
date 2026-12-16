@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.73.1
+
+- **Chinese keeps the typeface it is set in.** Titles, lessons and answers set in the serif typeface now show their Chinese in a Song face, and the interface's sans text in a Hei face, wherever such a face is installed. Before, some systems (often Linux) drew Chinese in a sans face beside serif English and formulas.
+
 ## 0.73.0
 
 - **Send with a round arrow.** Every writing box (Studio, side questions, Review, practice, the drill, starting a lesson and answering an exercise) now sends with a round button in its corner instead of a worded one. Pointing at it still says what it does, such as Check answer or Start lesson. A note saves with a round check mark, since notes stay with you and go to no one. In a drill, the box now says what sending it empty does: more questions, or going on.

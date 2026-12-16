@@ -189,7 +189,7 @@ test('Studio is as tall as the window beside the course column, and writing move
   await expect(paper).toHaveCSS('opacity', '0');
 });
 
-test('the course is named once in the sidebar and once on its cover, and the sidebar marks the open course', async ({ page, course }) => {
+test('the course bar and the Studio cover name the course without repeating its title below the cover', async ({ page, course }) => {
   const { base, errors } = await course('studio_browser_fixture');
   const waves = `${(await (await page.request.get(base + '/api/library')).json()).root}/waves`;
   await page.locator('#open-course').click();
@@ -205,9 +205,9 @@ test('the course is named once in the sidebar and once on its cover, and the sid
   await expect(column.locator('.cover .name')).toHaveText('Waves');
   await expect(title).toHaveClass(/visually-hidden/);
   await expect(page.getByRole('heading', { level: 1, name: 'Waves' })).toBeAttached();
-  // The sidebar uses the subject. Course management stays on the card in the library.
+  // The course bar shows the full title. Course management stays on the card in the library.
   await expect(column.getByRole('button', { name: 'More actions for Waves' })).toHaveCount(0);
-  await expect(page.locator('.course-list [aria-current="page"]')).toHaveAccessibleName(/Waves/);
+  await expect(page.locator('#switch-course')).toHaveAccessibleName(/Waves/);
   await expect(page.locator('.sidebar').locator('svg.pattern, .cover')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -244,9 +244,11 @@ test('a long list of how the learner is taught scrolls beside Studio rather than
   await page.locator('#open-course').click();
   const aside = page.locator('#course-studio .studio-aside');
   await expect(aside.locator('#course-preferences li')).toHaveCount(20);
-  const frame = (await page.locator('#course-studio .frame').boundingBox())!;
+  // The column fills the workspace. Only the chat has an inset around its sheet.
+  const stage = (await page.locator('#stage').boundingBox())!;
   const box = (await aside.boundingBox())!;
-  expect(box.y + box.height).toBeLessThanOrEqual(frame.y + frame.height + 1);
+  expect(box.y).toBeCloseTo(stage.y, 0);
+  expect(box.y + box.height).toBeCloseTo(stage.y + stage.height, 0);
   expect(await aside.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
   expect(await page.locator('#stage').evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThan(2);
 });
@@ -494,7 +496,9 @@ test('opening Studio on the course page leaves the page at its top and names the
 test("the library page has its own Studio for new courses; a course card's actions go to that course's Studio", async ({ page, course }) => {
   const { base, errors } = await course('studio_browser_fixture');
   await page.locator('#open-courses').click();
-  // On All courses no course is marked open in the sidebar: the library itself offers it.
+  // The open course is marked only after leaving the library.
+  await page.locator('#toggle-sidebar').click();
+  await expect(page.locator('.course-list')).toBeVisible();
   await expect(page.locator('.course-list [aria-current="page"]')).toHaveCount(0);
   // The list is the page; New course opens the library's Studio across it.
   const library = page.locator('.studio-part');
@@ -566,7 +570,7 @@ test("the library page has its own Studio for new courses; a course card's actio
   const optics = `${root}/optics`;
   courseOperation(optics, { op: 'course.init', title: 'Optics' });
   courseOperation(optics, { op: 'curriculum.save', concepts: [{ id: 'lens', title: 'Thin lenses' }], route: ['lens'], coverage: [] });
-  await expect(page.locator('.course-list [aria-current="page"]')).toHaveAccessibleName(/Optics/, { timeout: 15_000 });
+  await expect(page.locator('#switch-course')).toHaveAccessibleName(/Optics/, { timeout: 15_000 });
   await expect(page.locator('#course-studio')).toBeVisible();
   await expect(page.locator('#course-studio .said-by-codex')).toHaveText('done');
   expect((await (await page.request.get(base + '/api/studio')).json()).threads.map((t: { id: string }) => t.id)).toEqual([thread]);
@@ -597,7 +601,7 @@ test('a library chat reloaded while it makes a course still moves into that cour
   // Once the turn ends, the chat moves into the course it made and the course opens at its Studio.
   await box.pressSequentially('go on');
   await page.keyboard.press('Control+Enter');
-  await expect(page.locator('.course-list [aria-current="page"]')).toHaveAccessibleName(/Optics/, { timeout: 15_000 });
+  await expect(page.locator('#switch-course')).toHaveAccessibleName(/Optics/, { timeout: 15_000 });
   await expect(page.locator('#course-studio')).toBeVisible();
   expect((await (await page.request.get(base + '/api/studio?scope=library')).json()).threads).toHaveLength(0);
   expect(errors).toEqual([]);
@@ -755,6 +759,9 @@ test('the course list filters by subject and clears when folded', async ({ page,
   await expect(waves).toBeVisible();
   await search.fill('oceanography');
   await page.locator('#toggle-sidebar').click();
+  await expect(waves).toHaveCount(0);
+  await page.locator('#toggle-sidebar').click();
+  await expect(search).toHaveValue('');
   await expect(waves).toBeVisible();
   expect(errors).toEqual([]);
 });

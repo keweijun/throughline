@@ -1,9 +1,3 @@
-<script lang="ts" module>
-  /** The rail's width, which the panel and the route's room leave free at the window's edge. */
-  import { relay } from '../lib/design';
-  export const railWidth = relay ? '3.75rem' : '5rem';
-</script>
-
 <script lang="ts">
   import { MessagesSquare, Files, SquarePen, type IconNode } from 'lucide';
   import { t } from '../lib/i18n.svelte';
@@ -16,9 +10,9 @@
 
   // What accompanies the reading, in the side panel's order (ADR 0017): Questions, used most; Source; Notes.
   const views: { tab: PanelTab; label: () => string; title: () => string; icon: IconNode }[] = [
-    { tab: 'questions', label: () => t('Questions'), title: () => t('Questions'), icon: MessagesSquare },
+    { tab: 'questions', label: () => t('Questions'), title: () => t('Questions') + '  /', icon: MessagesSquare },
     { tab: 'source', label: () => t('Source'), title: () => t('Source reader (s)'), icon: Files },
-    { tab: 'notes', label: () => t('Notes'), title: () => t('Notes'), icon: SquarePen },
+    { tab: 'notes', label: () => t('Notes'), title: () => t('Notes') + '  n', icon: SquarePen },
   ];
 
   // The side panel's views are switched only from here: picking another view swaps it, picking the open one closes the panel.
@@ -35,16 +29,15 @@
   {#each views as view (view.tab)}
     <button
       id="toggle-{view.tab}"
-      class="view"
+      class="view rail-tool"
       aria-controls="auxiliary"
       aria-pressed={showing(view.tab)}
       aria-label={view.label()}
-      title={view.title()}
+      data-tip={view.title()}
       aria-keyshortcuts={view.tab === 'questions' ? '/' : view.tab === 'source' ? 's' : 'n'}
       onclick={() => toggle(view.tab)}
     >
       <Icon icon={view.icon} size={21} />
-      {#if !relay}<span class="caption">{view.label()}</span>{/if}
       {#if view.tab === 'questions' && openQuestions}<span class="count">{openQuestions}</span>{/if}
     </button>
   {/each}
@@ -58,9 +51,9 @@
     display: flex;
     flex: none;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 0.75rem;
     width: var(--side-rail);
-    padding: 0.5rem 0.3rem;
+    padding: 1rem 0.5rem;
     border-left: 1px solid var(--rule);
     background: var(--sheet);
   }
@@ -73,20 +66,16 @@
     border: 0;
     border-radius: var(--radius);
     background: transparent;
-    color: var(--pencil);
+    color: var(--ink-soft);
+    height: 2.75rem;
     cursor: pointer;
     transition:
       color var(--quick) ease,
       background-color var(--quick) ease;
   }
 
-  .view {
-    --glyph-ground: var(--sheet);
-  }
-
   .view:hover,
   .view[aria-pressed='true'] {
-    --glyph-ground: var(--accent-wash);
     background: var(--accent-wash);
     color: var(--accent);
   }
@@ -97,8 +86,8 @@
     position: absolute;
     top: 0.5rem;
     bottom: 0.5rem;
-    left: -0.3rem;
-    width: 2px;
+    left: -0.55rem;
+    width: 3px;
     border-radius: var(--radius-pill);
     background: var(--accent);
   }

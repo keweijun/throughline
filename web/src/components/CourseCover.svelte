@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { inkFor } from '../lib/design';
   import { coverPattern, HEIGHT, WIDTH } from '../lib/covers';
   import type { LibraryCourse } from '../lib/types';
 
@@ -8,7 +7,7 @@
    * thin lines it chose with it. A course Codex has not given a cover yet shows its title over a pattern, so no cover
    * is ever a blank: a short title as a name would be, a long one on two smaller lines.
    */
-  let { course, large = false }: { course: LibraryCourse; large?: boolean } = $props();
+  let { course, large = false, featured = large }: { course: LibraryCourse; large?: boolean; featured?: boolean } = $props();
 
   const title = $derived(course.title ?? course.name);
   // A title longer than a cover name may be (covers.NAME_LENGTH) wraps rather than shrinking to fit one line.
@@ -33,7 +32,7 @@
   }
 </script>
 
-<div class="cover" data-print-ink={inkFor(course.name)} class:large class:long aria-hidden="true">
+<div class="cover" class:featured class:large class:long aria-hidden="true">
   <svg viewBox="0 0 {WIDTH} {HEIGHT}" preserveAspectRatio="xMaxYMid slice">
     {#each marks as mark}<path d={mark.d} class={mark.tone} class:dot={mark.dot} class:wide={mark.wide} />{/each}
   </svg>
@@ -57,6 +56,12 @@
     background:
       radial-gradient(120% 140% at 88% 0%, color-mix(in srgb, var(--marker) 11%, transparent), transparent 55%),
       linear-gradient(160deg, var(--accent-wash), color-mix(in srgb, var(--accent-wash) 40%, var(--sheet)));
+  }
+
+  .featured {
+    --accent: #fbfcfd;
+    --marker: #f0d25c;
+    background: linear-gradient(110deg, #1d2c5c, #30478a);
   }
 
   /* The pattern clears to the left, where the name stands. */
@@ -112,8 +117,8 @@
     transform-origin: left center;
     padding-left: 1.15rem;
     color: var(--accent);
-    font: 600 1.85rem/1.15 var(--serif);
-    letter-spacing: 0.03em;
+    font: 600 2.15rem/1.15 var(--serif);
+    letter-spacing: -0.025em;
     white-space: nowrap;
   }
 
@@ -140,6 +145,6 @@
 
   .large .name {
     padding-left: 1.75rem;
-    font-size: 2.6rem;
+    font-size: 3.75rem;
   }
 </style>

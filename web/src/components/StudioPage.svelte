@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { relay } from '../lib/design';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { studio } from '../lib/studio.svelte';
@@ -40,9 +39,9 @@
     <aside class="studio-aside" aria-label={t('This course')}>
       <header class="head">
         {#if course}
-          <div class="cover"><CourseCover {course} /></div>
+          <div class="cover"><CourseCover {course} featured /></div>
         {/if}
-        <h1 id="course-title" class:visually-hidden={relay || (!!course && (!course.cover?.name || course.cover.name === app.state?.course.title))}>{app.state?.course.title}</h1>
+        <h1 id="course-title" class="visually-hidden">{app.state?.course.title}</h1>
         {#if course?.goal}<p class="goal" title={course.goal}>{course.goal}</p>{/if}
         {#if imported}
           <div class="shared">
@@ -126,15 +125,13 @@
   /* As tall as the window allows; the place keeps the frame and the column to it, so nothing scrolls the page. */
   .page {
     container-type: inline-size;
-    height: max(24rem, calc(100dvh - var(--topbar) - 2.6rem));
+    height: max(24rem, calc(100dvh - var(--topbar)));
   }
 
   /* Studio no wider than a chat reads well, the course column beside it, the two centred together. */
   .place {
     display: grid;
-    grid-template-columns: 16rem minmax(0, 46rem);
-    justify-content: center;
-    column-gap: 2.5rem;
+    grid-template-columns: var(--rail) minmax(0, 1fr);
     height: 100%;
   }
 
@@ -149,7 +146,9 @@
     height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding-right: 0.25rem;
+    padding: 1.5rem;
+    background: var(--sheet);
+    border-right: 1px solid var(--rule);
     scrollbar-width: thin;
   }
 
@@ -159,14 +158,6 @@
     gap: 0.6rem;
   }
 
-  h1 {
-    font-family: var(--serif);
-    font-size: var(--step-2);
-    font-weight: 600;
-    line-height: 1.25;
-  }
-
-
   /* A long goal stays four lines; the whole of it is in the tooltip. */
   .goal {
     display: -webkit-box;
@@ -175,7 +166,7 @@
     -webkit-line-clamp: 4;
     line-clamp: 4;
     font-family: var(--serif);
-    font-size: var(--step--1);
+    font-size: var(--step-0);
     line-height: 1.5;
     color: var(--ink-soft);
   }
@@ -282,12 +273,18 @@
   /* Studio is built for the side panel: the same surface and padding here keep its raised writing box and its pinned
      strip (.panel-foot, painted in --sheet) on one ground. Its frame keeps one height, which Studio fills with its box
      at the bottom, so content loading inside it never moves the box from under the learner's pointer. */
+  .sheet,
+  .away {
+    justify-self: center;
+    width: min(46rem, 100% - 2rem);
+    margin-block: 1.25rem;
+  }
+
   .sheet {
     position: relative;
     min-width: 0;
     /* The frame inside scrolls, so the sheet is never taller than the place however long the chat is. */
     min-height: 0;
-    height: 100%;
     /* Inside the sheet's edge, so what is pinned in the frame never paints over it. */
     padding: 1px;
   }
@@ -358,7 +355,7 @@
      list of threads, and Studio's own chats menu comes back. */
   @container (max-width: 54rem) {
     .place {
-      grid-template-columns: minmax(0, 46rem);
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .studio-aside {
@@ -378,7 +375,7 @@
   /* The course's cover tops its column. */
   .cover {
     position: relative;
-    height: 5.5rem;
+    height: 7.5rem;
     margin-bottom: 0.2rem;
     overflow: hidden;
     border: 1px solid var(--rule);
@@ -386,7 +383,7 @@
   }
 
   .cover :global(.name) {
-    font-size: 1.5rem;
+    font-size: 1.85rem;
   }
 
   /* Beside its list of chats the box need not name the chat again; it still says where a request came from. */

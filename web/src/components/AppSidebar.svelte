@@ -1,29 +1,44 @@
 <script lang="ts">
-  import { Library, LayoutGrid, CircleHelp, Settings, PanelLeftClose, Search, PanelsTopLeft } from 'lucide';
+  import { LayoutGrid, CircleHelp, Settings, PanelLeftClose, Search, PanelLeftOpen } from 'lucide';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
-  import { inkFor, relay } from '../lib/design';
   import type { LibraryCourse } from '../lib/types';
   import Icon from './Icon.svelte';
 
+  import { tick } from 'svelte';
+
+  let { expanded = $bindable() }: { expanded: boolean } = $props();
   let filter = $state('');
-  let expanded = $state(read());
+  let search = $state<HTMLInputElement>();
+  let returnTo: HTMLElement | null = null;
+
+  expanded = read();
   function read() {
     try {
-      return localStorage.getItem(relay ? 'relay-expanded' : 'folio-expanded') === '1';
+      return localStorage.getItem('sidebar-expanded') === '1';
     } catch {
       return false;
     }
   }
-  export function toggle() {
-    setExpanded(!expanded);
+  // The course name takes keyboard users straight to the filter, even if the list is already open.
+  export async function switchCourse() {
+    returnTo = document.getElementById('switch-course');
+    setExpanded(true);
+    await tick();
+    search?.focus();
+  }
+
+  export function close() {
+    setExpanded(false);
+    (returnTo ?? document.getElementById('toggle-sidebar'))?.focus();
+    returnTo = null;
   }
 
   function setExpanded(value: boolean) {
     filter = '';
     expanded = value;
     try {
-      localStorage.setItem(relay ? 'relay-expanded' : 'folio-expanded', value ? '1' : '0');
+      localStorage.setItem('sidebar-expanded', value ? '1' : '0');
     } catch {
       // Kept for this visit.
     }
@@ -50,49 +65,47 @@
   }
 </script>
 
-<nav class="sidebar" class:expanded aria-label={t('Throughline')}>
+<nav id="app-sidebar" class="sidebar" class:expanded aria-label={t('Throughline')}>
   <div class="top">
     <button
       id="toggle-sidebar"
-      class="row brand"
-      onclick={toggle}
+      class="row brand" class:rail-tool={!expanded}
+      onclick={() => setExpanded(!expanded)}
       aria-expanded={expanded}
       aria-label={expanded ? t('Collapse the sidebar') : t('Expand the sidebar')}
-      title={expanded ? t('Collapse the sidebar') : t('Expand the sidebar')}
+      data-tip={expanded ? t('Collapse the sidebar') : t('Expand the sidebar')}
     >
       <svg class="mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="7.5" fill="var(--logo)" /><path d="M6.5 9.2c3.4-1.5 6.6-1.5 9 0v15.6c-2.4-1.5-5.6-1.5-9 0z" fill="#fbfcfd" opacity=".78" /><path d="M16.5 9.2c2.4-1.5 5.6-1.5 9 0v15.6c-3.4-1.5-6.6-1.5-9 0z" fill="#fbfcfd" /><path d="M3.8 20.6c4.6 0 6.3-6.9 12.2-6.9s7.6 6.9 12.2 6.9" fill="none" stroke="var(--logo)" stroke-width="4.6" stroke-linecap="round" /><path d="M3.8 20.6c4.6 0 6.3-6.9 12.2-6.9s7.6 6.9 12.2 6.9" fill="none" stroke="#f0d25c" stroke-width="2.5" stroke-linecap="round" /></svg>
       {#if expanded}<span class="label brand-name">{t('Throughline')}</span><span class="collapse"><Icon icon={PanelLeftClose} /></span>{/if}
     </button>
 
-    <button id="open-courses" class="row" aria-current={app.libraryOpen ? 'page' : undefined} onclick={() => app.showLibrary()} aria-label={t('All courses')} title={expanded ? undefined : t('All courses')}>
-      <span class="glyph"><Icon icon={relay ? LayoutGrid : Library} /></span>
-      {#if expanded || !relay}<span class="label">{t('All courses')}</span>{/if}
+    <button id="open-courses" class="row" class:rail-tool={!expanded} aria-current={app.libraryOpen ? 'page' : undefined} onclick={() => app.showLibrary()} aria-label={t('All courses')} data-tip={expanded ? undefined : t('All courses')}>
+      <span class="glyph"><Icon icon={LayoutGrid} /></span>
+      {#if expanded}<span class="label">{t('All courses')}</span>{/if}
     </button>
 
     {#if studying}
       <!-- Finding something in this course is a way of getting somewhere, so it sits with the other ways. -->
-      <button id="open-search" class="row" onclick={() => (app.searchOpen = true)} title={expanded ? undefined : t('Search this course (Shift Shift)')} aria-label={t('Search this course')}>
+      <button id="open-search" class="row" class:rail-tool={!expanded} onclick={() => (app.searchOpen = true)} data-tip={expanded ? undefined : t('Search this course (Shift Shift)')} aria-label={t('Search this course')}>
         <span class="glyph"><Icon icon={Search} /></span>
-        {#if expanded || !relay}<span class="label">{expanded ? t('Search this course') : t('Search')}</span>{/if}
+        {#if expanded}<span class="label">{t('Search this course')}</span>{/if}
       </button>
     {/if}
 
-    {#if relay && !expanded}
-      <button class="row" onclick={() => setExpanded(true)} aria-label={t('Switch course')} title={t('Switch course')}>
-        <span class="glyph"><Icon icon={PanelsTopLeft} /></span>
+    {#if !expanded}
+      <button class="row" class:rail-tool={!expanded} onclick={() => setExpanded(true)} aria-label={t('Expand the sidebar')} data-tip={t('Expand the sidebar')}>
+        <span class="glyph"><Icon icon={PanelLeftOpen} /></span>
       </button>
     {:else if courses.length}
       <div class="rule" aria-hidden="true"></div>
-      {#if expanded}
-        <input type="search" placeholder={t('Find a course')} aria-label={t('Find a course')} bind:value={filter} />
-      {/if}
+      <input bind:this={search} type="search" placeholder={t('Find a course')} aria-label={t('Find a course')} bind:value={filter} />
       <ul class="course-list" aria-label={t('Courses')}>
         {#each matching as course (course.path)}
           {@const name = course.title ?? course.name}
-          <li data-print-ink={inkFor(course.name)}>
+          <li>
             <button class="row course" aria-current={isOpen(course) ? 'page' : undefined} onclick={() => open(course)} aria-label={name} title={name}>
-              <span class="label">{expanded ? name : course.cover?.name ?? name}</span>
-              {#if expanded && course.current}<small>{course.current}</small>{/if}
+              <span class="label">{name}</span>
+              {#if course.current}<small>{course.current}</small>{/if}
             </button>
           </li>
         {:else}
@@ -103,11 +116,11 @@
   </div>
 
   <div class="bottom">
-    <button id="open-help" class="row" onclick={() => (app.helpOpen = true)} aria-label={t('Help')} title={t('Help and keyboard shortcuts (?)')}>
+    <button id="open-help" class="row" class:rail-tool={!expanded} onclick={() => (app.helpOpen = true)} aria-label={t('Help')} data-tip={t('Help and keyboard shortcuts (?)')}>
       <span class="glyph"><Icon icon={CircleHelp} /></span>
       {#if expanded}<span class="label">{t('Help')}</span>{/if}
     </button>
-    <button id="open-settings" class="row" onclick={() => (app.settingsOpen = true)} aria-label={t('Settings')} title={t('Settings: teacher, appearance and about')}>
+    <button id="open-settings" class="row" class:rail-tool={!expanded} onclick={() => (app.settingsOpen = true)} aria-label={t('Settings')} data-tip={t('Settings: teacher, appearance and about')}>
       <span class="glyph"><Icon icon={Settings} />{#if app.update?.available}<span class="dot" title={t('Update available')}></span>{/if}</span>
       {#if expanded}<span class="label">{t('Settings')}</span>{/if}
     </button>
@@ -123,22 +136,29 @@
     gap: 0.5rem;
     width: var(--sidebar);
     height: 100dvh;
-    padding: 0.7rem 0.55rem;
-    border-right: 1px solid var(--rule);
+    padding: 0.65rem;
+    z-index: 32;
+    color-scheme: dark;
+    --accent: #c4d1fa;
+    --ink: #fff;
+    --ink-soft: #dce2f2;
+    --pencil: #b3bdd6;
+    --rule: #ffffff30;
+    --accent-wash: #ffffff18;
     background: var(--nav);
-    overflow: hidden;
     transition: width var(--move) var(--ease-in-out);
   }
 
   .sidebar.expanded {
     width: 16rem;
+    overflow: hidden;
   }
 
   .top,
   .bottom {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.2rem;
+    gap: 0.5rem;
     min-width: 0;
   }
 
@@ -149,14 +169,15 @@
     min-height: 0;
   }
 
-  /* Every row spans the column, a course's inside its list item too, so collapsed icons and letters share one centre. */
   .row {
     display: flex;
     align-items: center;
     gap: 0.7rem;
     width: 100%;
     min-width: 0;
-    min-height: 2.6rem;
+    min-height: 2.7rem;
+    flex: none;
+    outline-offset: -2px;
     padding: 0 0.45rem;
     border: 0;
     border-radius: var(--radius);
@@ -175,15 +196,14 @@
   }
 
   .row[aria-current='page'] {
-    background: var(--raised);
+    background: #34498f;
     color: var(--ink);
     font-weight: 600;
-    box-shadow: 0 1px 2px var(--shadow-near), 0 0 0 1px color-mix(in srgb, var(--rule) 70%, transparent);
   }
 
   .brand {
     padding-inline: 0.3rem;
-    margin-bottom: 0.4rem;
+    margin-bottom: 1rem;
   }
 
   .brand:hover {
@@ -193,7 +213,7 @@
   .brand-name {
     flex: 1;
     font-family: var(--serif);
-    font-size: var(--step-0);
+    font-size: 1.12rem;
     font-weight: 600;
     color: var(--ink);
   }
@@ -232,7 +252,7 @@
     align-content: start;
     min-height: 0;
     overflow-y: auto;
-    gap: 0.2rem;
+    gap: 0.5rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -248,12 +268,56 @@
     background: var(--marker);
   }
 
-  .mark { flex: none; }
-  .sidebar:not(.expanded) .row { justify-content: center; padding-inline: 0; }
-  .sidebar:not(.expanded) .top .row { flex-direction: column; gap: 4px; }
-  .course { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 1px; }
-  .expanded .course { min-height: 3.6rem; padding-inline: 1rem .6rem; }
-  .course small { color: inherit; opacity: .78; font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .none { padding: 1rem .5rem; font-size: var(--step--1); }
-  input { font-size: var(--step--1); margin-bottom: .5rem; }
+  .mark {
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .sidebar:not(.expanded) .row {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .course {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 0.18rem;
+    min-height: 3.9rem;
+    padding-inline: 0.75rem;
+    font-size: 0.9rem;
+  }
+
+  .course small {
+    opacity: 0.82;
+    font-size: var(--step--2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .none {
+    padding: 1rem 0.5rem;
+    color: var(--ink-soft);
+    font-size: var(--step--1);
+  }
+
+  input {
+    font-size: var(--step--1);
+    background: var(--accent-wash);
+    border-color: var(--rule);
+    color: var(--ink);
+  }
+
+  input::placeholder {
+    color: var(--ink-soft);
+  }
+
+  @media (max-width: 56rem) {
+    .sidebar.expanded {
+      position: absolute;
+      box-shadow: var(--shadow);
+    }
+  }
 </style>

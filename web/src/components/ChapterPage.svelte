@@ -178,8 +178,6 @@
 
 <style>
   .page {
-    max-width: var(--measure);
-    margin-inline: auto;
     display: grid;
     gap: 2rem;
   }

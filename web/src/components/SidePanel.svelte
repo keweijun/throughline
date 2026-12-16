@@ -206,8 +206,7 @@
   @media (max-width: 79.99rem) {
     .panel {
       position: fixed;
-      /* With no bar above the page, the panel over it runs the window's full height, as the docked one does. */
-      top: 0;
+      top: var(--topbar);
       right: var(--side-rail, 0px);
       bottom: 0;
       z-index: 30;
@@ -231,7 +230,7 @@
 
   @media (max-width: 40rem) {
     .panel {
-      width: 100vw;
+      width: calc(100vw - var(--side-rail));
       border-left: 0;
     }
 

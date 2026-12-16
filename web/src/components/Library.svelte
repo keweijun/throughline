@@ -396,7 +396,7 @@
       {@const active = course.path === library?.active}
       {@const ready = !course.error && !!course.concepts}
       {@const go = () => (active ? (app.libraryOpen = false) : void open(course))}
-      <li class="course" class:leading class:ready class:sharing={sharing === course.name} class:menu-open={menuFor === course.name} class:opening={opening === course.name}>
+      <li class="course" class:leading class:ready class:sharing={sharing === course.name} class:menu-open={menuFor === course.name} class:opening-line={opening === course.name}>
         <div class="front"><CourseCover {course} large={leading} /></div>
         <div class="text">
           <div class="title-row">
@@ -1012,8 +1012,14 @@
     z-index: 2;
   }
 
-  .course.opening {
+  .course.opening-line {
     opacity: 0.7;
+  }
+
+  .course.opening-line::before {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
   }
 
   .front {
@@ -1178,7 +1184,6 @@
     height: auto;
     min-height: 10.5rem;
     border-right: 1px solid var(--rule);
-    border-bottom: 0;
     border-radius: calc(var(--radius-l) - 1px) 0 0 calc(var(--radius-l) - 1px);
   }
 
@@ -1237,10 +1242,6 @@
     min-height: 7rem;
     padding: 1rem;
     border: 1px dashed var(--rule-strong);
-    background: transparent;
-  }
-
-  .courses.archived .course {
     background: transparent;
   }
 

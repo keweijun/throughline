@@ -43,7 +43,7 @@
       >
         <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
       </button>
-      {/if}
+    {/if}
   </div>
 
   {#if studying}
@@ -183,7 +183,7 @@
   .places {
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: 1fr;
+    grid-auto-columns: 7rem;
     gap: 0.25rem;
   }
 
@@ -193,7 +193,7 @@
     align-items: center;
     gap: 0.45rem;
     min-height: 2.4rem;
-    padding: 0.35rem 1.25rem;
+    padding: 0.35rem 0.65rem;
     border: 0;
     border-radius: var(--radius-s);
     background: transparent;
@@ -211,16 +211,17 @@
 
   /* The open place carries a ribbon in the colour of the line on the book. */
   .place[aria-current] {
-    background: #24366e;
+    background: var(--navy);
     color: white;
     font-weight: 650;
   }
 
   .place[aria-current]::before {
     content: '';
+    flex: none;
     width: 0.62rem;
     height: 1rem;
-    background: #f0d25c;
+    background: var(--yellow);
     clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
   }
 
@@ -319,17 +320,22 @@
       gap: 0.25rem;
     }
 
-    .place[aria-current]::before {
-      display: none;
+    .places {
+      grid-auto-columns: auto;
     }
 
-    .place {
-      padding-inline: 0.65rem;
+    .place[aria-current]::before {
+      display: none;
     }
   }
 
   /* On a phone the three places tighten, so nothing scrolls sideways. */
   @media (max-width: 30rem) {
+    .switch {
+      padding-inline: 0.25rem;
+      gap: 0.2rem;
+    }
+
     .place {
       padding: 0.25rem 0.5rem;
     }

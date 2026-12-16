@@ -160,12 +160,13 @@
         {/if}
         <button
           class="btn btn-quiet btn-small bookmark"
+          aria-label={bookmarked ? t("Bookmarked") : t("Bookmark section")}
           aria-pressed={bookmarked}
           onclick={() => app.toggleBookmark(concept.id)}
           title={t("Bookmarks are yours. The teacher does not see them.")}
         >
           <Icon icon={bookmarked ? BookmarkCheck : Bookmark} size={16} />
-          {bookmarked ? t("Bookmarked") : t("Bookmark section")}
+          <span>{bookmarked ? t("Bookmarked") : t("Bookmark section")}</span>
         </button>
       </div>
       <h1 id="concept-title">{concept.title}</h1>
@@ -185,7 +186,7 @@
           <div class="about-body"><UnitOverview {preview} {goal} asked={!!question} /></div>
         </details>
       {:else if !previewFailed}
-        <p class="overview loading" aria-busy="true">{t("Loading the section overview…")}</p>
+        <p class="overview loading opening-line" aria-busy="true">{t("Loading the section overview…")}</p>
       {/if}
       {#if isCurrent}
         {#if position?.progress}
@@ -343,7 +344,14 @@
     color: var(--pencil);
   }
 
+  @media (max-width: 40rem) {
+    .bookmark span {
+      display: none;
+    }
+  }
+
   .chapter-link {
+    text-align: left;
     padding: 0;
     border: 0;
     background: none;
@@ -476,7 +484,13 @@
   }
 
   /* While the overview loads, the card keeps its place and size, so nothing below it moves when it arrives. */
+  .overview.loading::before {
+    position: absolute;
+    inset: auto 0 0;
+  }
+
   .overview.loading {
+    position: relative;
     color: var(--pencil);
     font-size: var(--step-0);
     line-height: 1.5;

@@ -329,12 +329,12 @@
     justify-self: end;
     display: grid;
     gap: 0.3rem;
-    max-width: 92%;
-    padding: 0.5rem 0.75rem;
+    max-width: 85%;
+    padding: 0.8rem 1rem;
     border-radius: var(--radius-l);
     background: var(--accent-wash);
     color: var(--ink);
-    font-size: var(--step--1);
+    font-size: var(--step-0);
   }
 
   .said {
@@ -386,7 +386,7 @@
 
   .said-by-codex {
     animation: enter-fade var(--settle) ease;
-    font-size: var(--step--1);
+    font-size: 1rem;
     overflow-wrap: anywhere;
   }
 

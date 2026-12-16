@@ -342,7 +342,11 @@
     gap: 0.4rem;
     padding: 0.55rem 0.75rem 0.6rem;
     border-radius: var(--radius);
-    background: var(--accent-wash);
+    background: var(--raised);
+  }
+
+  .open .asked {
+    border: 1px solid var(--rule);
   }
 
   /* Follow-ups keep the open thread's inset for the panel's close button, so every question box lines up. */
@@ -380,7 +384,7 @@
 
   .answer,
   .supplement .prose {
-    font-size: var(--step-0);
+    font-size: 1rem;
     line-height: 1.65;
   }
 

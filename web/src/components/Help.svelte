@@ -19,7 +19,7 @@
       title: 'Throughline',
       items: [
         { title: 'How Throughline works', text: 'Making a course, learning and reviewing, and what Studio can do: the introduction shown when Throughline first opened.', open: () => (app.welcomeAgain = true) },
-        { title: 'All courses', text: 'Every course in your Throughline folder, also listed in the sidebar to switch between them. Open one, or make a new one.', target: '#open-courses' },
+        { title: 'All courses', text: 'Open a course or make a new one. To switch courses, select the course name at the top or widen the sidebar.', target: '#open-courses' },
         { title: 'Settings', text: 'Appearance and language, the teacher model and its effort, and updates.', target: '#open-settings' },
       ],
     },

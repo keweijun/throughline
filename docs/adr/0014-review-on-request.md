@@ -94,7 +94,7 @@ An entry the learner later gets right stays, marked **Got right** with the date:
 
 ## What goes
 
-The schedule (`review.schedule` intervals, due sections, the daily cap), "Not now" (`review.postpone` and `review_postponements`), the count on **Review** in the top bar, and the `daily_reviews` preference with its Settings row. **Review** stays among the course's places as a plain entry (hidden on phone-width screens, where it used to show only when something was due). **Do later** remains a deferral: set-aside exercises are listed on their section and chapter pages, enter the review context, and are asked again by chapter quizzes.
+The schedule (`review.schedule` intervals, due sections, the daily cap), "Not now" (`review.postpone` and `review_postponements`), the count on **Review** in the top bar, and the `daily_reviews` preference with its Settings row. **Review** stays among the course's places as a plain entry (an icon on phone-width screens). **Do later** remains a deferral: set-aside exercises are listed on their section and chapter pages, enter the review context, and are asked again by chapter quizzes.
 
 A migration (ADR 0007) turns existing review questions into review sets (one set per day they were started), turns each chapter quiz into a set scoped to its chapter keeping its `quiz_id`, and drops postponements and `daily_reviews`. Evidence is untouched.
 

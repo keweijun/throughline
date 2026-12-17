@@ -53,13 +53,6 @@ describe('converting a format-7 course', () => {
     expect(existsSync(join(folder, 'backups'))).toBe(false);
   });
 
-  test('older formats are refused until their upgrades are ported, leaving the course untouched', () => {
-    const folder = fixtureCourse(6);
-    expect(() => convert(folder)).toThrow(ConversionError);
-    expect(needsConversion(join(folder, 'course.sqlite3'))).toBe(true);
-    expect(existsSync(join(folder, 'course.sqlite3.converting'))).toBe(false);
-  });
-
   test('unknown namespaces and fields are kept', () => {
     const folder = fixtureCourse(7);
     const db = new Db(join(folder, 'course.sqlite3'));

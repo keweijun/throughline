@@ -2,6 +2,8 @@
   import { t, type MessageKey } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import type { Chapter } from '../lib/types';
+  import { contextMenu } from '../lib/menu.svelte';
+  import { chapterMenu, sectionMenu } from '../lib/menus';
 
   // The route folded to a capsule: a numbered badge per chapter, and the sections of the chapter in view as dots in a
   // tray under its badge. Its markers are the full route's own (.route-badge, .route-dot), so folding only hides labels.
@@ -73,6 +75,7 @@
             aria-label={name(chapter, index) + ', ' + progress(chapter)}
             title={name(chapter, index) + ' · ' + progress(chapter)}
             onclick={() => app.viewChapter(chapter.id)}
+            use:contextMenu={() => chapterMenu(chapter, index)}
           ><span aria-hidden="true">{index + 1}</span></button>
         {/if}
         {#if open && total}
@@ -87,6 +90,7 @@
                   aria-label={(app.concept(id)?.title ?? id) + ', ' + t(labels[status])}
                   title={app.concept(id)?.title ?? id}
                   onclick={() => app.view(id)}
+                  use:contextMenu={() => sectionMenu(id)}
                 ><span class="route-dot {status}" class:viewing={id === viewing} class:unstudied={app.notStudied(id)}></span></button>
               </li>
             {/each}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { AnotherIcon, LaterIcon, SkipIcon } from '../lib/menu-icons';
   import Icon from './Icon.svelte';
   import { Ellipsis, Pencil } from 'lucide';
   import { locale, t, diagnostic, type MessageKey } from '../lib/i18n.svelte';
@@ -13,8 +14,8 @@
   import SuggestedMemory from './SuggestedMemory.svelte';
   import Composer from './Composer.svelte';
   import Hint from './Hint.svelte';
+  import { contextMenu, menu, type MenuSpec } from '../lib/menu.svelte';
   import TurnControls from './TurnControls.svelte';
-  import { pop } from '../lib/motion';
 
   let { task, number, showSection = false }: { task: Task; number?: number; showSection?: boolean } = $props();
 
@@ -42,20 +43,9 @@
   // The newest feedback opens by itself; a reply the learner folded or unfolded stays that way while they answer again.
   let unfolded = $state<Record<number, boolean>>({});
   let confirmSkip = $state(false);
-  // Setting the exercise aside (another like it, later, skip) is rarer than help, so it waits in a menu in the header.
-  let moreOpen = $state(false);
-  let more = $state<HTMLElement>();
-  $effect(() => {
-    if (!moreOpen) return;
-    const away = (event: Event) => more && !more.contains(event.target as Node) && (moreOpen = false);
-    const escape = (event: KeyboardEvent) => event.key === 'Escape' && (moreOpen = false);
-    document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', escape);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      document.removeEventListener('keydown', escape);
-    };
-  });
+  // Setting the exercise aside (another like it, later, skip) is rarer than help, so it waits in the exercise's menu,
+  // from the … in its header or a right-click on it (ADR 0031).
+  const menuKey = $derived(`exercise:${task.id}`);
   const inputId = $derived(`exercise-input-${task.id}`);
 
   function toggleAsking() {
@@ -104,6 +94,19 @@
   // A part split from a homework question shows the question and where its other parts are taught (ADR 0012).
   const homework = $derived(task.exercise ? app.concept(task.concept_id)?.exercises?.find((e) => e.question === task.exercise && e.part_of) : undefined);
   const titles = (ids: string[] = []) => ids.map((id) => app.concept(id)?.title ?? id).join(', ');
+
+  const setAside = $derived(composing && !working && (variantable || deferrable || skippable));
+  const exerciseMenu = (): MenuSpec | null =>
+    setAside
+      ? {
+          label: t("More actions"),
+          items: [
+            variantable && { label: t("Another like this"), icon: AnotherIcon, run: () => void act('variant'), disabled: busy || writingExercises },
+            deferrable && { label: t("Do later"), icon: LaterIcon, run: () => void act('defer'), disabled: busy },
+            skippable && { label: t("Skip"), icon: SkipIcon, run: () => ((confirmSkip = true), (confirmSolution = false)), disabled: busy, danger: true },
+          ],
+        }
+      : null;
 
   const status = $derived.by(() => {
     if (task.status === 'deferred') return { label: t('Saved for later'), tone: 'caution' };
@@ -185,7 +188,7 @@
   }
 </script>
 
-<article class="exercise card" id="exercise-{task.id}" bind:this={article} class:solved aria-label={task.session_id ? t('Question {number}', { number: number ?? 0 }) : task.origin === 'review' ? (number ? t('Review question {number}', { number }) : t("Review question")) : task.origin === 'chapter_quiz' ? (number ? t('Quiz question {number}', { number }) : t("Quiz question")) : number ? t('Exercise {number}', { number }) : t("Exercise")}>
+<article class="exercise card" id="exercise-{task.id}" bind:this={article} class:solved use:contextMenu={exerciseMenu} aria-label={task.session_id ? t('Question {number}', { number: number ?? 0 }) : task.origin === 'review' ? (number ? t('Review question {number}', { number }) : t("Review question")) : task.origin === 'chapter_quiz' ? (number ? t('Quiz question {number}', { number }) : t("Quiz question")) : number ? t('Exercise {number}', { number }) : t("Exercise")}>
   <header>
     <span class="label">
       {#if task.origin === 'review'}
@@ -212,31 +215,19 @@
       </button>
     {/if}
     {#if status}<span class="chip chip-{status.tone}">{status.label}</span>{/if}
-    {#if composing && !working && (variantable || deferrable || skippable)}
-      <span class="more" bind:this={more}>
+    {#if setAside}
+      <span class="more">
         <button
           class="btn btn-quiet btn-small btn-round more-button"
+          data-menu-key={menuKey}
           aria-haspopup="menu"
-          aria-expanded={moreOpen}
+          aria-expanded={menu.isOpen(menuKey)}
           aria-label={t("More actions")}
           title={t("More actions")}
-          onclick={() => (moreOpen = !moreOpen)}
+          onclick={(event) => menu.toggle(exerciseMenu, event.currentTarget, menuKey, event)}
         >
           <Icon icon={Ellipsis} size={16} />
         </button>
-        {#if moreOpen}
-          <ul class="menu action-menu popover" role="menu" aria-label={t("More actions")} transition:pop={{ from: 'above' }}>
-            {#if variantable}
-              <li role="none"><button role="menuitem" disabled={busy || writingExercises} onclick={() => ((moreOpen = false), act('variant'))}>{t("Another like this")}</button></li>
-            {/if}
-            {#if deferrable}
-              <li role="none"><button role="menuitem" disabled={busy} onclick={() => ((moreOpen = false), act('defer'))}>{t("Do later")}</button></li>
-            {/if}
-            {#if skippable}
-              <li role="none"><button role="menuitem" disabled={busy} onclick={() => ((moreOpen = false), (confirmSkip = true), (confirmSolution = false))}>{t("Skip")}</button></li>
-            {/if}
-          </ul>
-        {/if}
       </span>
     {/if}
   </header>
@@ -584,7 +575,6 @@
   }
 
   .more {
-    position: relative;
     display: inline-flex;
   }
 

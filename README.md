@@ -101,6 +101,7 @@ The library is **All courses**: the course you studied last leads with **Continu
 - **Questions on the side.** Select a sentence or formula, in a lesson or an exercise, and ask about it; the answer comes in the side panel and the lesson stays where it is. Questions that a later section answers properly are saved for that section.
 - **Sources.** Hover a citation to see the cited text; click it to open the exact page or line in the built-in reader. Unchecked sources stay marked "Not checked yet".
 - **Practice.** Exercises follow each lesson and are checked part by part. **Hint**, **Key steps**, **Full solution** and **Ask about this** are always there, but help is recorded, so a helped answer never counts as solved on your own. **Another like this**, **Do later** and **Skip** are in an exercise's ⋯; if the exercises don't suit you, ask for different ones and say what should change.
+- **Right-click.** A section or chapter in the route, an exercise, a note, a question, a Studio chat, a course card or selected text has a menu of what you can do with it: bookmark a section, add a note, drill it or ask Studio about it without opening it first. Text you are reading with nothing selected keeps your browser's menu.
 - **Help.** `?` shows what you can do in the app, the course and the section you're reading, with **Show me** to point at each control, and the keyboard shortcuts. The first time you meet something you can't see, like selecting a passage, a short tip says how it works.
 
 <table>

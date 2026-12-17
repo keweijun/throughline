@@ -14,6 +14,7 @@
   import StudioPage from './components/StudioPage.svelte';
   import SidePanel from './components/SidePanel.svelte';
   import SelectionAsk from './components/SelectionAsk.svelte';
+  import ContextMenu from './components/ContextMenu.svelte';
   import SettingsDialog from './components/SettingsDialog.svelte';
   import PanelRail from './components/PanelRail.svelte';
   import AppSidebar from './components/AppSidebar.svelte';
@@ -336,6 +337,7 @@
 <Welcome />
 <Search />
 <ErrorToast />
+<ContextMenu />
 
 <style>
   .shell {

@@ -6,6 +6,8 @@
   import { app } from '../lib/store.svelte';
   import { solved } from '../lib/format';
   import FoldedRoute from './FoldedRoute.svelte';
+  import { contextMenu } from '../lib/menu.svelte';
+  import { chapterMenu, sectionMenu } from '../lib/menus';
 
   const route = $derived(app.state?.curriculum.route ?? []);
   const currentIndex = $derived(app.routeIndex(app.currentId));
@@ -129,7 +131,7 @@
   {@const viewing = id === app.viewingId && !app.viewingChapter && !app.pageOpen}
   <li class={status} class:passed={index < currentIndex} class:arriving={id === arriving}>
     <span class="node" aria-hidden="true"><span class="route-dot {status}" class:viewing class:unstudied></span></span>
-    <button class="entry" class:viewing aria-current={viewing ? 'page' : undefined} onclick={() => app.view(id)}>
+    <button class="entry" class:viewing aria-current={viewing ? 'page' : undefined} onclick={() => app.view(id)} use:contextMenu={() => sectionMenu(id)}>
       <span class="name">{concept?.title ?? id}{#if app.bookmark(id)}<span class="star" aria-hidden="true" title={t("Bookmarked")}> <Icon icon={Star} size={12} /></span><span class="visually-hidden">, {t("Bookmarked")}</span>{/if}</span>
       {#if status === 'current' || count || waiting || unstudied || prepared.has(id)}
         <span class="meta">
@@ -196,6 +198,7 @@
                 class:viewing={app.viewingChapter === chapter.id && !app.pageOpen}
                 aria-current={app.viewingChapter === chapter.id && !app.pageOpen ? 'page' : undefined}
                 onclick={() => app.viewChapter(chapter.id)}
+                use:contextMenu={() => chapterMenu(chapter, number)}
               >
                 <span class="name">{app.chapterName(chapter, number)}</span>
                 <span class="meta">

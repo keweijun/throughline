@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DeleteIcon, PrintIcon, StudioIcon } from '../lib/menu-icons';
   import { locale, t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { markdown } from '../lib/markdown';
@@ -6,6 +7,8 @@
   import type { Sheet } from '../lib/types';
   import CodexLink from './CodexLink.svelte';
   import InlineConfirm from './InlineConfirm.svelte';
+  import { contextMenu, type MenuSpec } from '../lib/menu.svelte';
+  import { askStudio } from '../lib/menus';
 
   /**
    * A sheet Studio wrote (issue #229), read in Review: what it covers and when it was written on top, to print or to
@@ -31,10 +34,28 @@
     window.addEventListener('afterprint', () => delete document.body.dataset.print, { once: true });
     window.print();
   }
+
+  // The sheet's menu, on its heading (ADR 0031); the sheet itself is reading and keeps the browser's menu.
+  const sheetMenu = (): MenuSpec => ({
+    label: sheet.title,
+    items: [
+      { label: t("Print"), icon: PrintIcon, run: print },
+      course && {
+        label: t("Change in Studio"),
+        icon: StudioIcon,
+        run: () =>
+          void askStudio(
+            { label: t('Sheet: {title}', { title: sheet.title }), text: `sheet "${sheet.title}" (${sheet.id})` },
+            t('$throughline change the sheet "{title}" (sheet {id}) in the course {course}: ', { title: sheet.title, id: sheet.id, course: course.name }),
+          ),
+      },
+      { label: t("Remove"), icon: DeleteIcon, run: () => (removing = true), danger: true },
+    ],
+  });
 </script>
 
 <article class="sheet-view" data-sheet={sheet.id} aria-labelledby="sheet-{sheet.id}">
-  <header>
+  <header use:contextMenu={sheetMenu}>
     <div>
       <h2 id="sheet-{sheet.id}">{sheet.title}</h2>
       <p class="meta">{covers} · {when}</p>

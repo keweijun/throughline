@@ -181,6 +181,7 @@ class Course {
       const found = key ?? session.courses.find((c) => c.key === wanted)?.key ?? session.courses[0]?.key;
       if (!found) throw new ApiError('No course to open');
       await live.open(found);
+      this.#startAt();
     } catch (e) {
       this.openError = (e as Error).message;
     }
@@ -188,6 +189,18 @@ class Course {
 
   #api(path: string) {
     return `/api/courses/${encodeURIComponent(live.key ?? '')}${path}`;
+  }
+
+  /** Opens where a host's link points, once the copy is here (host.startAt). */
+  #startAt() {
+    if (!host.startAt) return;
+    const latest = [...this.#turns.values()]
+      .filter((t) => t.channel === 'mainline' && t.status === 'completed' && !t.chapter_id && t.section_id)
+      .sort((a, b) => b.started_at - a.started_at)[0];
+    const target = host.startAt({ route: this.route, chapters: this.chapters.map((c) => c.id), latestLesson: latest?.section_id ?? null });
+    if (target?.studio) this.showCourse();
+    else if (target?.chapter) this.viewChapter(target.chapter);
+    else if (target?.section) this.view(target.section);
   }
 
   // ---- views over the copy ----

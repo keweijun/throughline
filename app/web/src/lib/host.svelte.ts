@@ -29,6 +29,9 @@ class Host {
   name = $state('');
   /** The interface keeps the language the person chose instead of following each course's. */
   keepsLanguage = false;
+  /** Where the page opens once the course is loaded, for a host that links into a course (a section or chapter id,
+   * or `studio`); returning nothing opens at the learner's position. */
+  startAt: ((course: { route: string[]; chapters: string[]; latestLesson: string | null }) => { section?: string; chapter?: string; studio?: boolean } | null) | null = null;
   slots = $state.raw<Slots>({});
   events: { screen?: (place: string) => void } = {};
   openCourse: ((key: string) => void) | null = null;

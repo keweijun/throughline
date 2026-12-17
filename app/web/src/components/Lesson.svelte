@@ -9,10 +9,11 @@
   import { scrollBehavior } from '../lib/motion';
   import TurnControls from './TurnControls.svelte';
   import CheckQuestion from './CheckQuestion.svelte';
+  import SuggestedChange from './SuggestedChange.svelte';
 
   // Today's lesson turn (web/src/components/Lesson.svelte) over the live copy. Its text is a body: loaded with the
-  // section, streamed in while it runs. Passage notes, suggested memory and changes, hints and earlier attempts come
-  // with their lanes.
+  // section, streamed in while it runs. A suggested course change is handed to Studio. Passage notes, suggested memory,
+  // hints and earlier attempts come with their lanes.
   let { turn }: { turn: Turn } = $props();
 
   // A text already here (a section opened again) is typeset after the page's first frame, one lesson per frame, so
@@ -112,6 +113,8 @@
   {:else if text === undefined}
     <p class="waiting opening-line" aria-busy="true"></p>
   {/if}
+
+  <SuggestedChange turnId={turn.id} />
 
   {#if check && step && entry}
     <div class="check-slot" out:fold>

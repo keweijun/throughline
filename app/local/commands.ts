@@ -54,6 +54,18 @@ export async function runCommand(argv: string[], io: Output): Promise<number> {
       const { openCommand } = await import('./open');
       return openCommand({ course: parsed.positional[0], port, browser: !parsed.values['--no-browser'] }, io);
     }
+    case 'setup': {
+      const parsed = parseArgs(argv.slice(1), { '--no-launcher': 'switch', '--no-open': 'switch', '--language': 'value' });
+      if (parsed.error || parsed.positional.length) return usage(parsed.error ?? 'unrecognized arguments');
+      const language = (parsed.values['--language'] as string | undefined) ?? 'en';
+      if (language !== 'en' && language !== 'zh-CN') return usage(`argument --language: invalid choice: '${language}' (choose from 'en', 'zh-CN')`);
+      const { setupCommand } = await import('./setup');
+      return setupCommand({ launcher: !parsed.values['--no-launcher'], open: !parsed.values['--no-open'], language }, io);
+    }
+    case 'doctor': {
+      const { doctorCommand } = await import('./setup');
+      return doctorCommand(io);
+    }
     case 'stop': {
       const { stopCommand } = await import('./open');
       return stopCommand(io);

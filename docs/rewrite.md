@@ -153,6 +153,27 @@ to routes added after it); without `host` (tests, `bun local/main.ts serve`) not
 `.throughline/host.log` (2 MiB × 3) and `host-output.log`. CI builds the page before `bun test`, since the open/stop
 test starts a real host.
 
+## setup, doctor, the launcher and the Codex checks (lane D)
+
+`throughline setup [--no-launcher] [--no-open] [--language en|zh-CN]` (`local/setup.ts`) does what the Python command
+does: installs the skill into `$THROUGHLINE_SKILLS_DIR` or `~/.agents/skills/throughline` (never over a folder that is
+not ours; removes the pre-0.5 `guided-learning` skill), creates the library and its `AGENTS.md` (only when absent or
+ours), moves courses from earlier default locations (`~/Documents/Throughline`, the old `guided-learning` data
+folders) with their archive marks and trash, adds the launcher, remembers where Codex is (`codex_path` in
+settings.json), opens the app and prints the welcome guide. The skill and icons are embedded in the program from
+`throughline/skill` and `throughline/icons` (`local/assets.ts`, imports `with { type: 'text' | 'file' }`), the one copy
+until cut-over; a test checks the embedded skill is every file there, byte for byte. The launcher
+(`local/launcher.ts`) runs `<program> open`, where the program is the installed binary (`selfCommand()`): a Start menu
+shortcut, `Throughline.app` (`THROUGHLINE_APPLICATIONS` overrides `/Applications` in tests) or a `.desktop` file;
+`/api/launcher` and its desktop, dock and show actions are mounted on the local server. `doctor`
+(`local/setup.ts`) prints the version, platform and runtime, the host log, the Codex checks with a live one-word probe,
+the library, the launcher and whether a host runs; exit 1 on a failure. `local/checks.ts` is `checks.py`:
+`GET/POST /api/checks`, cheap checks every time and the probe once per host in the background.
+
+Never run `setup`, `doctor`'s probe or the launcher against the owner's real folders: set `HOME`, `XDG_CONFIG_HOME`,
+`XDG_DATA_HOME`, `THROUGHLINE_HOME`, `THROUGHLINE_SKILLS_DIR`, `THROUGHLINE_APPLICATIONS` and `CODEX_CLI_PATH` to scratch
+paths.
+
 ## Browser tests
 
 The Python app's Playwright specs in `web/tests/` run unchanged against the new app:

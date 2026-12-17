@@ -6,7 +6,7 @@
 import type { Db, Value } from '../platform/db';
 import { pyDumps, type Doc } from '../db/record';
 import { join } from '../db/record';
-import { MAPPINGS, INTERACTION, type Mapping, type Writer, readLesson, readReading, readTurn, inflateText, deflateText } from '../convert/mappings';
+import { MAPPINGS, INTERACTION, type Documents, type Mapping, type Writer, readLesson, readReading, readTurn, inflateText, deflateText } from '../convert/mappings';
 
 const byNamespace = new Map<string, Mapping>();
 for (const mapping of MAPPINGS) for (const namespace of mapping.namespaces) byNamespace.set(namespace, mapping);
@@ -57,11 +57,12 @@ export class Records {
   constructor(readonly db: Db) {}
 
   /** Stores a record of an old namespace, replacing the one with that key. */
-  put<T>(namespace: string, key: string, doc: T): T {
+  put<T>(namespace: string, key: string, doc: T, related: Documents = new Map()): T {
     const mapping = byNamespace.get(namespace);
     if (!mapping) throw new Error(`Unknown namespace ${namespace}`);
     const written = new Map<string, Set<string>>();
-    mapping.write(upsertWriter(this.db, written), namespace, key, mapping.raw ? pyDumps(doc) : doc, new Map());
+    // `related`: documents of other namespaces a mapping reads while writing (a page reading's figures).
+    mapping.write(upsertWriter(this.db, written), namespace, key, mapping.raw ? pyDumps(doc) : doc, related);
     for (const [table, column] of CHILDREN[namespace] ?? []) {
       const pk = primaryKey(this.db, table);
       const kept = written.get(table) ?? new Set();

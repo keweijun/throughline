@@ -14,8 +14,10 @@ old code goes.
 ```
 app/
   core/              everything both deployments run
-    platform/        the only modules that may use Bun-only APIs: db.ts (bun:sqlite), spawn.ts (child processes);
-                     images and passwords join them when a lane needs them
+    platform/        the only modules that may use Bun-only APIs: db.ts (bun:sqlite), spawn.ts (child processes),
+                     pdf.ts (PDFium as WebAssembly); images and passwords join them when a lane needs them
+    ops/             operation modules by their stable names: registry.ts (execute, read/write transaction, `pdf`
+                     operations), modules.ts (registers every module), sources.ts (sources and readings), ...
     db/              schema.sql (format 1000), schema.ts (live tables, triggers), record.ts (document <-> row codec)
     convert/         the converter from the old single-table format: convert.ts (steps), mappings.ts (per namespace)
     live/            copy.ts: the first load, changed rows since a seq, the data_version watcher
@@ -104,6 +106,54 @@ Every ported prompt path is compared with the Python app's on the fixture course
 **The seams** (`core/server/seams.ts`): who is asking (`People`), which courses exist (`Courses`), how the model is
 reached (`Seams.models`, returning a `ModelAccess`), what the page offers (`Offers`). `local/seams.ts` answers them for
 one learner's machine; a host with many accounts supplies its own and builds its server from `CourseServer`.
+
+## Sources and the reader (lane B)
+
+**Operations** live in `core/ops/<module>.ts`, each exporting `OPERATIONS` (name → `{run, read?, pdf?}`), registered in
+`core/ops/modules.ts`, and run with `execute(course, request)` (`core/ops/registry.ts`): a write transaction, or a read
+one for the operations Python listed in `api.READS`. `pdf: true` loads PDFium first (it loads asynchronously once; the
+operation itself stays synchronous). Lane D's command entry point calls `execute` too. `sources.ts` holds `source.*` and
+the readings operations; `core/server/sources.ts` the reader's routes (`/sources/:source/:revision/:unit[?format=image|pdf]`,
+`/figures/:id[?format=image]`, `/search/sources?q=`). The PDF route answers single byte ranges, as Starlette's
+FileResponse does.
+
+**Comparing with Python**: `scripts/python-ops.py <old-format folder> <requests.json>` runs operation requests through
+the Python app; `tests/ops.ts` `bothAt` runs the same requests through both apps at the same path (source ids are
+hashes of the path) from the same old-format course. `tests/sources.test.ts` compares 31 requests (registering PDFs, text,
+missing and Office files, readings saved three times with figures found again, refused, kept; units, search, renders
+and their errors): identical results and error messages, except PDF unit texts, compared ignoring whitespace.
+`tests/scenarios.ts` builds course states the fixture lacks with the Python app's own operations.
+
+**PDFium** (`@embedpdf/pdfium` 2.15.1, MIT; PNGs by `fast-png`): `core/platform/pdf.ts`. A document is read through
+PDFium's file-access callback, a range at a time, so a large PDF never sits in memory. Rendering copies pypdfium2's
+arithmetic (bitmap size from the page size and crop margins, each rounded up), so a page or crop has the same pixel size
+as today. All calls are synchronous, which serialises them as pages.py's lock did.
+
+**PDF text: PDFium against pypdf** (29 PDFs, 994 pages, from the real course copy; `/tmp`-only script, not committed):
+- PDFium's text equals pypdf's exactly on 113 pages and differs only in whitespace on 654 more: 77% of pages carry the
+  same characters. On the other 227 the characters agree at a median similarity of 0.98 (lowest 0.80).
+- The whitespace differences: PDFium breaks lines where pypdf put a space (3,900 times) or nothing (5,500), and drops
+  spaces pypdf inserted, mostly between CJK characters (890 of 1,535). The character differences sit in formulas: the
+  order of math-italic letters and combining accents (hats on operators) differs.
+- PDFium takes 0.9 s for all 994 pages; pypdf 7.9 s.
+- The course's stored text is pypdf's on 823 of 994 pages; the rest were registered with an older pypdf.
+- **Search**: `source.search` matches each word of the query as a substring of a unit's text. Of 31,540 distinct
+  pypdf words, 5,803 are not whitespace-separated words of PDFium's text and 3,578 are not substrings of it, nearly all
+  because a line break now splits or joins them; ignoring whitespace, only 649 (2%) are missing, all formula fragments
+  with combining accents. So a multi-word query that spans a line break can match a pypdf page and miss the same page
+  read by PDFium, and vice versa.
+- **Highlights** are not affected: the reader's text layer is pdf.js's, whatever the server extracted, and passages are
+  matched in it ignoring whitespace (`web/src/lib/highlight.ts`). The teacher reads readings where pages have them.
+- **What the port does**: a revision already stored keeps its units, even when registered again (Python re-extracts the
+  same bytes; the result was the same text, so this only matters across the pypdf/PDFium switch). New revisions get
+  PDFium's text, `\r\n` made `\n`. If search across line breaks matters, the fix is in `source.search` (match words
+  ignoring line breaks), not in the extractor; not done, since that would change Python's search behaviour.
+
+**Source images with a section's first lesson** (from the skeleton's list): done. `sendsImages` / `sourceImages` in
+`core/teach/prompts.ts` port Preparation._sends_images / _source_images and prompts.source_images; the teacher draws the
+figure crops and problem pages with `source.render` and passes them to the runner. `tests/lesson.test.ts` compares the
+prompts and the image files (by name) with Python's on a course whose next section links a read page with a figure and
+a problem. Preparation turns (lane A) can call the same two functions.
 
 ## Measurements (18 December 2026, the owner's largest course)
 
@@ -196,9 +246,7 @@ unfinished lesson, one).
 - **The turn engine covers lessons only**: mainline turns and prepared steps, their completion hooks for the step plan,
   check, memory note and course change. Key points from the last step, side questions, practice, drills, preparation
   (background), memory consolidation, chapter builds, recaps and regenerating a paused turn are lane A's or B's;
-  `buildPrompt` refuses other channels. Source images sent with a first lesson (figures, problem pages) are lane B's: the
-  prompt leaves out that line, which differs from Python only for a section's first lesson taught without preparation
-  whose pages have readings with figures or problems.
+  `buildPrompt` refuses other channels. Source images sent with a first lesson are done (see "Sources and the reader").
 - **`Records` reads whole small tables** for some lookups (`all('memory')`, `list('web_branches')`); fine at this size,
   worth plain queries when a lane touches them.
 - **Streaming text is persisted every 250 ms** as `stream.events` batches, each one change of the turn row; a crash

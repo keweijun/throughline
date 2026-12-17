@@ -6,6 +6,8 @@ The course folder holds an old-format course (it is changed: use a copy). Scenar
   new-lesson   a New lesson in the current section: step 1, its reply with a plan and a check, the prepared step 2, a
                wrong check answer (step 2 prepared again with a repair), Continue, the prepared step 3, Continue.
   first-lesson enter the section after the current one and start its first lesson.
+  first-lesson-images  as first-lesson, on a course whose next section links a PDF page read with a figure and a
+               problem: prints {prompts, images}, the image files sent with each prompt by name.
   continue     Continue the unfinished lesson at the position, after dropping any prepared step, so the step is written
                now (only lesson prompts are compared: practice is not ported yet).
 Replies come from app/tests/fixtures/lesson-replies.json, by the step number the prompt asks for. The port runs the
@@ -30,12 +32,14 @@ TEACHER = 'You are a Throughline teacher.'
 class Scripted:
     def __init__(self):
         self.prompts = []
+        self.images = []  # the image files sent with each prompt, by name
 
     def run(self, prompt, cwd, emit, cancel, images=()):
         text = str(prompt)
         if not text.startswith(TEACHER) or 'Practice service request' in text:
             return  # background work, practice: not ported yet; no reply, the turn fails quietly
         self.prompts.append(text)
+        self.images.append([Path(p).name for p in images])
         step = re.search(r'This reply teaches step (\d+)', text)
         number = step.group(1) if step else '1'
         reply = REPLIES['first'] if 'first lesson for this section' in text or 'first lesson of the chapter' in text else REPLIES.get(number, REPLIES['3'])
@@ -84,6 +88,15 @@ def main(folder, scenario):
             settle(host)
             host.start_lesson({'id': 'lesson-first'})
             settle(host)
+        elif scenario == 'first-lesson-images':
+            # The next section links page 1 of a PDF whose reading lists a figure and a problem (app/tests/scenarios.ts
+            # prepares the course), so its first lesson, taught without preparation, sends their images (ADR 0019).
+            position = host.operation({'op': 'course.status'})['position']['concept_id']
+            following = host.operation({'op': 'curriculum.context', 'concept_id': position})['next_concept_id']
+            host.practice.enter(following, 'enter-1')
+            settle(host)
+            host.start_lesson({'id': 'lesson-first'})
+            settle(host)
         elif scenario == 'continue':
             position = host.operation({'op': 'course.status'})['position']['concept_id']
             lesson = next(l for l in host.operation({'op': 'lesson.list', 'concept_id': position})['lessons']
@@ -95,7 +108,8 @@ def main(folder, scenario):
             raise SystemExit(f'unknown scenario {scenario}')
     finally:
         host.close()
-    json.dump(runner.prompts, sys.stdout, ensure_ascii=False, indent=1)
+    json.dump(runner.prompts if scenario != 'first-lesson-images' else {'prompts': runner.prompts, 'images': runner.images},
+              sys.stdout, ensure_ascii=False, indent=1)
 
 
 if __name__ == '__main__':

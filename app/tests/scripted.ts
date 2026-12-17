@@ -8,13 +8,16 @@ const REPLIES = JSON.parse(readFileSync(join(import.meta.dir, 'fixtures/lesson-r
 
 export class Scripted implements ModelAccess, ModelRunner {
   prompts: Prompt[] = [];
+  /** The image files sent with each prompt, by name. */
+  images: string[][] = [];
   /** Milliseconds between deltas; a test can hold a turn running. */
   delay = 0;
   runner() {
     return this;
   }
-  async run(prompt: Prompt, { emit, signal }: RunOptions): Promise<void> {
+  async run(prompt: Prompt, { emit, signal, images = [] }: RunOptions): Promise<void> {
     this.prompts.push(prompt);
+    this.images.push(images.map((path) => path.split(/[\\/]/).pop()!));
     const text = prompt.text();
     const step = /This reply teaches step (\d+)/.exec(text)?.[1] ?? '1';
     const reply = /first lesson for this section|first lesson of the chapter/.test(text) ? REPLIES.first : (REPLIES[step] ?? REPLIES['3']);
@@ -54,7 +57,7 @@ export async function runScenario(scenario: string, teacher: import('../core/tea
     teacher.continueLesson('lesson-new', { id: 'continue-1' });
     await teacher.idle();
     teacher.continueLesson('lesson-new', { id: 'continue-2' });
-  } else if (scenario === 'first-lesson') {
+  } else if (scenario === 'first-lesson' || scenario === 'first-lesson-images') {
     const plan = course.plan();
     teacher.enterSection(plan.route[plan.route.indexOf(position) + 1], 'enter-1');
     await teacher.idle();

@@ -464,6 +464,7 @@ CREATE TABLE course_changes (            -- live; id = the turn that suggested i
 CREATE TABLE chapter_builds (            -- live
   chapter_id TEXT PRIMARY KEY, status TEXT, trigger TEXT, turn_id TEXT, attempt INTEGER,
   requested_at REAL, started_at REAL, finished_at REAL, discarded INTEGER,
+  error TEXT,                                -- why a build failed, which the chapter page shows
   data TEXT CHECK (json_valid(data))
 ) STRICT;
 
@@ -505,7 +506,8 @@ CREATE TABLE changes (
   seq  INTEGER PRIMARY KEY AUTOINCREMENT,
   tbl  TEXT NOT NULL,
   pk   TEXT NOT NULL,                       -- the row's key as a JSON array
-  op   TEXT NOT NULL CHECK (op IN ('insert', 'update', 'delete'))
+  op   TEXT NOT NULL CHECK (op IN ('insert', 'update', 'delete')),
+  at   REAL NOT NULL DEFAULT (unixepoch('subsec'))  -- when it was recorded, for trimming (core/live/copy.ts `trim`)
 ) STRICT;
 
 -- An old Python Throughline opening a converted course finds format 1000 and asks the learner to update.

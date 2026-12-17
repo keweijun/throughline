@@ -59,6 +59,27 @@ test('narrow screens use drawers without horizontal overflow', async ({ page, co
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
+test('course search stays in the course bar and navigation respects reduced motion', async ({ page, course }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { errors } = await course('navigation_browser_fixture');
+  const rail = page.locator('#app-sidebar');
+  const search = page.getByRole('button', { name: 'Search this course' });
+  await expect(page.locator('.topbar').getByRole('button', { name: 'Search this course' })).toBeVisible();
+  await expect(rail.getByRole('button', { name: 'Search this course' })).toHaveCount(0);
+  await rail.getByRole('button', { name: 'Expand the sidebar' }).click();
+  await expect(rail.getByRole('searchbox', { name: 'Find a course' })).toBeVisible();
+  await expect(rail).toHaveCSS('transition-duration', '0s');
+  await rail.getByRole('button', { name: 'Collapse the sidebar' }).click();
+  await search.click();
+  const dialog = page.getByRole('dialog', { name: 'Search this course' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCSS('animation-name', 'none');
+  await page.keyboard.press('Escape');
+  await page.locator('#open-courses').click();
+  await expect(search).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('a dialog closes on a click outside it but not on a drag out of it, and dialogs and the side panel leave rather than vanish', async ({ page, course }) => {
   const { errors } = await course('navigation_browser_fixture');
   const opens = [() => page.getByRole('button', { name: 'Settings' }).click(), () => page.keyboard.press('?')];

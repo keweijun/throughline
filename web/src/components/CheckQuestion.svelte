@@ -54,7 +54,7 @@
   const md = (text: string) => ({ passage: true, language: locale.language, text });
 </script>
 
-<div class="check" role="group" aria-label={label ?? t('Check question')} data-check use:passage={{ section, anchor: taskId ? { task_id: taskId } : null, highlight: false }}>
+<div class="check card" role="group" aria-label={label ?? t('Check question')} data-check use:passage={{ section, anchor: taskId ? { task_id: taskId } : null, highlight: false }}>
   <p class="label">{label ?? t('Check question')}</p>
   <div class="prose question" use:markdown={md(check.question)}></div>
   <div class="options">
@@ -99,10 +99,8 @@
     display: grid;
     gap: 0.6rem;
     margin-top: 1.75rem;
-    padding: 1rem 1.1rem;
-    border: 1px solid var(--rule);
-    border-left: 3px solid var(--accent);
-    border-radius: var(--radius);
+    padding: 1.3rem;
+    border-top: 3px solid var(--accent);
     background: var(--sheet);
     font-size: var(--step-0);
   }
@@ -124,7 +122,7 @@
   }
 
   .option {
-    padding: 0.5rem 0.75rem;
+    padding: 0.65rem 0.85rem;
     border: 1px solid var(--rule-strong);
     border-radius: var(--radius);
     background: var(--raised);

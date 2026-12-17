@@ -22,16 +22,16 @@
 </script>
 
 {#if access?.sandbox_missing && !access.full_access}
-  <section class="sandbox" aria-label={t("Codex's sandbox")}>
+  <section class="sandbox studio-prompt" aria-label={t("Codex's sandbox")}>
     <h3>{t("Codex's sandbox is not set up on this Windows computer")}</h3>
     <p>{t("With Library access, Codex writes only inside your Throughline folder, and it needs its sandbox for that. Set it up once, or let Codex work without it.")}</p>
     {#if access.setting_up}
       <p role="status">{t("Setting up the sandbox… Windows may ask whether Codex can make changes.")}</p>
     {:else if access.setup_error}
-      <p class="failed" role="status">{t("The sandbox was not set up: {error}", { error: access.setup_error })}</p>
+      <p class="failed error-message" role="status">{t("The sandbox was not set up: {error}", { error: access.setup_error })}</p>
     {/if}
     <div class="actions">
-      <button class="btn btn-small btn-primary" disabled={busy || access.setting_up} onclick={() => run(() => studio.setUpSandbox())}>
+      <button class="btn btn-small btn-primary" aria-busy={busy} disabled={busy || access.setting_up} onclick={() => run(() => studio.setUpSandbox())}>
         {access.setup_error ? t("Try again") : t("Set up the sandbox")}
       </button>
       <button class="btn btn-small btn-quiet" disabled={busy} onclick={() => run(() => studio.setFullAccess(true))}>{t("Use Full access")}</button>
@@ -41,17 +41,6 @@
 {/if}
 
 <style>
-  .sandbox {
-    animation: enter-rise var(--settle) var(--ease-out);
-    display: grid;
-    gap: 0.5rem;
-    padding: 0.7rem 0.8rem;
-    border: 1px solid var(--caution);
-    border-radius: var(--radius-l);
-    background: var(--caution-wash);
-    font-size: var(--step--1);
-  }
-
   h3 {
     font-size: var(--step--1);
     font-weight: 600;

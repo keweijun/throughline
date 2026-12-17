@@ -47,12 +47,12 @@
     {#if turn.status === 'running'}
       <span class="chip" role="status"><span class="live-dot" aria-hidden="true"></span>{label ?? t(status.label)}</span>
       {#if controls}
-        <button class="btn btn-quiet btn-small" disabled={busy} onclick={() => run(onstop ?? (() => app.pause(turn.id)))}>{stopLabel ?? t('Stop')}</button>
+        <button class="btn btn-quiet btn-small" aria-busy={busy} disabled={busy} onclick={() => run(onstop ?? (() => app.pause(turn.id)))}>{stopLabel ?? t('Stop')}</button>
       {/if}
     {:else}
       {#if chip}<span class="chip chip-{status.tone}">{t(status.label)}</span>{/if}
       {#if controls}
-        <button class="btn btn-small" disabled={busy} onclick={() => run(() => app.regenerate(turn.id))}>{regenerateLabel ?? t('Regenerate')}</button>
+        <button class="btn btn-small" aria-busy={busy} disabled={busy} onclick={() => run(() => app.regenerate(turn.id))}>{regenerateLabel ?? t('Regenerate')}</button>
       {/if}
     {/if}
   </span>

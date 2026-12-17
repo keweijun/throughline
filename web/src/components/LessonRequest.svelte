@@ -51,7 +51,7 @@
 </script>
 
 {#if !running || running.concept_id !== conceptId}
-  <div class="request" class:first={!hasLesson} class:quiet={hasLesson && !writing}>
+  <div class="request" class:card={!hasLesson} class:first={!hasLesson} class:quiet={hasLesson && !writing}>
     {#if !hasLesson}
       <h2>{t("Start this section")}</h2>
       {@const chapter = app.chapterOf(conceptId)}
@@ -80,7 +80,7 @@
       </div>
     {:else if !writing}
       <div class="row">
-        <button class="btn btn-primary" disabled={busy || !!running} onclick={start}>{t("Start lesson")}</button>
+        <button class="btn btn-primary" aria-busy={busy} disabled={busy || !!running} onclick={start}>{t("Start lesson")}</button>
         <button class="btn btn-quiet" onclick={chooseFocus}>{t("Choose a focus")}</button>
       </div>
     {:else}
@@ -128,8 +128,6 @@
   .request.first {
     margin-top: 0;
     padding: 1.5rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-l);
     background: var(--sheet);
   }
 

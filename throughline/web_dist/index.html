@@ -5,9 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- Restore reading preferences before styles paint, even on a cold reload. -->
+    <script>
+      try {
+        const palette = localStorage.getItem('palette');
+        if (palette === 'folio' || palette === 'plum') document.documentElement.dataset.palette = palette;
+        const theme = localStorage.getItem('theme');
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+        const reading = localStorage.getItem('reading');
+        if (reading === 'small' || reading === 'large' || reading === 'larger') document.documentElement.dataset.reading = reading;
+      } catch {
+        // Storage can be unavailable in private windows; the system theme still applies.
+      }
+    </script>
     <title>Throughline</title>
-    <script type="module" crossorigin src="/assets/index-DL-YMcAa.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-DGhS9mtu.css">
+    <script type="module" crossorigin src="/assets/index-fPSNZok0.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CNSefuYI.css">
   </head>
   <body>
     <div id="app"></div>

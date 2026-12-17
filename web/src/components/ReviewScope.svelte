@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { ChevronDown } from 'lucide';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { pop } from '../lib/motion';
@@ -89,13 +91,13 @@
 
 <div class="scope" bind:this={root}>
   <!-- The button sits in Review's box, a form: it opens the picker, never sends the request. -->
-  <button type="button" class="pick" aria-haspopup="true" aria-expanded={open} title={name} onclick={toggle}>
+  <button type="button" class="pick btn btn-small" aria-haspopup="true" aria-expanded={open} title={name} onclick={toggle}>
     <span class="label">{t('Covering')}</span>
     <span class="name">{name}</span>
-    <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8" /></svg>
+    <Icon icon={ChevronDown} size={16} />
   </button>
   {#if open}
-    <div class="picker" class:folding role="group" aria-label={t('What to review')} transition:pop={{ from: 'above' }}>
+    <div class="picker popover" class:folding role="group" aria-label={t('What to review')} transition:pop={{ from: 'above' }}>
       <label class="all">
         <input type="radio" checked={everything} onchange={() => onchange({ chapter_ids: [], concept_ids: [] })} />
         {t('Everything studied')}
@@ -117,7 +119,7 @@
               {#if folding && !filter.trim()}
                 <button type="button" class="fold" aria-expanded={unfolded.includes(item.id)} aria-label={t('Sections of {chapter}', { chapter: item.title })} onclick={() => unfold(item.id)}>
                   <span class="sections-count">{some(item) ? t('{chosen} of {count}', { chosen: item.studied.filter((id) => value.concept_ids.includes(id)).length, count: item.studied.length }) : item.studied.length}</span>
-                  <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8" /></svg>
+                  <Icon icon={ChevronDown} size={16} />
                 </button>
               {/if}
             </div>
@@ -141,19 +143,7 @@
   }
 
   .pick {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.4rem;
     max-width: 100%;
-    padding: 0.3rem 0.65rem;
-    border: 1px solid var(--rule-strong);
-    border-radius: var(--radius-pill);
-    background: var(--sheet);
-    color: var(--ink);
-    font: inherit;
-    font-size: var(--step--1);
-    cursor: pointer;
-    transition: border-color 0.15s ease;
   }
 
   .pick:hover,
@@ -173,14 +163,9 @@
     text-overflow: ellipsis;
   }
 
-  svg {
-    flex: none;
+  .scope :global(.lucide) {
     align-self: center;
-    fill: none;
-    stroke: var(--pencil);
-    stroke-width: 1.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    color: var(--pencil);
   }
 
   /* Over the page, from the button, the same look as the course's menu in Studio. */
@@ -196,26 +181,11 @@
     max-height: min(28rem, calc(100dvh - 10rem));
     overflow-y: auto;
     padding: 0.6rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-l);
-    background: var(--sheet);
-    box-shadow: var(--shadow);
   }
 
   .filter {
-    width: 100%;
     padding: 0.35rem 0.55rem;
-    border: 1px solid var(--rule-strong);
-    border-radius: var(--radius);
-    background: var(--raised);
-    color: var(--ink);
-    font: inherit;
     font-size: var(--step--1);
-  }
-
-  .filter:focus {
-    border-color: var(--accent);
-    outline: none;
   }
 
   .chapter-row {
@@ -256,17 +226,12 @@
     color: var(--ink);
   }
 
-  .fold[aria-expanded='true'] svg {
+  .fold[aria-expanded='true'] :global(.lucide) {
     rotate: 180deg;
   }
 
-  .fold svg {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    transition: rotate 0.15s ease;
+  .fold :global(.lucide) {
+    transition: rotate var(--quick) var(--ease-out);
   }
 
   fieldset {

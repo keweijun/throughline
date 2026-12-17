@@ -163,7 +163,8 @@ test('in Studio only Source opens beside it; Questions and Notes go back to Lear
   await page.keyboard.press('s');
   await expect(page.getByRole('complementary', { name: 'Source' })).toBeVisible();
   await expect(page.locator('#toggle-source')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#course-title')).toBeVisible();
+  // Still in Studio; its column may fold away beside a wide document, so the frame is what shows it.
+  await expect(page.locator('#course-studio')).toBeVisible();
   await page.keyboard.press('s');
   await expect(panel).toBeHidden();
 
@@ -518,11 +519,26 @@ test('appearance offers the theme as cards and applies the choice at once', asyn
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('radio', { name: 'Match the system' }).check();
   await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+
+  // The colour theme is a choice of its own, kept in the browser. It recolours the interface, but a course's own mark
+  // keeps the course's colour: switching themes or courses never mixes the two.
+  const rail = page.locator('#app-sidebar');
+  const place = page.locator('.place[aria-current="page"]');
+  const mark = () => page.locator('#switch-course').evaluate((node) => getComputedStyle(node, '::before').backgroundColor);
+  const [navyRail, navyPlace, navyMark] = [await rail.evaluate((node) => getComputedStyle(node).backgroundColor), await place.evaluate((node) => getComputedStyle(node).color), await mark()];
+  await page.getByRole('radio', { name: 'Folio' }).check();
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'folio');
+  await expect(rail).not.toHaveCSS('background-color', navyRail);
+  await expect(place).not.toHaveCSS('color', navyPlace);
+  expect(await mark()).toBe(navyMark);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'folio');
+  await expect(rail).not.toHaveCSS('background-color', navyRail);
 });
 
 test('Learn keeps its place while the learner goes to Studio and back', async ({ page, course }) => {
   await course('demo_course_fixture');
-  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.setViewportSize({ width: 1108, height: 800 });
   const stage = page.locator('#stage');
   await stage.evaluate((node) => node.scrollTo({ top: 400, behavior: 'instant' }));
   await expect.poll(() => stage.evaluate((node) => node.scrollTop)).toBe(400);

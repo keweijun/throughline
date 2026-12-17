@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { ChevronLeft } from 'lucide';
   import { passage } from '../lib/passage.svelte';
   import { t, type MessageKey } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -184,7 +186,7 @@
 <!-- What to go over is one request in the box: a particular point in its words, the chapters under Covering, and how. -->
 {#snippet how()}
   <ReviewScope value={scope} onchange={setScope} />
-  <div class="how" role="radiogroup" aria-label={t("How to go over it")}>
+  <div class="how segmented" role="radiogroup" aria-label={t("How to go over it")}>
     {#each choices as item (item.way)}
       <button type="button" role="radio" aria-checked={way === item.way} onclick={() => (way = item.way)}>{t(item.label)}</button>
     {/each}
@@ -192,11 +194,11 @@
 {/snippet}
 
 {#if review}
-  <article class="page still" aria-labelledby="review-title">
-    <!-- The top bar already says Review; the heading names the place for assistive technology. -->
+  <article class="page" aria-labelledby="review-title">
+    <!-- The course's places already say Review; the heading names the place for assistive technology. -->
     <h1 id="review-title" class="visually-hidden">{t("Review")}</h1>
     {#if nothing}
-      <section class="empty">
+      <section class="empty empty-state">
         <h2>{t("Nothing to review yet")}</h2>
         <p>{t("Once you have studied a section, you can review it here.")}</p>
       </section>
@@ -239,7 +241,7 @@
           <h3 id="home-read">{t("Read")}</h3>
           <ul class="tiles">
             <li>
-              <button class="tile" onclick={() => app.showReviewView('points')}>
+              <button class="tile card" onclick={() => app.showReviewView('points')}>
                 <span class="tile-name">{t("Key points")}</span>
                 {#if glimpse}
                   <span class="glimpse" use:markdown={{ passage: false, language: locale.language, text: glimpse }}></span>
@@ -248,7 +250,7 @@
               </button>
             </li>
             <li>
-              <button class="tile" onclick={() => app.showReviewView('mistakes')}>
+              <button class="tile card" onclick={() => app.showReviewView('mistakes')}>
                 <span class="tile-name">{t("Mistakes")}</span>
                 {#if latestMiss}
                   <span class="glimpse" use:markdown={{ passage: false, language: locale.language, text: latestMiss.question }}></span>
@@ -258,7 +260,7 @@
             </li>
             {#each sheets as sheet (sheet.id)}
               <li>
-                <button class="tile" onclick={() => app.showReviewView('sheets', sheet.id)}>
+                <button class="tile card" onclick={() => app.showReviewView('sheets', sheet.id)}>
                   <span class="tile-name">{sheet.title}</span>
                   <!-- The top of the sheet, small, as a page seen from a step back. -->
                   <span class="glimpse page-glimpse" use:markdown={{ passage: false, language: locale.language, text: sheet.markdown }}></span>
@@ -276,7 +278,7 @@
                 <button class="link" onclick={() => (allSessions = !allSessions)}>{allSessions ? t("Fewer") : t("All {count}", { count: sessions.length })}</button>
               {/if}
             </div>
-            <ul class="rows">
+            <ul class="rows card">
               {#each allSessions ? sessions : sessions.slice(0, 3) as session (session.id)}
                 <li>
                   <button class="row" onclick={() => openSession(session.id)}>
@@ -296,7 +298,7 @@
       <div class="place">
         <nav class="review-aside" aria-label={t("Ways to review")}>
           <button class="home-link" onclick={() => app.showReviewView('home')}>
-            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M12 5l-5 5 5 5" /></svg>
+            <Icon icon={ChevronLeft} size={16} />
             {t("Review home")}
           </button>
 
@@ -367,7 +369,7 @@
                 <section class="chapter" aria-label={chapter.title}>
                   {#if app.chapters.length > 1}<h3 class="chapter-title">{chapter.title}</h3>{/if}
                   {#if sheet && ids.length > 1}<div class="prose connection" use:passage={{ anchor: null }} use:markdown={{ passage: true, language: locale.language, text: sheet.connection }}></div>{/if}
-                  <div class="points">
+                  <div class="points card">
                     {#each ids as id (id)}
                       <KeyPoints value={app.keyPoints(id)!} section ontest={(point) => test(point, id)} />
                     {/each}
@@ -477,15 +479,6 @@
     font-weight: 600;
   }
 
-  .home-link svg {
-    flex: none;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
   .name {
     flex: 1;
     min-width: 0;
@@ -565,9 +558,6 @@
     display: grid;
     gap: 1.5rem;
     padding: 1.2rem 1.4rem 1.3rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    background: var(--raised);
   }
 
   /* Review's home: no wider than the Studio frame, centred, a little way down the page. */
@@ -576,9 +566,9 @@
     isolation: isolate;
     display: grid;
     gap: 1rem;
-    max-width: 46rem;
+    max-width: 51rem;
     margin-inline: auto;
-    padding: clamp(1rem, 7vh, 4rem) 0 2rem;
+    padding: 2rem 0;
   }
 
   /* The course's lines across the top of the page, as New course has its own, fading out on every side. */
@@ -643,7 +633,8 @@
 
   .question {
     font-family: var(--serif);
-    font-size: var(--step-3);
+    font-size: 2.45rem;
+    letter-spacing: -0.035em;
     font-weight: 600;
     line-height: 1.2;
     text-align: center;
@@ -658,39 +649,6 @@
   }
 
   /* How to go over it, chosen inside the box. It shares the box's one row with Start, so the key hint steps aside. */
-  /* The two ways as one switch, styled as .segmented (app.css) is: both in view, the chosen one filled. */
-  .how {
-    display: inline-flex;
-    gap: 2px;
-    padding: 2px;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-pill);
-    background: var(--raised);
-  }
-
-  .how button {
-    padding: 0.2rem 0.8rem;
-    border: 0;
-    border-radius: var(--radius-pill);
-    background: none;
-    color: var(--pencil);
-    font: inherit;
-    font-size: var(--step--1);
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background-color var(--quick) ease, color var(--quick) ease;
-  }
-
-  .how button:hover {
-    color: var(--ink);
-  }
-
-  .how button[aria-checked='true'] {
-    background: var(--accent-wash);
-    color: var(--accent);
-    font-weight: 600;
-  }
-
   .home :global(.composer .keys) {
     display: none;
   }
@@ -775,28 +733,21 @@
     align-content: start;
     gap: 0.4rem;
     width: 100%;
-    height: 7.5rem;
-    padding: 0.8rem 1rem 0.75rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    background: var(--raised);
-    color: var(--ink);
+    height: 10rem;
+    padding: 1rem;
     font: inherit;
-    text-align: left;
-    cursor: pointer;
-    transition: border-color 0.15s ease;
-  }
-
-  .tile:hover {
-    border-color: var(--pencil);
   }
 
   .tile-name {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    font-size: var(--step-0);
-    font-weight: 600;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    font: 600 1.2rem/1.25 var(--serif);
+    letter-spacing: -0.02em;
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
   }
 
   /* A glimpse, quieter than the name: two whole lines at most, as the lesson sets them. */
@@ -863,9 +814,6 @@
     display: grid;
     margin: 0;
     padding: 0;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    background: var(--raised);
     list-style: none;
   }
 
@@ -907,20 +855,8 @@
   }
 
   .empty {
-    display: grid;
-    justify-items: start;
-    gap: 0.5rem;
     max-width: var(--measure);
     margin-inline: auto;
-    padding: 1.25rem 1.35rem;
-    border: 1px dashed var(--rule-strong);
-    border-radius: var(--radius);
-    font-size: var(--step-0);
-  }
-
-  .empty h2 {
-    font-size: var(--step-0);
-    font-weight: 600;
   }
 
   /* No room for the column beside the page (a side panel open on a narrow window): it goes above the page, its lists

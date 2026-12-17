@@ -118,8 +118,8 @@
     pointer-events: auto;
     animation: capsule-in var(--settle) var(--ease-out);
     transition:
-      border-color var(--quick) ease,
-      box-shadow var(--quick) ease;
+      border-color var(--quick) var(--ease-out),
+      box-shadow var(--quick) var(--ease-out);
   }
 
   .mini:hover {
@@ -182,7 +182,7 @@
     width: 1.85rem;
     border-radius: var(--radius-pill);
     background: var(--route-tray);
-    animation: capsule-fill var(--settle) ease;
+    animation: capsule-fill var(--settle) var(--ease-out);
   }
 
   .chapter + .chapter:has(> .tray)::after {

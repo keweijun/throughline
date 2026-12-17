@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { Pencil, QuestionMark, X } from 'lucide';
   import { selectionMarkdown } from '../lib/selection';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -49,8 +51,10 @@
     if (!pop || !anchor) return;
     const { width, height } = pop.getBoundingClientRect();
     const gap = 10;
-    // The top bar covers the top of the window, so the reading area's top is the edge to keep clear of.
-    const edge = (document.getElementById('stage')?.getBoundingClientRect().top ?? 0) + 8;
+    // Keep the toolbar inside the stage, below the course bar and clear of the scroll padding.
+    const stage = document.getElementById('stage');
+    const clear = stage ? parseFloat(getComputedStyle(stage).scrollPaddingTop) || 0 : 0;
+    const edge = (stage?.getBoundingClientRect().top ?? 0) + clear + 8;
     const fitsAbove = anchor.top - gap - height >= edge;
     const fitsBelow = anchor.bottom + gap + height <= window.innerHeight - 8;
     side = fitsAbove || !fitsBelow ? 'above' : 'below';
@@ -232,35 +236,35 @@
 <svelte:window onscrollcapture={(e) => !(e.target instanceof Element && e.target.closest('.cm-editor')) && (visible = false)} />
 
 {#if visible && target}
-  <div bind:this={pop} class="pop bar" data-side={side} role="toolbar" aria-label={t("Your highlight")} style:left="{left}px" style:top="{top}px" style:--caret="{caret}px">
+  <div bind:this={pop} class="pop popover bar" data-side={side} role="toolbar" aria-label={t("Your highlight")} style:left="{left}px" style:top="{top}px" style:--caret="{caret}px">
     {#if confirmRemove}
       <span class="asking">{t("Delete this note?")}</span>
       <!-- svelte-ignore a11y_autofocus -->
-      <button class="danger" autofocus onpointerdown={(e) => e.preventDefault()} onclick={remove} onkeydown={(e) => e.key === 'Escape' && (confirmRemove = false)}>
-        <span class="icon" aria-hidden="true">×</span>{t("Delete")}
+      <button class="btn btn-small btn-danger" autofocus onpointerdown={(e) => e.preventDefault()} onclick={remove} onkeydown={(e) => e.key === 'Escape' && (confirmRemove = false)}>
+        <Icon icon={X} size={16} />{t("Delete")}
       </button>
-      <button onpointerdown={(e) => e.preventDefault()} onclick={() => (confirmRemove = false)}>{t("Cancel")}</button>
+      <button class="btn btn-quiet btn-small" onpointerdown={(e) => e.preventDefault()} onclick={() => (confirmRemove = false)}>{t("Cancel")}</button>
     {:else}
-      <button onpointerdown={(e) => e.preventDefault()} onclick={editNote}>
-        <span class="icon note" aria-hidden="true">✎</span>{target.note ? t("Edit note") : t("Add note")}
+      <button class="btn btn-quiet btn-small" onpointerdown={(e) => e.preventDefault()} onclick={editNote}>
+        <span class="icon passage-mark mine" aria-hidden="true"><Icon icon={Pencil} size={12} /></span>{target.note ? t("Edit note") : t("Add note")}
       </button>
-      <button class="danger" onpointerdown={(e) => e.preventDefault()} onclick={remove}>
-        <span class="icon" aria-hidden="true">×</span>{t("Remove highlight")}
+      <button class="btn btn-quiet btn-small danger" onpointerdown={(e) => e.preventDefault()} onclick={remove}>
+        <Icon icon={X} size={16} />{t("Remove highlight")}
       </button>
     {/if}
   </div>
 {:else if visible}
-  <div bind:this={pop} class="pop bar" data-side={side} role="toolbar" aria-label={t("Selected passage")} style:left="{left}px" style:top="{top}px" style:--caret="{caret}px">
+  <div bind:this={pop} class="pop popover bar" data-side={side} role="toolbar" aria-label={t("Selected passage")} style:left="{left}px" style:top="{top}px" style:--caret="{caret}px">
     {#if annotatable}
-      <button onpointerdown={(e) => e.preventDefault()} onclick={highlight}>
+      <button class="btn btn-quiet btn-small" onpointerdown={(e) => e.preventDefault()} onclick={highlight}>
         <span class="icon swatch" aria-hidden="true"></span>{t("Highlight")}
       </button>
-      <button onpointerdown={(e) => e.preventDefault()} onclick={note}>
-        <span class="icon note" aria-hidden="true">✎</span>{t("Note")}
+      <button class="btn btn-quiet btn-small" onpointerdown={(e) => e.preventDefault()} onclick={note}>
+        <span class="icon passage-mark mine" aria-hidden="true"><Icon icon={Pencil} size={12} /></span>{t("Note")}
       </button>
     {/if}
-    <button onpointerdown={(e) => e.preventDefault()} onclick={ask}>
-      <span class="icon asked" aria-hidden="true">?</span>{t("Ask about this passage")}
+    <button class="btn btn-quiet btn-small" onpointerdown={(e) => e.preventDefault()} onclick={ask}>
+      <span class="icon passage-mark"><Icon icon={QuestionMark} size={12} /></span>{t("Ask about this passage")}
     </button>
   </div>
 {/if}
@@ -271,10 +275,6 @@
     position: fixed;
     z-index: 50;
     display: flex;
-    border: 1px solid var(--rule-strong);
-    border-radius: var(--radius-l);
-    background: var(--raised);
-    box-shadow: var(--shadow);
   }
 
   /* A small pointer from the toolbar to the passage it acts on. */
@@ -310,24 +310,6 @@
   .bar > button {
     position: relative;
     z-index: 1;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    height: 2rem;
-    padding: 0 0.65rem 0 0.45rem;
-    border: 0;
-    border-radius: var(--radius-pill);
-    background: none;
-    color: var(--ink);
-    font-size: var(--step--1);
-    font-weight: 500;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-
-  .bar > button:hover,
-  .bar > button:focus-visible {
-    background: var(--accent-wash);
   }
 
   .bar > .asking {
@@ -355,40 +337,15 @@
 
   /* The same marks the margin uses for notes and questions, so each action shows what it leaves behind. */
   .icon {
-    display: inline-grid;
-    place-items: center;
     width: 1.15rem;
     height: 1.15rem;
-    border-radius: 50% 50% 50% 3px;
-    font-size: 0.7rem;
-    font-weight: 700;
-    line-height: 1;
-    color: var(--pencil);
   }
 
   .icon.swatch {
     width: 0.95rem;
     height: 0.95rem;
-    border-radius: 3px;
+    border-radius: var(--radius-s);
     background: var(--mine-wash);
     box-shadow: inset 0 0 0 1px var(--mine);
   }
-
-  .icon.note {
-    border: 1px solid var(--mine);
-    background: var(--mine-wash);
-    color: var(--ink);
-  }
-
-  .icon.asked {
-    border: 1px solid #c9a82b;
-    background: var(--marker);
-    color: #2a2208;
-  }
-
-  .danger .icon {
-    font-size: 1rem;
-    font-weight: 400;
-  }
-
 </style>

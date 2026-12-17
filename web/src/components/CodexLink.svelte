@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { ArrowUpRight, Check } from 'lucide';
+  import Icon from './Icon.svelte';
   import type { Snippet } from 'svelte';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -60,7 +62,6 @@
 {#if root || inStudio}
   <a
     class="codex-link {className}"
-    class:studio-link={inStudio}
     class:copied
     href={root ? href : '#studio'}
     onclick={follow}
@@ -71,6 +72,7 @@
       <span class="label" aria-hidden={copied}>{@render children()}</span>
       <span class="label" aria-hidden="true">{t('Request copied')}</span>
     </span>
+    {#if !inStudio || copied}<Icon icon={copied ? Check : ArrowUpRight} size={16} />{/if}
     <span class="visually-hidden" role="status">{#if copied}{t('Request copied')}{/if}</span>
   </a>
 {/if}
@@ -92,9 +94,5 @@
   a:not(.copied) .label:last-child,
   .copied .label:first-child {
     visibility: hidden;
-  }
-
-  .copied::after {
-    content: '✓';
   }
 </style>

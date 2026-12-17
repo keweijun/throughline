@@ -6,7 +6,7 @@
 import type { Db, Value } from '../platform/db';
 import { pyDumps, type Doc } from '../db/record';
 import { join } from '../db/record';
-import { MAPPINGS, INTERACTION, type Documents, type Mapping, type Writer, readLesson, readReading, readTurn, inflateText, deflateText } from '../convert/mappings';
+import { MAPPINGS, INTERACTION, type Documents, type Mapping, type Writer, readLesson, readPlan, readReading, readTurn, inflateText, deflateText, sectionFingerprints } from '../convert/mappings';
 
 const byNamespace = new Map<string, Mapping>();
 for (const mapping of MAPPINGS) for (const namespace of mapping.namespaces) byNamespace.set(namespace, mapping);
@@ -19,6 +19,9 @@ const CHILDREN: Record<string, [string, string][]> = {
   ],
   streams: [['turn_attempts', 'turn_id']],
 };
+
+/** Tables the course plan (curriculum/model) fills whole: rows a new plan no longer has are deleted. */
+const PLAN_TABLES = ['coverage', 'section_exercises', 'section_refs', 'section_plans', 'sections', 'chapters'];
 
 const primaryKeys = new Map<string, string[]>();
 function primaryKey(db: Db, table: string): string[] {
@@ -61,8 +64,18 @@ export class Records {
     const mapping = byNamespace.get(namespace);
     if (!mapping) throw new Error(`Unknown namespace ${namespace}`);
     const written = new Map<string, Set<string>>();
+    if (namespace === 'curriculum' && key === 'model') related = new Map([...related, ['~sections', this.sectionStamps()]]);
     // `related`: documents of other namespaces a mapping reads while writing (a page reading's figures).
     mapping.write(upsertWriter(this.db, written), namespace, key, mapping.raw ? pyDumps(doc) : doc, related);
+    if (namespace === 'curriculum' && written.get('course_settings')?.has('["~curriculum"]')) {
+      for (const table of PLAN_TABLES) {
+        const pk = primaryKey(this.db, table);
+        const kept = written.get(table) ?? new Set();
+        for (const row of this.db.all<Record<string, Value>>(`SELECT ${pk.join(', ')} FROM ${table}`)) {
+          if (!kept.has(JSON.stringify(pk.map((c) => row[c])))) this.db.run(`DELETE FROM ${table} WHERE ${pk.map((c) => `${c} = ?`).join(' AND ')}`, ...pk.map((c) => row[c]));
+        }
+      }
+    }
     for (const [table, column] of CHILDREN[namespace] ?? []) {
       const pk = primaryKey(this.db, table);
       const kept = written.get(table) ?? new Set();
@@ -72,6 +85,18 @@ export class Records {
       }
     }
     return doc;
+  }
+
+  /** Each stored section's fingerprint and updated_at, for a plan write to keep the stamps of sections it leaves as
+   * they were. */
+  private sectionStamps(): Map<string, unknown> {
+    const stamps = new Map<string, unknown>();
+    const head = this.setting<Doc>('~curriculum');
+    if (!head) return stamps;
+    const fingerprints = sectionFingerprints(readPlan(this.db, head));
+    for (const row of this.db.all<{ id: string; updated_at: number }>('SELECT id, updated_at FROM sections'))
+      stamps.set(row.id, { fingerprint: fingerprints.get(row.id), updated_at: row.updated_at });
+    return stamps;
   }
 
   /** Every record of a namespace, by key. Reads whole tables: for small namespaces. */

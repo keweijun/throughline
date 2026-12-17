@@ -197,7 +197,8 @@ class Course {
     const latest = [...this.#turns.values()]
       .filter((t) => t.channel === 'mainline' && t.status === 'completed' && !t.chapter_id && t.section_id)
       .sort((a, b) => b.started_at - a.started_at)[0];
-    const target = host.startAt({ route: this.route, chapters: this.chapters.map((c) => c.id), latestLesson: latest?.section_id ?? null });
+    const titles = Object.fromEntries(this.route.map((id) => [id, this.section(id)?.title ?? '']));
+    const target = host.startAt({ route: this.route, chapters: this.chapters.map((c) => c.id), titles, latestLesson: latest?.section_id ?? null });
     if (target?.studio) this.showCourse();
     else if (target?.chapter) this.viewChapter(target.chapter);
     else if (target?.section) this.view(target.section);

@@ -44,6 +44,9 @@ test('the course name opens a searchable list and the narrow rail stays free of 
   await page.getByRole('searchbox', { name: 'Find a course' }).fill('quantum');
   await page.locator('.course-list').getByRole('button', { name: 'Introductory Quantum Mechanics' }).click();
   await expect(switcher).toHaveAccessibleName('Introductory Quantum Mechanics');
+  await expect(switcher).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#app-sidebar .course-list')).toHaveCount(0);
+  await page.locator('#toggle-sidebar').click();
   await expect(page.locator('.course-list [aria-current="page"]')).toHaveAccessibleName('Introductory Quantum Mechanics');
   await page.locator('#toggle-sidebar').click();
   await expect(page.locator('#app-sidebar .course-list')).toHaveCount(0);
@@ -144,6 +147,8 @@ test('a card says what Studio is doing in its course', async ({ page, course }) 
   await expect(courses.filter({ hasText: 'Quantum' }).locator('.status')).toHaveText('Studio needs your answer');
   await expect(courses.filter({ hasText: 'Linear Algebra' }).locator('.status')).toHaveText('Studio is working on it');
   await expect(courses.filter({ hasText: 'Thermodynamics' }).locator('.status')).toContainText('Route not built yet');
+  // The sidebar can still be reading the same listing when the cards have finished.
+  await page.unrouteAll({ behavior: 'wait' });
 });
 
 test('About in Settings shows the version and credits and checks for updates', async ({ page, course }) => {

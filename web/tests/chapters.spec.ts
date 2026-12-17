@@ -271,7 +271,7 @@ test('the sidebar and the places say where you are: all courses, this course, an
   await expect(current).toHaveText('Learn');
   await expect(page.locator('#route')).toBeVisible();
 
-  // Only the expanded sidebar lists courses. The course name puts the filter in reach.
+  // The course name opens the list without changing the sidebar.
   await expect(page.locator('.course-list')).toHaveCount(0);
   const switcher = page.locator('#switch-course');
   await switcher.click();

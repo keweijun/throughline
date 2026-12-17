@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { courseColour } from '../lib/courseColour';
-  import { ArrowUp, BookOpen, ChevronsUpDown, Menu, RotateCcw, Search, Sparkles } from 'lucide';
+  import CourseSwitcher from './CourseSwitcher.svelte';
+  import { ArrowUp, BookOpen, Menu, RotateCcw, Search, Sparkles } from 'lucide';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { studio } from '../lib/studio.svelte';
 
-  let { expanded, switchCourse }: { expanded: boolean; switchCourse: () => void } = $props();
   const studying = $derived(!!app.state && !app.libraryOpen);
   // Whether Codex is already busy in this course's Studio, say in a chat left running before a reload; asking does not
   // start Codex. Events keep it current from then on.
@@ -30,9 +29,7 @@
 <header class="topbar" class:studying>
   <div class="start">
     {#if studying}
-      <button id="switch-course" class="switch" style:--course-ink={courseColour(app.state?.course.title ?? '')} title={t('Switch course')} aria-expanded={expanded} aria-controls="app-sidebar" onclick={switchCourse}>
-        <span>{app.state?.course.title}</span><Icon icon={ChevronsUpDown} size={16} />
-      </button>
+      <CourseSwitcher />
     {/if}
     {#if studying && place === 'study'}
       <button
@@ -165,41 +162,6 @@
     min-width: 0;
   }
 
-  .switch {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    min-width: 0;
-    padding: 0.5rem 1rem;
-    background: none;
-    border: 0;
-    border-radius: var(--radius-pill);
-    cursor: pointer;
-    font-size: 1rem;
-    font-weight: 650;
-    letter-spacing: -0.02em;
-  }
-
-  .switch::before {
-    content: '';
-    width: 4px;
-    height: 1.1rem;
-    background: var(--course-ink);
-    border-radius: var(--radius-pill);
-    flex: none;
-  }
-
-  .switch span {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .switch :global(svg) {
-    flex: none;
-    color: var(--pencil);
-  }
-
   .menu {
     display: none;
   }
@@ -223,7 +185,7 @@
     inset: 0 auto 0 0;
     z-index: -1;
     width: var(--place-width);
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius);
     background: var(--accent-wash);
     transition: transform var(--move) var(--ease-in-out);
   }
@@ -244,7 +206,7 @@
     min-height: 2.4rem;
     padding: 0.35rem 0.65rem;
     border: 0;
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius);
     background: transparent;
     color: var(--pencil);
     font-size: var(--step-0);
@@ -257,11 +219,6 @@
     color: var(--ink);
   }
 
-  .switch:hover {
-    background: var(--accent-wash);
-    color: var(--accent);
-  }
-
   .place[aria-current] {
     color: var(--accent);
     font-weight: 700;
@@ -271,7 +228,7 @@
     flex: none;
     width: 0.5rem;
     height: 0.5rem;
-    border-radius: var(--radius-pill);
+    border-radius: 50%;
     background: var(--marker);
   }
 
@@ -386,11 +343,6 @@
 
   /* On a phone the three places tighten, so nothing scrolls sideways. */
   @media (max-width: 30rem) {
-    .switch {
-      padding-inline: 0.25rem;
-      gap: 0.2rem;
-    }
-
     .places {
       --gap: 0px;
     }

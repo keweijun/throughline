@@ -277,7 +277,7 @@
   style:--topbar={studyingNow ? undefined : '0px'}
   style:--panel="{app.panelWidth}px"
 >
-<TopBar {expanded} switchCourse={() => sidebar.switchCourse()} />
+<TopBar />
 
 <!-- The stage scrolls on its own, so its scrollbar ends where the side panel begins. -->
 <div class="workspace">

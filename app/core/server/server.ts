@@ -11,7 +11,9 @@
 //   POST /api/courses/:c/lessons/:id/steps   Continue
 //   POST /api/courses/:c/lessons/:id/steps/:turn/check   answer a step's check question
 //   POST /api/courses/:c/turns/:id/pause
-// Actions answer with {result, seq}: the seq of the last change the action wrote, which the page waits for on the stream.
+// Actions answer with {result, seq}: the seq of the last change the server had sent when the action finished. The page
+// counts the action confirmed once its copy has reached that seq (a row changed again later is sent once, at its later
+// seq, so the exact seq may never arrive).
 
 import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
@@ -126,10 +128,14 @@ export class CourseServer {
       });
       // Headers flush with the first write: send a comment at once.
       await stream.write(': open\n\n');
-      // Rows the page missed between its first load and this stream, or before a reconnect.
+      // Rows the page missed between its first load and this stream, or before a reconnect. Events queued meanwhile
+      // repeat some of them; only rows past the catch-up are kept.
       const missed = course.live.changesSince(after);
       if (missed === null) queue.unshift({ type: 'reset' });
-      else if (missed.changes.length) queue.unshift({ type: 'rows', changes: missed.changes.filter((change) => change.seq <= course.seq) });
+      else {
+        for (const event of queue) if (event.type === 'rows') event.changes = event.changes.filter((change) => change.seq > missed.last);
+        if (missed.changes.length) queue.unshift({ type: 'rows', changes: missed.changes });
+      }
       let lastPing = Date.now();
       while (!stream.aborted) {
         while (queue.length) {

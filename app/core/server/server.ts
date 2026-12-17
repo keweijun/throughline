@@ -1,7 +1,7 @@
 // The HTTP server: Hono on Bun.serve. Every course URL starts /api/courses/:course and names the course by the key
 // the Courses seam gives it, so one server can hold many courses (and, through the seams, many accounts).
 //
-//   GET  /api/session                        who is asking, what is offered, which courses exist
+//   GET  /api/session[?course=key]           who is asking, what is offered (in that course), which courses exist
 //   GET  /api/courses/:c/live                the first load of the live copy, with its seq
 //   GET  /api/courses/:c/events?after=seq    one SSE stream: `rows` (changed rows), `delta` (streamed text), `reset`
 //   GET  /api/courses/:c/sections/:id        a section's bodies: its lesson step texts, checks, plan overview
@@ -27,7 +27,7 @@ import { sourceRoutes } from './sources';
 import '../ops/modules';
 import type { CourseEntry, Identity, Seams } from './seams';
 
-type Open = { entry: CourseEntry; course: Course; teacher: Teacher };
+type Open = { entry: CourseEntry; course: Course; teacher: Teacher; streams: number; used: number };
 
 /** An action's result without what the page reads from its copy or loads as bodies: a turn's snapshot and texts. */
 function slim(value: unknown): unknown {
@@ -69,7 +69,10 @@ export class CourseServer {
 
     app.get('/api/session', async (c) => {
       const who = c.get('who');
-      return c.json({ who, offer: await seams.offers.offer(who, null), courses: (await seams.courses.list(who)).map(({ key, title }) => ({ key, title })) });
+      const key = c.req.query('course');
+      const entry = key ? await seams.courses.find(who, key) : null;
+      if (key && !entry) return c.json({ error: { code: 'unknown_course', message: 'No such course' } }, 404);
+      return c.json({ who, offer: await seams.offers.offer(who, entry), courses: (await seams.courses.list(who)).map(({ key, title }) => ({ key, title })) });
     });
 
     app.get('/api/courses/:course/live', (c) => c.json({ key: c.get('open').entry.key, ...c.get('open').course.live.firstLoad() }));
@@ -111,14 +114,17 @@ export class CourseServer {
     let open = this.open.get(entry.key);
     if (!open) {
       const course = new Course(entry.key, entry.folder);
-      open = { entry, course, teacher: new Teacher(course, this.seams.models(who, entry)) };
+      open = { entry, course, teacher: new Teacher(course, this.seams.models(who, entry)), streams: 0, used: Date.now() };
       this.open.set(entry.key, open);
     }
+    open.used = Date.now();
     return open;
   }
 
   private events(c: Context<Env>) {
-    const { course } = c.get('open');
+    const open = c.get('open');
+    const { course } = open;
+    open.streams += 1;
     const after = Number(c.req.query('after') ?? c.req.header('last-event-id') ?? 0);
     return streamSSE(c, async (stream) => {
       const queue: CourseEvent[] = [];
@@ -166,7 +172,28 @@ export class CourseServer {
         wake = null;
       }
       unsubscribe();
+      open.streams -= 1;
+      open.used = Date.now();
     });
+  }
+
+  /** Whether any open course has a turn running: work a restart should wait for. */
+  busy(): boolean {
+    for (const { course } of this.open.values()) if (course.records.briefTurns().some((t) => t.status === 'running')) return true;
+    return false;
+  }
+
+  /** Closes the courses nobody has had open for `ms`: no page's event stream, no request, no turn running. A host with
+   * many courses calls it now and then, so a course is held only while it is in use. */
+  async closeIdle(ms: number): Promise<void> {
+    const now = Date.now();
+    for (const [key, open] of this.open) {
+      if (open.streams > 0 || now - open.used < ms) continue;
+      if (open.course.records.briefTurns().some((t) => t.status === 'running')) continue;
+      this.open.delete(key);
+      await open.teacher.close();
+      open.course.close();
+    }
   }
 
   async close(): Promise<void> {

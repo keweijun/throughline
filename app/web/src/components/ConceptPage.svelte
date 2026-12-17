@@ -6,6 +6,7 @@
   import UnitOverview from './UnitOverview.svelte';
   import Lesson from './Lesson.svelte';
   import LessonRequest from './LessonRequest.svelte';
+  import { host } from '../lib/host.svelte';
 
   // Today's section page (web/src/components/ConceptPage.svelte), drawn at once from the live copy (title, position,
   // lessons and their steps) while the section's bodies (overview, lesson texts, checks) load. Bookmarks, key points,
@@ -60,7 +61,7 @@
   </section>
 {:else}
   <article class="page" aria-labelledby="concept-title" data-section={conceptId}>
-    {#if !isCurrent}
+    {#if !isCurrent && host.offer.learn}
       <div class="previewing" role="note">
         <p>
           {t("You're previewing this section. Your learning position stays at")}
@@ -140,7 +141,7 @@
       </div>
     {/if}
 
-    {#if isCurrent}
+    {#if isCurrent && host.offer.learn}
       <LessonRequest conceptId={conceptId} hasLesson={app.hasLesson(conceptId)} open={!!app.openLesson(conceptId)} />
     {/if}
   </article>

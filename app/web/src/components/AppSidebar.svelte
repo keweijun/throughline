@@ -5,6 +5,7 @@
   import { course as app } from '../lib/course.svelte';
   import { live } from '../lib/live.svelte';
   import Icon from './Icon.svelte';
+  import { host } from '../lib/host.svelte';
 
   // Today's app sidebar with what this page has: the brand and the learner's courses. The library, Help and Settings
   // come with their lanes.
@@ -38,7 +39,8 @@
 
   function open(key: string) {
     if (key === live.key) return;
-    location.search = `?course=${encodeURIComponent(key)}`;
+    if (host.openCourse) host.openCourse(key);
+    else location.search = `?course=${encodeURIComponent(key)}`;
   }
 </script>
 
@@ -61,7 +63,9 @@
       {/if}
     </button>
 
-    {#if expanded && app.courses.length}
+    {#if host.slots.rail}
+      <host.slots.rail {expanded} />
+    {:else if expanded && app.courses.length}
       <div class="rule" aria-hidden="true"></div>
       <input type="search" placeholder={t('Find a course')} aria-label={t('Find a course')} bind:value={filter} />
       <ul class="course-list" aria-label={t('Courses')}>

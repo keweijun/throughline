@@ -76,8 +76,9 @@
     document.body.dataset.position = app.currentId ?? '';
   });
 
+  // The interface follows the course's language, unless the host keeps the person's own across their courses.
   $effect(() => {
-    locale.language = courseLanguage();
+    if (!host.keepsLanguage) locale.language = courseLanguage();
   });
   $effect(() => {
     document.documentElement.lang = locale.language;

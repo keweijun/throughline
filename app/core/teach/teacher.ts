@@ -10,7 +10,9 @@ import type { Course } from '../course/course';
 import { OperationError } from '../course/records';
 import * as ops from '../course/operations';
 import type { ModelAccess, ModelEvent } from '../model/runner';
-import { buildPrompt, missedCheck, preparationUsed, sectionGoal, stepOf } from './prompts';
+import { buildPrompt, missedCheck, preparationUsed, sectionGoal, sendsImages, sourceImages, stepOf } from './prompts';
+import { execute } from '../ops/registry';
+import '../ops/modules';
 import * as W from './wording';
 
 const STEP_REPLY = /<lesson-step>\s*(\{[\s\S]*?\})\s*<\/lesson-step>/;
@@ -333,8 +335,9 @@ export class Teacher {
       try {
         const full = this.course.read((r) => r.turnWithSnapshots(id))!;
         const prompt = this.course.read((r) => buildPrompt(r, full));
+        const images = await this.images(full);
         const runner = this.models.runner({ small: ops.SMALL_MODEL.includes(turn.channel as string) });
-        await runner.run(prompt, { cwd: this.course.folder, emit, signal: controller.signal });
+        await runner.run(prompt, { cwd: this.course.folder, emit, signal: controller.signal, ...(images.length ? { images } : {}) });
         if (!controller.signal.aborted) fail('Model ended without a completed reply');
       } catch (error) {
         try {
@@ -347,6 +350,18 @@ export class Teacher {
         this.persist(key);
       }
     })();
+  }
+
+  /** Source images sent with a turn (Preparation.images): figure crops and problem pages, drawn as files, for a section's
+   * first lesson taught without preparation material. Preparation turns (lane A) send them too. */
+  private async images(turn: Doc): Promise<string[]> {
+    if (!this.course.read((r) => sendsImages(r, turn))) return [];
+    const paths: string[] = [];
+    for (const [, request] of sourceImages(turn)) {
+      const result = (await execute(this.course, { op: 'source.render', ...request })) as { images: { path: string }[] };
+      paths.push(result.images[0].path);
+    }
+    return paths;
   }
 
   private tick(): void {

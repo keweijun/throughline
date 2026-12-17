@@ -11,6 +11,7 @@
 //   POST /api/courses/:c/lessons/:id/steps   Continue
 //   POST /api/courses/:c/lessons/:id/steps/:turn/check   answer a step's check question
 //   POST /api/courses/:c/turns/:id/pause
+//   The reader's routes (sources, figures, search) are in sources.ts.
 // Actions answer with {result, seq}: the seq of the last change the server had sent when the action finished. The page
 // counts the action confirmed once its copy has reached that seq (a row changed again later is sent once, at its later
 // seq, so the exact seq may never arrive).
@@ -22,6 +23,8 @@ import { Course, type CourseEvent } from '../course/course';
 import { OperationError } from '../course/records';
 import { Teacher } from '../teach/teacher';
 import { sectionBodies, turnBody } from './bodies';
+import { sourceRoutes } from './sources';
+import '../ops/modules';
 import type { CourseEntry, Identity, Seams } from './seams';
 
 type Open = { entry: CourseEntry; course: Course; teacher: Teacher };
@@ -100,6 +103,8 @@ export class CourseServer {
       act(c, ({ teacher }, body) => teacher.answerCheck(c.req.param('id')!, c.req.param('turn')!, body.choice as number | 'unsure')),
     );
     app.post('/api/courses/:course/turns/:id/pause', (c) => act(c, ({ teacher }) => teacher.pause(c.req.param('id')!)));
+
+    sourceRoutes(app);
   }
 
   private course(entry: CourseEntry, who: Identity): Open {

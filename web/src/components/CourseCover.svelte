@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { courseColour } from '../lib/courseColour';
   import { coverPattern, HEIGHT, WIDTH } from '../lib/covers';
   import type { LibraryCourse } from '../lib/types';
 
@@ -32,7 +33,7 @@
   }
 </script>
 
-<div class="cover" class:featured class:large class:long aria-hidden="true">
+<div class="cover" style:--course-ink={courseColour(title)} class:featured class:large class:long aria-hidden="true">
   <svg viewBox="0 0 {WIDTH} {HEIGHT}" preserveAspectRatio="xMaxYMid slice">
     {#each marks as mark}<path d={mark.d} class={mark.tone} class:dot={mark.dot} class:wide={mark.wide} />{/each}
   </svg>
@@ -53,6 +54,8 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
+    --accent: var(--course-ink);
+    --accent-wash: color-mix(in srgb, var(--course-ink) 16%, var(--sheet));
     background:
       radial-gradient(120% 140% at 88% 0%, color-mix(in srgb, var(--marker) 11%, transparent), transparent 55%),
       linear-gradient(160deg, var(--accent-wash), color-mix(in srgb, var(--accent-wash) 40%, var(--sheet)));
@@ -61,7 +64,7 @@
   .featured {
     --accent: #fbfcfd;
     --marker: var(--yellow);
-    background: linear-gradient(110deg, #1d2c5c, #30478a);
+    background: linear-gradient(110deg, color-mix(in srgb, var(--course-ink) 45%, #101b32), color-mix(in srgb, var(--course-ink) 77%, #101b32));
   }
 
   /* The pattern clears to the left, where the name stands. */

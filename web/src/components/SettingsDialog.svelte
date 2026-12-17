@@ -34,6 +34,16 @@
   let launcher = $state<LauncherStatus | null>(null);
   let updateError = $state('');
   let checking = $state(false);
+  let palette = $state(document.documentElement.dataset.palette ?? 'navy');
+  function choosePalette(value: string) {
+    palette = value;
+    document.documentElement.dataset.palette = value;
+    try {
+      localStorage.setItem('palette', value);
+    } catch {
+      // Keep the selection for this visit.
+    }
+  }
   let theme = $state<Theme>((document.documentElement.dataset.theme as Theme | undefined) ?? 'system');
   let reading = $state<Reading>((document.documentElement.dataset.reading as Reading | undefined) ?? 'default');
   const READING: { id: Reading; label: MessageKey }[] = [
@@ -547,11 +557,23 @@
             </div>
           </div>
           <div class="setting stacked">
+            <span class="title">{t("Colour theme")}</span>
+            <div class="themes" role="radiogroup" aria-label={t("Colour theme")}>
+              {#each [['navy', 'Navy', '#1b2850', '#a9bbf3'], ['folio', 'Folio', '#153d37', '#8fd5bc'], ['plum', 'Plum', '#3f294e', '#d9b4f3']] as const as [id, label, rail, tint]}
+                <label class="theme">
+                  <input type="radio" name="palette" value={id} checked={palette === id} onchange={() => choosePalette(id)} />
+                  <span class="sample" style:--rail-ink={rail} style:--tint={tint} aria-hidden="true"></span>
+                  {t(label)}
+                </label>
+              {/each}
+            </div>
+          </div>
+          <div class="setting stacked">
             <div class="text">
-              <span class="title">{t("Theme")}</span>
+              <span class="title">{t("Display mode")}</span>
               <p>{t("Saved in this browser.")}</p>
             </div>
-            <div class="themes" role="radiogroup" aria-label={t("Theme")}>
+            <div class="themes" role="radiogroup" aria-label={t("Display mode")}>
               {#each [['system', 'Match the system'], ['light', 'Light'], ['dark', 'Dark']] as const as [id, label] (id)}
                 <label class="theme">
                   <input type="radio" name="theme" value={id} checked={theme === id} onchange={() => changeTheme(id)} />
@@ -891,6 +913,13 @@
   .theme input {
     position: absolute;
     opacity: 0;
+  }
+
+  .sample {
+    height: 2rem;
+    border-radius: var(--radius-s);
+    background: radial-gradient(circle at 1rem 50%, var(--yellow) 3px, transparent 4px),
+      linear-gradient(90deg, var(--rail-ink) 55%, var(--tint) 55% 78%, color-mix(in srgb, var(--tint) 33%, white) 78%);
   }
 
   .swatch {

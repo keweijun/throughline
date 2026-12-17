@@ -519,6 +519,21 @@ test('appearance offers the theme as cards and applies the choice at once', asyn
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('radio', { name: 'Match the system' }).check();
   await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+
+  // The colour theme is a choice of its own, kept in the browser. It recolours the interface, but a course's own mark
+  // keeps the course's colour: switching themes or courses never mixes the two.
+  const rail = page.locator('#app-sidebar');
+  const place = page.locator('.place[aria-current="page"]');
+  const mark = () => page.locator('#switch-course').evaluate((node) => getComputedStyle(node, '::before').backgroundColor);
+  const [navyRail, navyPlace, navyMark] = [await rail.evaluate((node) => getComputedStyle(node).backgroundColor), await place.evaluate((node) => getComputedStyle(node).color), await mark()];
+  await page.getByRole('radio', { name: 'Folio' }).check();
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'folio');
+  await expect(rail).not.toHaveCSS('background-color', navyRail);
+  await expect(place).not.toHaveCSS('color', navyPlace);
+  expect(await mark()).toBe(navyMark);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'folio');
+  await expect(rail).not.toHaveCSS('background-color', navyRail);
 });
 
 test('Learn keeps its place while the learner goes to Studio and back', async ({ page, course }) => {

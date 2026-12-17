@@ -126,7 +126,7 @@ Before a section that builds on something you studied a while ago, you are offer
 
 ![Review: a box to go over what you studied or be tested on it, then the key points, mistakes and a formula sheet to read, and earlier drill sessions](docs/images/review-en.png)
 
-The interface and new teaching default to English; switch to Simplified Chinese under Settings (the gear at the foot of the sidebar) → Appearance → Language, where you can also choose light or dark and the text size for reading. Imported materials and earlier records keep their original language. **Settings → Activity** shows when you studied, as a calendar across all your courses. More in [using the interface](docs/learning-ui.md).
+The interface and new teaching default to English; switch to Simplified Chinese under Settings (the gear at the foot of the sidebar) → Appearance → Language, where you can also choose a colour theme (Navy, Folio or Plum), light or dark, and the text size for reading. Imported materials and earlier records keep their original language. **Settings → Activity** shows when you studied, as a calendar across all your courses. More in [using the interface](docs/learning-ui.md).
 
 ## Where things live
 

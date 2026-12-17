@@ -73,6 +73,7 @@
   --scrim: rgb(17 20 27 / 0.4);
   --nav: light-dark(#1b2850, #0c1019);
   --logo: #2f4486;
+  --nav-selected: #34498f;
   --tooltip-background: var(--ink);
   --tooltip-text: var(--ground);
   --sidebar: 4rem;
@@ -90,6 +91,38 @@
   color: var(--ink);
   background: var(--ground);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Colour and light level are independent. Semantic inks stay consistent in all three palettes. */
+:root[data-palette='folio'] {
+  --nav: light-dark(#153d37, #0a1c1a);
+  --logo: #206254;
+  --nav-selected: #286958;
+  --accent: light-dark(#155d4c, #8fd5bc);
+  --accent-hover: light-dark(#114437, #baead8);
+  --accent-wash: light-dark(#dcefe6, #1d3833);
+  --route-tray: light-dark(#d2e7dd, #1d3833);
+  --on-accent: light-dark(white, #0b2c23);
+  --ground: light-dark(#edf2ee, #101a18);
+  --sheet: light-dark(#fbfdfb, #172320);
+  --raised: light-dark(white, #1d2c29);
+  --rule: light-dark(#d5e1db, #2e403b);
+  --rule-strong: light-dark(#bdcfc6, #445b54);
+}
+:root[data-palette='plum'] {
+  --nav: light-dark(#3f294e, #1b1222);
+  --logo: #64417d;
+  --nav-selected: #704b8b;
+  --accent: light-dark(#643f81, #d9b4f3);
+  --accent-hover: light-dark(#4d2e68, #e9cffb);
+  --accent-wash: light-dark(#efe5f6, #392746);
+  --route-tray: light-dark(#e9dcf3, #392746);
+  --on-accent: light-dark(white, #311b40);
+  --ground: light-dark(#f2eff5, #19141e);
+  --sheet: light-dark(#fdfbfe, #211b29);
+  --raised: light-dark(white, #2b2335);
+  --rule: light-dark(#e0d9e6, #3b3046);
+  --rule-strong: light-dark(#d1c4da, #534361);
 }
 
 /* The reading size chosen in Settings → Appearance (data-reading on the root element); the default is set above. */

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { courseColour } from '../lib/courseColour';
   import { tick } from 'svelte';
   import { LayoutGrid, CircleHelp, Settings, PanelLeftClose, PanelLeftOpen } from 'lucide';
   import { t } from '../lib/i18n.svelte';
@@ -99,7 +100,7 @@
         {#each matching as course (course.path)}
           {@const name = course.title ?? course.name}
           <li>
-            <button class="row course" aria-current={isOpen(course) ? 'page' : undefined} onclick={() => open(course)} aria-label={name} title={name}>
+            <button class="row course" style:--course-ink={courseColour(name)} aria-current={isOpen(course) ? 'page' : undefined} onclick={() => open(course)} aria-label={name} title={name}>
               <span class="label">{name}</span>
               {#if course.current}<small>{course.current}</small>{/if}
             </button>
@@ -135,7 +136,7 @@
     padding: 0.65rem min(0.65rem, (var(--sidebar) - var(--tool-size)) / 2);
     z-index: 29;
     color-scheme: dark;
-    --accent: #c4d1fa;
+    --accent: var(--accent-hover);
     --ink: #fff;
     --ink-soft: #dce2f2;
     --pencil: #b3bdd6;
@@ -197,7 +198,7 @@
   }
 
   .row[aria-current='page'] {
-    background: #34498f;
+    background: var(--nav-selected);
     color: var(--ink);
     font-weight: 600;
   }
@@ -305,8 +306,19 @@
     align-content: center;
     gap: 0.18rem;
     min-height: 3.65rem;
-    padding-inline: 0.55rem;
+    position: relative;
+    padding-inline: 1rem 0.55rem;
     font-size: 0.875rem;
+  }
+
+  /* The course's own mark: its colour, which nothing else in the interface takes (lib/courseColour.ts). */
+  .course::before {
+    content: '';
+    position: absolute;
+    inset: 0.85rem auto 0.85rem 0.35rem;
+    width: 3px;
+    border-radius: var(--radius-pill);
+    background: var(--course-ink);
   }
 
   .course small {

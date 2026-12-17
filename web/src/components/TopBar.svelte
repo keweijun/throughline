@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { courseColour } from '../lib/courseColour';
   import { ArrowUp, BookOpen, ChevronsUpDown, Menu, RotateCcw, Search, Sparkles } from 'lucide';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
@@ -29,7 +30,7 @@
 <header class="topbar" class:studying>
   <div class="start">
     {#if studying}
-      <button id="switch-course" class="switch" title={t('Switch course')} aria-expanded={expanded} aria-controls="app-sidebar" onclick={switchCourse}>
+      <button id="switch-course" class="switch" style:--course-ink={courseColour(app.state?.course.title ?? '')} title={t('Switch course')} aria-expanded={expanded} aria-controls="app-sidebar" onclick={switchCourse}>
         <span>{app.state?.course.title}</span><Icon icon={ChevronsUpDown} size={16} />
       </button>
     {/if}
@@ -177,6 +178,15 @@
     font-size: 1rem;
     font-weight: 650;
     letter-spacing: -0.02em;
+  }
+
+  .switch::before {
+    content: '';
+    width: 4px;
+    height: 1.1rem;
+    background: var(--course-ink);
+    border-radius: var(--radius-pill);
+    flex: none;
   }
 
   .switch span {

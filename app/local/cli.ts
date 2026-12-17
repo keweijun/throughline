@@ -9,7 +9,8 @@
 //   throughline                                                                 the same as `throughline open`
 
 import { readFileSync } from 'node:fs';
-import { execute } from '../core/ops';
+import { execute } from '../core/ops/registry';
+import '../core/ops/modules';
 import { OperationError } from '../core/course/records';
 import { writeGuard } from './library/moving';
 import { coursePath, defaultRoot } from './library/paths';
@@ -93,7 +94,7 @@ export async function main(argv: string[], io: Output = processOutput): Promise<
     } catch (error) {
       throw new OperationError('invalid_request', (error as Error).message);
     }
-    response = { ok: true, result: execute(folder, request, { guard: writeGuard }) };
+    response = { ok: true, result: await execute(folder, request, { guard: writeGuard }) };
     code = 0;
   } catch (error) {
     if (error instanceof OperationError) response = { ok: false, error: { code: error.code, message: error.message } };

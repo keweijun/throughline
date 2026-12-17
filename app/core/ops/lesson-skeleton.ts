@@ -1,48 +1,51 @@
 // Operations the skeleton already ported for a stepped lesson (core/course/operations.ts), registered under their
 // Python names so `throughline --workspace` and the browser fixtures reach them. Their modules (teaching, streaming,
-// lessons) are lane A's: lane A moves these into core/ops/<module>.ts as it ports the rest of each module.
+// lessons) are lane A's: lane A moves these into core/ops/<module>.ts as it ports the rest of each module, and drops
+// them from here.
 
 import type { Doc } from '../db/record';
 import { OperationError, type Records } from '../course/records';
 import * as ops from '../course/operations';
-import { register } from './registry';
+import type { Operations } from './registry';
 
 const requireText = ops.requireText;
-
-register(
-  {
-    'session.resume': (r, plan, q) => ops.sessionResume(r, plan, (q.recent_limit as number | undefined) ?? 8),
-    'curriculum.context': (r, plan, q) => ops.context(r, plan, q.concept_id as string | undefined),
-    'interaction.record': (r, plan, q) => ({ interaction: ops.recordInteraction(r, plan, q) }),
-    'mainline.enter': (r, plan, q) => ops.mainlineEnter(r, plan, q),
-    'deferred.list': (r) => ({ items: ops.deferredList(r) }),
-    'stream.start': (r, plan, q) => ops.streamStart(r, plan, q),
-    'stream.read': (r, _plan, q) => ({ turn: turnOrFail(r, requireText(q, 'id')) }),
-    'stream.event': (r, plan, q) => ops.streamEvents(r, plan, requireText(q, 'id'), q.attempt as number, [q]),
-    'stream.events': (r, plan, q) => {
-      if (!Array.isArray(q.events) || !q.events.every((e) => typeof e === 'object' && e !== null && !Array.isArray(e)))
-        throw new OperationError('invalid_request', 'events must be an array of event objects');
-      return ops.streamEvents(r, plan, requireText(q, 'id'), q.attempt as number, q.events as Doc[]);
-    },
-    'stream.pause': (r, _plan, q) => ({ turn: ops.streamPause(r, requireText(q, 'id')) }),
-    'stream.recover': (r) => ({ recovered: ops.streamRecover(r) }),
-    'lesson.begin': (r, plan, q) => ops.lessonBegin(r, plan, q),
-    'lesson.step': (r, plan, q) => ops.lessonStep(r, plan, q),
-    'lesson.prepare': (r, _plan, q) => ops.lessonPrepare(r, requireText(q, 'id'), (q.turn_id as string | null | undefined) ?? null),
-    'lesson.reply': (r, _plan, q) => ops.lessonReply(r, q),
-    'lesson.answer': (r, plan, q) => ops.lessonAnswer(r, plan, q),
-    'lesson.read': (r, _plan, q) => {
-      const lesson = r.lesson(requireText(q, 'id'));
-      if (!lesson) throw new OperationError('unknown_lesson', q.id as string);
-      return { lesson };
-    },
-    'lesson.list': (r, _plan, q) => ({ lessons: r.lessons(q.concept_id ? (q.concept_id as string) : undefined) }),
-  },
-  ['session.resume', 'curriculum.context', 'deferred.list', 'stream.read', 'lesson.read', 'lesson.list'],
-);
 
 function turnOrFail(r: Records, id: string): Doc {
   const turn = r.turnWithSnapshots(id);
   if (!turn) throw new OperationError('unknown_turn', id);
   return turn;
 }
+
+export const OPERATIONS: Operations = {
+  'session.resume': { read: true, run: ({ records, plan }, q) => ops.sessionResume(records, plan, (q.recent_limit as number | undefined) ?? 8) },
+  'curriculum.context': { read: true, run: ({ records, plan }, q) => ops.context(records, plan, q.concept_id as string | undefined) },
+  'interaction.record': { run: ({ records, plan }, q) => ({ interaction: ops.recordInteraction(records, plan, q) }) },
+  'mainline.enter': { run: ({ records, plan }, q) => ops.mainlineEnter(records, plan, q) },
+  'deferred.list': { read: true, run: ({ records }) => ({ items: ops.deferredList(records) }) },
+  'stream.start': { run: ({ records, plan }, q) => ops.streamStart(records, plan, q) },
+  'stream.read': { read: true, run: ({ records }, q) => ({ turn: turnOrFail(records, requireText(q, 'id')) }) },
+  'stream.event': { run: ({ records, plan }, q) => ops.streamEvents(records, plan, requireText(q, 'id'), q.attempt as number, [q]) },
+  'stream.events': {
+    run: ({ records, plan }, q) => {
+      if (!Array.isArray(q.events) || !q.events.every((e: unknown) => typeof e === 'object' && e !== null && !Array.isArray(e)))
+        throw new OperationError('invalid_request', 'events must be an array of event objects');
+      return ops.streamEvents(records, plan, requireText(q, 'id'), q.attempt as number, q.events as Doc[]);
+    },
+  },
+  'stream.pause': { run: ({ records }, q) => ({ turn: ops.streamPause(records, requireText(q, 'id')) }) },
+  'stream.recover': { run: ({ records }) => ({ recovered: ops.streamRecover(records) }) },
+  'lesson.begin': { run: ({ records, plan }, q) => ops.lessonBegin(records, plan, q) },
+  'lesson.step': { run: ({ records, plan }, q) => ops.lessonStep(records, plan, q) },
+  'lesson.prepare': { run: ({ records }, q) => ops.lessonPrepare(records, requireText(q, 'id'), (q.turn_id as string | null | undefined) ?? null) },
+  'lesson.reply': { run: ({ records }, q) => ops.lessonReply(records, q) },
+  'lesson.answer': { run: ({ records, plan }, q) => ops.lessonAnswer(records, plan, q) },
+  'lesson.read': {
+    read: true,
+    run: ({ records }, q) => {
+      const lesson = records.lesson(requireText(q, 'id'));
+      if (!lesson) throw new OperationError('unknown_lesson', q.id as string);
+      return { lesson };
+    },
+  },
+  'lesson.list': { read: true, run: ({ records }, q) => ({ lessons: records.lessons(q.concept_id ? (q.concept_id as string) : undefined) }) },
+};

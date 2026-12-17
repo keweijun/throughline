@@ -3,8 +3,8 @@
 import { execute, fakeModel, reply, scratch, serve } from '../host';
 
 const root = scratch();
-execute(root, { op: 'course.init', title: 'Quantum · Steps acceptance' });
-execute(root, {
+await execute(root, { op: 'course.init', title: 'Quantum · Steps acceptance' });
+await execute(root, {
   op: 'curriculum.save',
   route: ['old', 'wave', 'state'],
   coverage: [],
@@ -19,11 +19,11 @@ execute(root, {
     { id: 'state', title: 'Quantum states' },
   ],
 });
-execute(root, { op: 'mainline.enter', concept_id: 'old', goal: 'Waves', next_step: 'Read', request_id: 'o' });
-execute(root, { op: 'stream.start', id: 'old-lesson', concept_id: 'old', prompt: 'Teach', channel: 'mainline' });
-execute(root, { op: 'stream.event', id: 'old-lesson', attempt: 1, sequence: 1, kind: 'final', text: '## Classical waves\n\nA long lesson saved as one reply.' });
-execute(root, { op: 'stream.event', id: 'old-lesson', attempt: 1, sequence: 2, kind: 'complete' });
-execute(root, { op: 'mainline.enter', concept_id: 'wave', goal: 'Interference', next_step: 'Begin', request_id: 'w' });
+await execute(root, { op: 'mainline.enter', concept_id: 'old', goal: 'Waves', next_step: 'Read', request_id: 'o' });
+await execute(root, { op: 'stream.start', id: 'old-lesson', concept_id: 'old', prompt: 'Teach', channel: 'mainline' });
+await execute(root, { op: 'stream.event', id: 'old-lesson', attempt: 1, sequence: 1, kind: 'final', text: '## Classical waves\n\nA long lesson saved as one reply.' });
+await execute(root, { op: 'stream.event', id: 'old-lesson', attempt: 1, sequence: 2, kind: 'complete' });
+await execute(root, { op: 'mainline.enter', concept_id: 'wave', goal: 'Interference', next_step: 'Begin', request_id: 'w' });
 
 const check = (question: string, right: [string, string], wrong: [string, string]) => ({
   idea: question,

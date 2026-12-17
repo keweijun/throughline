@@ -5,7 +5,7 @@
 import { extname } from 'node:path';
 import type { Doc } from '../db/record';
 import { OperationError, type Records } from '../course/records';
-import { register } from './registry';
+import type { OpContext, Operations } from './registry';
 
 const DEPTHS = ['overview', 'standard', 'rigorous'];
 const LEVELS = ['none', 'some', 'solid'];
@@ -48,7 +48,7 @@ export function courseStatus(r: Records): Doc {
   };
 }
 
-function initialize(r: Records, _plan: unknown, request: Doc): Doc {
+function initialize({ records: r }: OpContext, request: Doc): Doc {
   if (!r.setting('metadata')) {
     const title = request.title;
     if (typeof title !== 'string' || !title.trim()) throw new OperationError('invalid_request', 'title must be a nonempty string');
@@ -57,7 +57,7 @@ function initialize(r: Records, _plan: unknown, request: Doc): Doc {
   return courseStatus(r);
 }
 
-function rename(r: Records, _plan: unknown, request: Doc): Doc {
+function rename({ records: r }: OpContext, request: Doc): Doc {
   const title = request.title;
   if (typeof title !== 'string' || !title.trim()) throw new OperationError('invalid_request', 'title must be a nonempty string');
   if ([...title.trim()].length > 200) throw new OperationError('invalid_request', 'title must be at most 200 characters');
@@ -66,7 +66,7 @@ function rename(r: Records, _plan: unknown, request: Doc): Doc {
   return { course: metadata };
 }
 
-function saveProfile(r: Records, _plan: unknown, request: Doc): Doc {
+function saveProfile({ records: r }: OpContext, request: Doc): Doc {
   const profile = request.profile;
   if (!isDoc(profile) || !str(profile.goal)) throw new OperationError('invalid_profile', 'profile must be an object with a nonempty goal');
   if (!DEPTHS.includes(profile.depth as string)) throw new OperationError('invalid_profile', 'depth must be overview, standard or rigorous');
@@ -83,20 +83,17 @@ function saveProfile(r: Records, _plan: unknown, request: Doc): Doc {
   return { profile: clean };
 }
 
-function savePosition(r: Records, _plan: unknown, request: Doc): Doc {
+function savePosition({ records: r }: OpContext, request: Doc): Doc {
   const position = request.position;
   if (!isDoc(position)) throw new OperationError('invalid_request', 'position must be an object');
   r.putSetting('position', position);
   return { position };
 }
 
-register(
-  {
-    'course.init': initialize,
-    'course.status': (r) => courseStatus(r),
-    'course.rename': rename,
-    'course.profile.save': saveProfile,
-    'position.save': savePosition,
-  },
-  ['course.status'],
-);
+export const OPERATIONS: Operations = {
+  'course.init': { run: initialize },
+  'course.status': { run: ({ records }) => courseStatus(records), read: true },
+  'course.rename': { run: rename },
+  'course.profile.save': { run: saveProfile },
+  'position.save': { run: savePosition },
+};

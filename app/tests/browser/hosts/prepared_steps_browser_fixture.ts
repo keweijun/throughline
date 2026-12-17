@@ -5,8 +5,8 @@ import { execute, fakeModel, reply, scratch, serve } from '../host';
 const WRITING = 3; // seconds the teacher takes over step 2
 
 const root = scratch();
-execute(root, { op: 'course.init', title: 'Quantum · Prepared steps' });
-execute(root, {
+await execute(root, { op: 'course.init', title: 'Quantum · Prepared steps' });
+await execute(root, {
   op: 'curriculum.save',
   route: ['wave'],
   coverage: [],

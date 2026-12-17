@@ -6,7 +6,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { execute } from '../../core/ops';
+import { execute } from '../../core/ops/registry';
+import '../../core/ops/modules';
 import { writeGuard } from '../../local/library/moving';
 import { startServer } from '../../local/serve';
 import type { Doc } from '../../core/db/record';
@@ -20,9 +21,9 @@ export function scratch(prefix = 'throughline-browser-'): string {
   return folder;
 }
 
-/** One course operation, as `throughline.api.execute(root, request)` in the Python fixtures. */
-export function execute_(workspace: string, request: Doc): Doc {
-  return execute(workspace, request, { guard: writeGuard }) as Doc;
+/** One course operation, as `throughline.api.execute(root, request)` in the Python fixtures (`await` it). */
+export async function execute_(workspace: string, request: Doc): Promise<Doc> {
+  return (await execute(workspace, request, { guard: writeGuard })) as Doc;
 }
 export { execute_ as execute };
 

@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { execute, registered, stubbed } from '../core/ops';
+import { execute, operation, operationNames as registered, register, stub, stubbed } from '../core/ops/registry';
+import '../core/ops/modules';
 import { OperationError } from '../core/course/records';
 import { writeGuard } from '../local/library/moving';
 import { main, pyAsciiJson } from '../local/cli';
@@ -19,9 +20,9 @@ async function run(argv: string[], stdin = '') {
   return { code, out: out.join('\n'), err: err.join('\n'), json: out.length ? JSON.parse(out.join('\n')) : null };
 }
 
-function fails(body: () => unknown, code: string) {
+async function fails(body: () => unknown, code: string) {
   try {
-    body();
+    await body();
   } catch (error) {
     expect(error).toBeInstanceOf(OperationError);
     expect((error as OperationError).code).toBe(code);
@@ -40,22 +41,22 @@ describe('the operation entry point', () => {
     const again = await run(['--workspace', folder], JSON.stringify({ op: 'course.init', title: 'Other' }));
     expect(again.json.result.course).toEqual(init.json.result.course); // reopening keeps the title and id
 
-    expect(execute(folder, { op: 'course.rename', title: '  Quantum  ' })).toEqual({ course: { id: init.json.result.course.id, title: 'Quantum' } });
-    fails(() => execute(folder, { op: 'course.rename', title: 'x'.repeat(201) }), 'invalid_request');
-    fails(() => execute(folder, { op: 'course.profile.save', profile: { goal: 'Pass', depth: 'deep' } }), 'invalid_profile');
-    const profile = execute(folder, {
+    expect(await execute(folder, { op: 'course.rename', title: '  Quantum  ' })).toEqual({ course: { id: init.json.result.course.id, title: 'Quantum' } });
+    await fails(() => execute(folder, { op: 'course.rename', title: 'x'.repeat(201) }), 'invalid_request');
+    await fails(() => execute(folder, { op: 'course.profile.save', profile: { goal: 'Pass', depth: 'deep' } }), 'invalid_profile');
+    const profile = await execute(folder, {
       op: 'course.profile.save',
       profile: { goal: ' Pass the final ', depth: 'standard', prerequisites: [{ topic: 'Complex numbers', level: 'solid', check: ' ' }], focus: 'Exams', extra: 1 },
     });
     expect(pyAsciiJson(profile)).toBe('{"profile": {"goal": "Pass the final", "depth": "standard", "prerequisites": [{"topic": "Complex numbers", "level": "solid"}], "focus": "Exams"}}');
 
     const position = { op: 'position.save', request_id: 'a', position: { goal: 'g' } };
-    expect(execute(folder, position)).toEqual({ position: { goal: 'g' }, replayed: false });
-    expect(execute(folder, position)).toEqual({ replayed: true, position: { goal: 'g' }, original_result: { position: { goal: 'g' } } });
-    fails(() => execute(folder, { ...position, position: { goal: 'h' } }), 'id_conflict');
-    fails(() => execute(folder, { op: 'position.save', position: {} }), 'invalid_request');
+    expect(await execute(folder, position)).toEqual({ position: { goal: 'g' }, replayed: false });
+    expect(await execute(folder, position)).toEqual({ replayed: true, position: { goal: 'g' }, original_result: { position: { goal: 'g' } } });
+    await fails(() => execute(folder, { ...position, position: { goal: 'h' } }), 'id_conflict');
+    await fails(() => execute(folder, { op: 'position.save', position: {} }), 'invalid_request');
 
-    const status = execute(folder, { op: 'course.status' }) as Record<string, unknown>;
+    const status = await execute(folder, { op: 'course.status' }) as Record<string, unknown>;
     expect(status.position).toEqual({ goal: 'g' });
     expect((status.profile as Record<string, unknown>).goal).toBe('Pass the final');
   });
@@ -93,19 +94,19 @@ describe('the operation entry point', () => {
     }
   });
 
-  test('a course in the old format is converted by its first operation, keeping a backup', () => {
+  test('a course in the old format is converted by its first operation, keeping a backup', async () => {
     const folder = fixtureCourse(7);
-    const status = execute(folder, { op: 'course.status' }) as { course: { title: string } };
+    const status = await execute(folder, { op: 'course.status' }) as { course: { title: string } };
     expect(status.course.title).toBeTruthy();
     expect(existsSync(join(folder, 'backups/course-format-7.sqlite3'))).toBe(true);
   });
 
-  test('a course being moved refuses writes; a marker a dead move left is cleared', () => {
+  test('a course being moved refuses writes; a marker a dead move left is cleared', async () => {
     const folder = fixtureCourse(7);
     convert(folder);
     // No move lock beside it: the marker is a leftover, cleared by the next write.
     writeFileSync(join(folder, '.moving'), '1\n');
-    execute(folder, { op: 'course.rename', title: 'A' }, { guard: writeGuard });
+    await execute(folder, { op: 'course.rename', title: 'A' }, { guard: writeGuard });
     expect(existsSync(join(folder, '.moving'))).toBe(false);
     // In the trash, the marker stays and writes are refused; reads still answer.
     const trashed = join(tempDir(), '.throughline', 'trash', 'entry', 'course');
@@ -113,8 +114,8 @@ describe('the operation entry point', () => {
     const copy = fixtureCourse(7, trashed);
     convert(copy);
     writeFileSync(join(copy, '.moving'), '1\n');
-    fails(() => execute(copy, { op: 'course.rename', title: 'B' }, { guard: writeGuard }), 'course_moved');
-    expect((execute(copy, { op: 'course.status' }, { guard: writeGuard }) as { course: unknown }).course).toBeTruthy();
+    await fails(() => execute(copy, { op: 'course.rename', title: 'B' }, { guard: writeGuard }), 'course_moved');
+    expect((await execute(copy, { op: 'course.status' }, { guard: writeGuard }) as { course: unknown }).course).toBeTruthy();
   });
 
   test('the command runs as a program, as Codex calls it', () => {
@@ -140,8 +141,14 @@ describe('the registered operations', () => {
     expect(missing.length).toBeLessThan(50);
   });
 
-  test('stand-ins are only for operations no lane has ported', () => {
-    expect(stubbed()).toEqual(expect.arrayContaining([]));
-    for (const op of stubbed()) expect(['curriculum.save', 'source.register']).toContain(op);
+  test('stand-ins are only for operations no lane has ported, and a real registration replaces one', () => {
+    for (const op of stubbed()) expect(['curriculum.save']).toContain(op);
+    expect(stubbed()).not.toContain('source.register'); // lane B's real one
+    stub({ 'test.stubbed': { run: () => 'stub' } });
+    register({ 'test.stubbed': { run: () => 'real' } });
+    expect(stubbed()).not.toContain('test.stubbed');
+    stub({ 'test.stubbed': { run: () => 'stub again' } }); // a stub never replaces a real one
+    expect(operation('test.stubbed')!.run({} as never, {})).toBe('real');
+    expect(() => register({ 'test.stubbed': { run: () => 'twice' } })).toThrow('registered twice');
   });
 });

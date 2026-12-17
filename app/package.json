@@ -12,6 +12,8 @@
     "convert": "bun local/main.ts convert"
   },
   "dependencies": {
+    "@embedpdf/pdfium": "2.15.1",
+    "fast-png": "8.0.0",
     "hono": "5.0.3"
   },
   "devDependencies": {
@@ -24,6 +26,7 @@
     "katex": "0.19.1",
     "lucide": "1.84.0",
     "marked": "18.4.2",
+    "pdfjs-dist": "6.4.299",
     "playwright": "1.64.1",
     "svelte": "5.61.1",
     "svelte-check": "4.8.1",

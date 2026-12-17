@@ -1,0 +1,118 @@
+// The `throughline` command (throughline/__main__.py, throughline/commands.py).
+//
+//   throughline --workspace <course folder> | --course <name> [--request <file.json>]
+//       Runs one JSON course operation (stdin when no --request) and prints {"ok": true, "result": ...} with exit 0,
+//       or {"ok": false, "error": {"code", "message"}} with exit 1. JSON is printed ASCII-escaped, as Python's
+//       json.dumps(ensure_ascii=True) does, so a console in any code page can show it.
+//   throughline --version
+//   throughline setup | open | stop | courses | doctor | export | import ...   (local/commands.ts)
+//   throughline                                                                 the same as `throughline open`
+
+import { readFileSync } from 'node:fs';
+import { execute } from '../core/ops/registry';
+import '../core/ops/modules';
+import { OperationError } from '../core/course/records';
+import { writeGuard } from './library/moving';
+import { coursePath, defaultRoot } from './library/paths';
+import { VERSION } from './version';
+
+export const COMMANDS = ['setup', 'open', 'stop', 'courses', 'doctor', 'export', 'import'];
+
+/** JSON with every non-ASCII character escaped, like Python's json.dumps(..., ensure_ascii=True). */
+export function asciiJson(value: unknown): string {
+  return JSON.stringify(value).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+}
+
+/** Python's json.dumps spacing (", " and ": ") with ASCII escapes: what the command printed before, byte for byte for
+ * values parsed from JSON. */
+export function pyAsciiJson(value: unknown): string {
+  if (value === null || value === undefined) return 'null';
+  if (typeof value === 'string') return asciiJson(value);
+  if (typeof value === 'number' || typeof value === 'boolean') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return '[' + value.map(pyAsciiJson).join(', ') + ']';
+  const entries = Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== undefined);
+  return '{' + entries.map(([k, v]) => asciiJson(k) + ': ' + pyAsciiJson(v)).join(', ') + '}';
+}
+
+function usage(): string {
+  return [
+    'usage: throughline [-h] [--version] (--workspace WORKSPACE | --course COURSE) [--request REQUEST]',
+    '       throughline {setup,open,stop,courses,doctor,export,import} ...',
+    '',
+    'Execute one JSON course operation, or run setup, open, stop, courses or doctor',
+  ].join('\n');
+}
+
+export type Output = { out: (text: string) => void; err: (text: string) => void; stdin: () => string };
+
+const processOutput: Output = {
+  out: (text) => process.stdout.write(text + '\n'),
+  err: (text) => process.stderr.write(text + '\n'),
+  stdin: () => readFileSync(0, 'utf8'),
+};
+
+/** Runs the command; resolves with its exit code. */
+export async function main(argv: string[], io: Output = processOutput): Promise<number> {
+  if (argv.length && COMMANDS.includes(argv[0])) {
+    const { runCommand } = await import('./commands');
+    return runCommand(argv, io);
+  }
+  if (argv.includes('--version')) {
+    io.out(VERSION);
+    return 0;
+  }
+  if (argv.includes('-h') || argv.includes('--help')) {
+    io.out(usage());
+    return 0;
+  }
+  let workspace: string | undefined;
+  let course: string | undefined;
+  let requestFile: string | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const [name, inline] = argv[i].includes('=') ? [argv[i].slice(0, argv[i].indexOf('=')), argv[i].slice(argv[i].indexOf('=') + 1)] : [argv[i], undefined];
+    const value = () => inline ?? argv[++i];
+    if (name === '--workspace') workspace = value();
+    else if (name === '--course') course = value();
+    else if (name === '--request') requestFile = value();
+    else {
+      io.err(usage() + `\nthroughline: error: unrecognized arguments: ${argv.slice(i).join(' ')}`);
+      return 2;
+    }
+  }
+  if ((workspace === undefined) === (course === undefined)) {
+    io.err(usage() + '\nthroughline: error: one of the arguments --workspace --course is required');
+    return 2;
+  }
+  let response: unknown;
+  let code: number;
+  try {
+    const folder = workspace ?? coursePath(defaultRoot(), course!);
+    const raw = requestFile ? readFileSync(requestFile, 'utf8').replace(/^\uFEFF/, '') : io.stdin();
+    let request: unknown;
+    try {
+      request = JSON.parse(raw);
+    } catch (error) {
+      throw new OperationError('invalid_request', (error as Error).message);
+    }
+    response = { ok: true, result: await execute(folder, request, { guard: writeGuard }) };
+    code = 0;
+  } catch (error) {
+    if (error instanceof OperationError) response = { ok: false, error: { code: error.code, message: error.message } };
+    else if ((error as NodeJS.ErrnoException).code && typeof (error as NodeJS.ErrnoException).errno === 'number')
+      response = { ok: false, error: { code: 'invalid_request', message: (error as Error).message } };
+    else {
+      io.err((error as Error).stack ?? String(error));
+      response = { ok: false, error: { code: 'internal_error', message: `${(error as Error).name}: ${(error as Error).message}` } };
+    }
+    code = 1;
+  }
+  io.out(pyAsciiJson(response));
+  return code;
+}
+
+/** The `throughline` program: on its own it opens the app, as the launcher does. */
+export async function throughline(argv = process.argv.slice(2)): Promise<number> {
+  return main(argv.length ? argv : ['open']);
+}
+
+if (import.meta.main) process.exit(await throughline());

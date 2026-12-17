@@ -87,3 +87,10 @@ export function spawnLines(command: string[], options: SpawnOptions = {}): Child
     },
   };
 }
+
+/** Starts a program without waiting for it or keeping its output (opening a file in its app). Throws when it cannot
+ * be started. */
+export function spawnDetached(command: string[]): void {
+  const proc = Bun.spawn(command, { stdin: 'ignore', stdout: 'ignore', stderr: 'ignore', windowsHide: true });
+  proc.unref();
+}

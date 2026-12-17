@@ -15,7 +15,7 @@ import type { Component } from 'svelte';
 export type Offer = { library: boolean; learn: boolean };
 
 export type Slots = {
-  rail?: Component<{ expanded: boolean }>;
+  rail?: Component<{ expanded: boolean; expand: () => void }>;
   barStart?: Component;
   barEnd?: Component;
   banner?: Component;
@@ -24,6 +24,8 @@ export type Slots = {
 
 class Host {
   offer = $state<Offer>({ library: true, learn: true });
+  /** The product's name in the sidebar's brand and its label; the app's own when empty. */
+  name = $state('');
   slots = $state.raw<Slots>({});
   events: { screen?: (place: string) => void } = {};
   openCourse: ((key: string) => void) | null = null;

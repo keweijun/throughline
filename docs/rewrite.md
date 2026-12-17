@@ -118,9 +118,10 @@ one learner's machine; a host with many accounts supplies its own and builds its
   `<base href="/prefix/">` the server writes into each page, so one build serves a site under a path and another at
   its root. Every request goes through `site()` (`web/src/lib/base.ts`). A host mounts `App` with `course` (the key to open) and sets `host`
   (`web/src/lib/host.svelte.ts`) first: `offer` arrives with the session (`learn` false hides every control that
-  changes the course; `library` false hides the course switcher), `slots` are its own components mounted in the rail,
+  changes the course; `library` false hides the course switcher), `name` replaces the product's name in the sidebar's brand, `slots` are its own components mounted in the rail,
   the course bar, above the sheet and in place of a failed turn's error, `events.screen` hears each place shown, and
-  `openCourse` replaces switching by address. Locally nothing is set and the page is as before. A lane adding a
+  `openCourse` replaces switching by address. `App`'s `sidebar` false leaves the app sidebar to a host that draws it beside
+  its own pages and the course alike. Locally nothing is set and the page is as before. A lane adding a
   writing control hides it when `host.offer.learn` is false.
 
 ## Sources and the reader (lane B)

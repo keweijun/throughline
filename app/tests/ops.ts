@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { convert, needsConversion } from '../core/convert/convert';
 import { Course } from '../core/course/course';
 import { OperationError } from '../core/course/records';
-import { execute } from '../core/ops/registry';
+import { executeOn } from '../core/ops/registry';
 import '../core/ops/modules';
 import { REPO, tempDir } from './fixtures';
 
@@ -23,7 +23,7 @@ export async function runPort(folder: string, requests: Record<string, unknown>[
   try {
     for (const request of requests) {
       try {
-        out.push({ ok: JSON.parse(JSON.stringify(await execute(course, request))) });
+        out.push({ ok: JSON.parse(JSON.stringify(await executeOn(course, request))) });
       } catch (error) {
         if (!(error instanceof OperationError)) throw error;
         out.push({ error: error.code, message: error.message });

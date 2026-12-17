@@ -1,6 +1,8 @@
 <script lang="ts">
   import { t, type MessageKey } from '../lib/i18n.svelte';
   import { course as app, type Chapter } from '../lib/course.svelte';
+  import { contextMenu } from '../lib/menu.svelte';
+  import { chapterMenu, sectionMenu } from '../lib/menus';
 
   // The route folded to a capsule: a numbered badge per chapter, and the sections of the chapter in view as dots in a
   // tray under its badge. Its markers are the full route's own (.route-badge, .route-dot), so folding only hides labels.
@@ -14,7 +16,7 @@
   const isOpen = (chapter: Chapter) => !app.chapters.length || app.chapterOpen(chapter.id);
   const currentChapter = $derived(app.chapterOf(app.currentId)?.id);
   // The section looked at away from the current one, if any.
-  const viewing = $derived(app.viewingId === app.currentId ? null : app.viewingId);
+  const viewing = $derived(app.viewingChapter || app.pageOpen || app.viewingId === app.currentId ? null : app.viewingId);
 
   const name = (chapter: Chapter, index: number) => app.chapterName(chapter, index);
   const studiedIn = (ids: string[]) => ids.filter((id) => app.studied(id)).length;
@@ -41,7 +43,7 @@
   // Keep what the learner is looking at in view when the capsule scrolls: the section looked at, else the current one,
   // else the chapter in view, else the chapter being studied.
   $effect(() => {
-    void [app.viewingId, app.currentId, app.chapterInView];
+    void [app.viewingId, app.viewingChapter, app.currentId, app.chapterInView];
     requestAnimationFrame(() => {
       if (!box || box.scrollHeight <= box.clientHeight) return;
       const item = ['.route-dot.viewing', '.route-dot.current', '.route-badge.open', '.route-badge.here']
@@ -71,7 +73,8 @@
             style:--progress="{total ? (done / total) * 360 : 0}deg"
             aria-label={name(chapter, index) + ', ' + progress(chapter)}
             title={name(chapter, index) + ' · ' + progress(chapter)}
-            onclick={() => app.toggleChapter(chapter.id)}
+            onclick={() => app.viewChapter(chapter.id)}
+            use:contextMenu={() => chapterMenu(chapter, index)}
           ><span aria-hidden="true">{index + 1}</span></button>
         {/if}
         {#if open && total}
@@ -86,6 +89,7 @@
                   aria-label={(app.section(id)?.title ?? id) + ', ' + t(labels[status])}
                   title={app.section(id)?.title ?? id}
                   onclick={() => app.openFromRoute(id)}
+                  use:contextMenu={() => sectionMenu(id)}
                 ><span class="route-dot {status}" class:viewing={id === viewing} class:unstudied={app.notStudied(id)}></span></button>
               </li>
             {/each}

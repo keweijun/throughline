@@ -6,6 +6,8 @@
   import UnitOverview from './UnitOverview.svelte';
   import Lesson from './Lesson.svelte';
   import LessonRequest from './LessonRequest.svelte';
+  import StudioIntro from './StudioIntro.svelte';
+  import CodexLink from './CodexLink.svelte';
   import { host } from '../lib/host.svelte';
 
   // Today's section page (web/src/components/ConceptPage.svelte), drawn at once from the live copy (title, position,
@@ -58,9 +60,15 @@
   <section class="empty empty-state">
     <h2>{t("No learning route yet")}</h2>
     <p>{t("Codex builds the route from your files. This page updates by itself when it is done.")}</p>
+    {#if app.title && host.offer.learn && host.offer.studio !== false}
+      <CodexLink class="btn btn-primary" prompt={t('$throughline build the route for the course {course}', { course: app.title })}>
+        {t('Build the route in Studio')}
+      </CodexLink>
+    {/if}
   </section>
 {:else}
   <article class="page" aria-labelledby="concept-title" data-section={conceptId}>
+    {#if host.offer.learn && host.offer.studio !== false}<StudioIntro />{/if}
     {#if !isCurrent && host.offer.learn}
       <div class="previewing" role="note">
         <p>

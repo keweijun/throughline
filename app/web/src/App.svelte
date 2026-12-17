@@ -1,28 +1,70 @@
 <script lang="ts">
   import { t, locale, diagnostic } from './lib/i18n.svelte';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { course as app, courseLanguage } from './lib/course.svelte';
   import { live } from './lib/live.svelte';
   import { scrollStageByKey } from './lib/stage';
   import TopBar from './components/TopBar.svelte';
   import RouteRail from './components/RouteRail.svelte';
   import ConceptPage from './components/ConceptPage.svelte';
+  import ChapterPage from './components/ChapterPage.svelte';
+  import StudioPage from './components/StudioPage.svelte';
+  import ContextMenu from './components/ContextMenu.svelte';
+  import { drafts } from './lib/drafts.svelte';
+  import { seen } from './lib/seen.svelte';
+  import { connectReader, showStudio, studioShown } from './lib/places.svelte';
   import AppSidebar from './components/AppSidebar.svelte';
   import ErrorToast from './components/ErrorToast.svelte';
+  import SidePanel from './components/SidePanel.svelte';
+  import PanelRail from './components/PanelRail.svelte';
+  import CitationPeek from './components/CitationPeek.svelte';
+  import { reader } from './lib/reader.svelte';
+  import { panelCoversLesson } from './lib/media';
+
   import { host } from './lib/host.svelte';
 
   // Today's shell (web/src/App.svelte): the app sidebar, the top bar, the route rail and the reading column, with the
-  // section in view. The page opens the course with one GET /live and then follows its event stream (lib/live).
+  // section in view, a chapter page, or the course's Studio place. The page opens the course with one GET /live and
+  // then follows its event stream (lib/live).
   // A host names the course it opens (`course`); locally the address does.
   // `sidebar` false when the host draws the app sidebar itself, beside its own pages and the course alike.
   let { course: key, sidebar: withSidebar = true }: { course?: string; sidebar?: boolean } = $props();
   onMount(() => {
+    reader.onError = (message) => (app.error = message);
+    connectReader();
+    seen.load();
     void app.open(key);
     return () => live.close();
   });
   // The place on screen, for a host that records where the learner is.
   $effect(() => {
-    if (live.loaded && app.viewingId) host.events.screen?.('learn:' + app.viewingId);
+    if (live.loaded) host.events.screen?.(place);
+  });
+  // Drafts are kept per course.
+  $effect(() => {
+    drafts.open(live.key);
+  });
+
+  // Going to Studio and back returns Learn to where the learner was on it: the stage is one scroller for every place.
+  const place = $derived(app.courseOpen ? 'studio' : `learn:${app.viewingChapter ?? app.viewing ?? app.currentId}`);
+  let scrolled = { place: '', top: 0 };
+  let left: { place: string; top: number } | null = null;
+  let shown = '';
+  $effect(() => {
+    if (!stage) return;
+    const node = stage;
+    const keep = () => (scrolled = { place: untrack(() => place), top: node.scrollTop });
+    node.addEventListener('scroll', keep, { passive: true });
+    return () => node.removeEventListener('scroll', keep);
+  });
+  $effect(() => {
+    const now = place;
+    untrack(() => {
+      const before = shown;
+      shown = now;
+      if (now === 'studio' && before) left = { place: before, top: scrolled.place === before ? scrolled.top : 0 };
+      else if (before === 'studio' && left?.place === now) stage?.scrollTo({ top: left.top, behavior: 'instant' });
+    });
   });
 
   // Measurement hooks: ready once the first load is drawn, and the position the copy holds.
@@ -68,8 +110,11 @@
   });
   $effect(() => {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    app.stageNarrow = room < 68.5 * rem;
+    // A docked side panel counts at its full width while it slides in or out (today's App.svelte).
+    const docked = live.loaded && reader.panelShown && !panelCoversLesson();
+    app.stageNarrow = room - (docked ? reader.panelWidth : 0) < 68.5 * rem;
   });
+
 
   function step(offset: number) {
     const next = app.route[app.routeIndex(app.viewingId) + offset];
@@ -79,6 +124,7 @@
   function onKey(event: KeyboardEvent) {
     if (event.key === 'Escape') {
       if (app.routeOpen) app.routeOpen = false;
+      else if (reader.panelShown && panelCoversLesson()) reader.panelOpen = false;
       else if (expanded && sidebar && (event.target as HTMLElement).closest('#app-sidebar')) sidebar?.close();
       return;
     }
@@ -89,6 +135,8 @@
     else if (event.key === ']') step(1);
     else if (event.key === 'r') app.toggleRoute();
     else if (event.key === 'c') (document.getElementById('continue-step') as HTMLButtonElement | null)?.click();
+    else if (event.key === 's') reader.panelShown && reader.panelTab === 'source' ? (reader.panelOpen = false) : reader.openPanel('source');
+    else if (event.key === 'd' && host.offer.studio !== false) studioShown() ? (app.courseOpen = false) : showStudio({ focus: true });
   }
 </script>
 
@@ -96,21 +144,30 @@
 
 <div class="shell">
 {#if withSidebar}<AppSidebar bind:this={sidebar} bind:expanded />{/if}
-<div class="main-col" style:--topbar={live.loaded ? undefined : '0px'}>
+<div class="main-col" style:--topbar={live.loaded ? undefined : '0px'} style:--panel="{reader.panelWidth}px">
 <TopBar />
 
 <!-- The stage scrolls on its own. -->
 <div class="workspace">
 <div id="stage" class="stage" bind:this={stage}>
-<div class="layout" class:folded={app.folded}>
+<div class="layout" class:folded={app.folded} class:own-width={app.courseOpen}>
   {#if live.loaded}
     <div class="scrim" class:visible={app.routeOpen} onclick={() => (app.routeOpen = false)} aria-hidden="true"></div>
-    <RouteRail />
+    <!-- Studio shows the whole route in its chapter strip, so the rail steps aside for it. -->
+    {#if !app.courseOpen}<RouteRail />{/if}
     <main id="main">
-      {#if host.slots.banner}<host.slots.banner />{/if}
-      {#key app.viewingId}
-        <ConceptPage conceptId={app.viewingId} />
-      {/key}
+      {#if host.slots.banner && !app.courseOpen}<host.slots.banner />{/if}
+      {#if app.courseOpen}
+        <StudioPage />
+      {:else if app.viewingChapter}
+        {#key app.viewingChapter}
+          <ChapterPage chapterId={app.viewingChapter} />
+        {/key}
+      {:else}
+        {#key app.viewingId}
+          <ConceptPage conceptId={app.viewingId} />
+        {/key}
+      {/if}
     </main>
   {:else if app.openError}
     <main id="main" class="loading" role="alert">
@@ -124,11 +181,17 @@
   {/if}
 </div>
 </div>
+{#if live.loaded}
+  <SidePanel />
+  <PanelRail />
+{/if}
 </div>
 </div>
 </div>
 
 <ErrorToast />
+<CitationPeek />
+<ContextMenu />
 
 <style>
   .shell {
@@ -181,22 +244,30 @@
     grid-template-columns: var(--rail-folded) minmax(0, 1fr);
   }
 
+  .layout.own-width {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
   main {
     min-width: 0;
+    padding: 2.5rem clamp(1rem, 4vw, 3.5rem) 6rem;
   }
 
-  .layout main {
+  .layout:not(.own-width) main {
     padding: 1.35rem clamp(0.75rem, 2vw, 2rem) 4rem;
   }
 
-  .layout main > :global(.page) {
+  .layout:not(.own-width) main > :global(.page) {
     max-width: calc(var(--measure) + 8rem);
     margin-inline: auto;
     padding: 2.5rem clamp(2.5rem, 4vw, 4rem) 5rem;
     background: var(--sheet);
     border-radius: var(--radius-l);
     box-shadow: 0 0 0 1px var(--shadow-near), var(--shadow);
+  }
+
+  main:has(> :global(.page.filling)) {
+    padding: 0;
   }
 
 
@@ -227,11 +298,11 @@
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .layout main {
+    .layout:not(.own-width) main {
       padding: 0;
     }
 
-    .layout main > :global(.page) {
+    .layout:not(.own-width) main > :global(.page) {
       padding: 1.5rem 1rem 4rem 2rem;
       border-radius: 0;
     }

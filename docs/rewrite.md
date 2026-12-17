@@ -16,8 +16,8 @@ app/
   core/              everything both deployments run
     platform/        the only modules that may use Bun-only APIs: db.ts (bun:sqlite), spawn.ts (child processes),
                      pdf.ts (PDFium as WebAssembly); images and passwords join them when a lane needs them
-    ops/             operation modules by their stable names: registry.ts (execute, read/write transaction, `pdf`
-                     operations), modules.ts (registers every module), sources.ts (sources and readings), ...
+    ops/             operation modules by their stable names: registry.ts (registering, stubs, execute/executeOn),
+                     modules.ts (the one list of modules), stubs.ts, sources.ts (sources and readings), ...
     db/              schema.sql (format 1000), schema.ts (live tables, triggers), record.ts (document <-> row codec)
     convert/         the converter from the old single-table format: convert.ts (steps), mappings.ts (per namespace)
     live/            copy.ts: the first load, changed rows since a seq, the data_version watcher
@@ -50,11 +50,117 @@ converted when served: the old file is kept as `backups/course-format-7.sqlite3`
 replies (`tests/fixtures/lesson-replies.json`) instead of calling Codex. Without `--model`, the teacher model, effort and
 tier come from the Python app's per-user `settings.json`, as today.
 
+Every old format converts: a course of format 1–6 is first brought to format 7 in memory by
+`core/convert/upgrades.ts`, the six migrations of `throughline/migrations.py` as steps over the parsed documents, and
+the converter then verifies against those upgraded documents. `tests/upgrades.test.ts` converts every fixture in
+`tests/fixtures/courses/` and compares each document, key order included, with what the Python app's `upgrade` makes
+of the same fixture. Review sets made from format-5 reviews are named by the local calendar day
+(`migrated-review:<date>`, Python's `datetime.fromtimestamp`), so the test gives Python the same time zone as Bun.
+
 Converting alone: `bun local/main.ts convert <folder> [--dry-run]` (a dry run writes `course.sqlite3.converting` and
 verifies it, leaving the course as it was).
 
-Checks: `bun run check` (tsc, svelte-check) and `bun test`. The prompt comparison test runs the Python app, so it needs
+Checks: `bun run check` (tsc, svelte-check) and `bun test`. CI runs both on every pull request into `rewrite` (the
+`bun` job; required before merging), and the browser specs below (the `bun-browser` job, reported but not required
+yet). Nothing releases from `rewrite`: the release job runs only on pushes to `main`. The prompt comparison test runs the Python app, so it needs
 the repository's `.venv` (`python -m venv .venv && .venv/bin/pip install -e ".[pdf,dev]"`); without it, that test is skipped.
+
+## Operations and the command
+
+**How an operation is written.** One module per Python operation module, `core/ops/<module>.ts` (the Python name:
+`practice.ts`, `curriculum.ts`), exporting `OPERATIONS: Operations`, each entry `{ run(ctx, request), read?, pdf? }`:
+
+- `run({ records, plan, folder }, request)` is synchronous and returns the Python operation's result, same fields,
+  same key order, same error codes (`throw new OperationError(code, message)`). `records` reads and writes the old
+  JSON shapes through the converter's mappings; `plan` is the course plan as the transaction began; `folder` is the
+  course folder, for files (snapshots, rendered pages, answer images).
+- `read: true` for the operations in Python's `api.READS`: they run in a read transaction, beside a writer.
+- `pdf: true` when it needs PDFium: the entry points load it (asynchronously, once) before the transaction.
+
+**How it is registered.** Add one import and one `register(...)` line to `core/ops/modules.ts`, the only list of
+modules. Registering a name twice throws, so two lanes cannot silently both own an operation.
+
+**How to stub one.** When your work needs an operation another lane has not ported, add a narrow stand-in to `STUBS`
+in `core/ops/stubs.ts` with a comment saying what it leaves out and whose it is; `modules.ts` registers stubs last
+with `stub()`, which never replaces a real registration, so the real module wins whenever it lands and the stub can
+be deleted then. `stubbed()` lists what is still stubbed (now: `curriculum.save`, lane B's).
+
+**How it runs** (`core/ops/registry.ts`, lane D's). Both entrances end in one function, `runIn`, which keeps what
+`throughline/api.py` did: a read in a read transaction, a write in `BEGIN IMMEDIATE`; a deployment's guard under the
+write lock (locally `writeGuard`, `local/library/moving.ts`: `.moving` refuses writes with `course_moved`, a leftover
+marker is cleared); `course_not_initialized` before `course.init`; replay by `request_id` for `position.save`
+(`mainline.enter` keeps its own receipt).
+
+- `executeOn(course, request)`: the server and the teacher, on a course held open; writes go through `course.write`,
+  so the live copy flushes before the answer.
+- `execute(folder, request, { guard })`: the command and scripts; opens the folder, converting a course still in the
+  old format first (backup kept), creating an empty one for `course.init`. A server holding that course open sees the
+  change through `PRAGMA data_version`.
+
+Both are async only for PDFium; nothing awaits inside the transaction.
+
+**The command.** `throughline --workspace <folder> | --course <name> [--request <file>]` is `bun local/cli.ts ...` in a
+checkout (the compiled binary later). Output is Python's: `{"ok": true, "result": ...}` /
+`{"ok": false, "error": {code, message}}`, ASCII-escaped with `", "` and `": "` separators, exit 1 on error,
+`internal_error` for a bug. `core/ops/lesson-skeleton.ts` registers what the skeleton ported (`stream.*`, `lesson.*`,
+`mainline.enter`, `session.resume`, `interaction.record`, `curriculum.context`, `deferred.list`); lane A moves those
+into its own modules. `tests/operations.test.ts` checks the entry point, the stub rules, and which of the 50 promised
+operations (`tests/test_stable_operations.py`) are registered.
+
+## Per-user files and settings (lane D)
+
+Settings, dismissed tips and Studio's record live in the per-user folder (`configDir()`: `%APPDATA%\throughline` or
+`$XDG_CONFIG_HOME/throughline`, `THROUGHLINE_CONFIG` for the settings file). Write them only with `writeJson` from
+`local/userfiles.ts`: it merges onto what is on disk, so keys another version saved are kept (docs/stability.md), and
+replaces the file atomically under `<file>.lock`, the same `flock` lock the Python app takes, so the two can run side
+by side. A change that reads the file first holds `locked(path, ...)` around both. `local/settings.ts` holds
+`TeacherSettings` (settings.json; command-line overrides for one run), `Seen` (seen.json) and the routes
+`GET/PUT /api/settings`, `GET /api/models` (502 when Codex cannot list) and `GET/POST /api/seen`, mounted by both
+local servers. `codexModels` in `local/seams.ts` reads the settings again for every turn.
+
+## The library (lane D)
+
+`local/library/`: `paths.ts` (library root: `THROUGHLINE_HOME`, `GUIDED_LEARNING_HOME`, `~/Throughline`; course
+names), `library.ts` (listing with a summary per course cached by the database files' stamp, archive in
+`.throughline/library.json`, trash in `.throughline/trash/<entry>/` with `deleted.json`, restore under a free name,
+the `.learning-host.lock` lease), `moving.ts` (the move lock and `.moving` marker, the write guard), `opener.ts`
+(file manager), `routes.ts` (`LibraryCourses`, the `Courses` seam over a library and named folders, and the
+`/api/library` routes). `CourseServer.release(key)` lets go of an open course before it moves to the trash;
+`writing(key)` refuses a delete while a lesson, answer or chapter is being written (not background work).
+
+**Conversion on first open.** Listing never converts: a course still in the old format is listed from its old file,
+read-only, with `convert: "needed"` (title, route length, current section, cover). `POST /api/library/open`, or any
+`/api/courses/:key/...` request (`LibraryCourses.find`), converts it first, one conversion per course at a time; while
+it runs, its card in `GET /api/library` carries `convert: {phase: 'converting', step}` (step: reading, writing,
+verifying, switching), or `{phase: 'failed', error}`.
+
+Changed from the Python app: `throughline courses` and the library listing no longer migrate a course to list it
+(Python's `course.status` ran the migration); an old course reports `convert: "needed"` and `needs_review: 0` until it
+is first opened, since counting coverage needs the converted tables.
+
+## Browser tests
+
+The Python app's Playwright specs in `web/tests/` run unchanged against the new app:
+
+```
+bun scripts/browser-tests.ts --list            which specs are ready, and which fixture hosts each still waits for
+bun scripts/browser-tests.ts                   every ready spec (all its hosts ported)
+bun scripts/browser-tests.ts steps reader      named specs; add `-- <playwright flags>` (e.g. `-- --grep "check"`)
+```
+
+It builds the page, copies the specs into `.browser-tests/tests/` (ignored) beside a `fixture.ts` that re-exports
+`app/tests/browser/fixture.ts`, and runs Playwright under Node with the Python app's settings. The new fixture is the
+old one with three changes: `course('<module>')` starts `bun app/tests/browser/hosts/<module>.ts`, `courseOperation`
+runs `bun local/cli.ts --workspace`, and `samplePdf` is written in TypeScript.
+
+**Porting a fixture host**: each `tests/<module>.py` becomes `app/tests/browser/hosts/<module>.ts`, line for line:
+`execute(root, {...})` stays (from `tests/browser/host.ts`), the `Runner` class becomes `fakeModel(async (prompt,
+turn) => ...)` with `turn.emit` and `await turn.cancel.wait(seconds)`, and `serve(...)` prints the port. The lane whose
+area a spec covers ports its hosts; a spec runs once all the hosts it names exist. Ported so far:
+`steps_browser_fixture`, `prepared_steps_browser_fixture` (`steps.spec.ts`: 4 of 9 pass; the rest wait for lane A's
+page: starting a lesson before any section is entered, Regenerate, and the confirmation when moving during a step).
+Hosts that use the library, the launcher, Codex checks or Studio wait for those servers (lane D's library, lane B's
+Studio).
 
 ## Measuring
 
@@ -75,8 +181,9 @@ Re-run these on the real course after any change that touches the first load, a 
 
 ## Conventions
 
-**An operation** is a synchronous function of `(records, plan, request)` in `core/course` or `core/teach`, ported from
-the Python operation of the same name with the same error codes. It is run through `course.write(op)`, which wraps it in
+**An operation** is a synchronous function ported from the Python operation of the same name with the same error codes
+(registered as in "Operations and the command"; helpers shared by several live in `core/course` or `core/teach`). The
+server runs it through `course.write(op)`, which wraps it in
 one `BEGIN IMMEDIATE` transaction and then flushes the live copy, so the page sees the change before the POST answers.
 Nothing awaits inside a write; a model turn's work happens outside, and each of its writes is a write of its own.
 Operations still read and write records in the old JSON shapes (`Records.put('lessons', id, doc)`), through the
@@ -118,7 +225,8 @@ one learner's machine; a host with many accounts supplies its own and builds its
   `<base href="/prefix/">` the server writes into each page, so one build serves a site under a path and another at
   its root. Every request goes through `site()` (`web/src/lib/base.ts`). A host mounts `App` with `course` (the key to open) and sets `host`
   (`web/src/lib/host.svelte.ts`) first: `offer` arrives with the session (`learn` false hides every control that
-  changes the course; `library` false hides the course switcher), `name` replaces the product's name in the sidebar's brand, `slots` are its own components mounted in the rail,
+  changes the course and opens no context menu; `library` false hides the course switcher; `studio` false hides
+  Studio's place, hand-offs and introduction), `name` replaces the product's name in the sidebar's brand, `slots` are its own components mounted in the rail,
   the course bar, above the sheet and in place of a failed turn's error, `events.screen` hears each place shown, and
   `openCourse` replaces switching by address. `App`'s `sidebar` false leaves the app sidebar to a host that draws it beside
   its own pages and the course alike. Locally nothing is set and the page is as before. A lane adding a
@@ -126,10 +234,8 @@ one learner's machine; a host with many accounts supplies its own and builds its
 
 ## Sources and the reader (lane B)
 
-**Operations** live in `core/ops/<module>.ts`, each exporting `OPERATIONS` (name → `{run, read?, pdf?}`), registered in
-`core/ops/modules.ts`, and run with `execute(course, request)` (`core/ops/registry.ts`): a write transaction, or a read
-one for the operations Python listed in `api.READS`. `pdf: true` loads PDFium first (it loads asynchronously once; the
-operation itself stays synchronous). Lane D's command entry point calls `execute` too. `sources.ts` holds `source.*` and
+**Operations** follow "Operations and the command" above; the server runs them with `executeOn(course, request)`.
+`sources.ts` holds `source.*` and
 the readings operations; `core/server/sources.ts` the reader's routes (`/sources/:source/:revision/:unit[?format=image|pdf]`,
 `/figures/:id[?format=image]`, `/search/sources?q=`). The PDF route answers single byte ranges, as Starlette's
 FileResponse does.
@@ -166,11 +272,53 @@ as today. All calls are synchronous, which serialises them as pages.py's lock di
   PDFium's text, `\r\n` made `\n`. If search across line breaks matters, the fix is in `source.search` (match words
   ignoring line breaks), not in the extractor; not done, since that would change Python's search behaviour.
 
+**The reader in the page**: `web/src/lib/reader.svelte.ts` holds the side panel's and the reader's state (today's
+`panel*`, `source*`, `openSource`, `sourceView`); `SidePanel`, `PanelRail`, `SourceViewer`, `SourceList`, `PdfReader`,
+`MarkdownReader` and `CitationPeek` are today's components with the store calls changed, and `lib/highlight.ts`,
+`lib/pdf.ts` (pdf.js 6.4.299, today's version) and `lib/media.ts` are today's files. Citations in lessons open the
+reader: a section body now carries each lesson's `refs` (cited locations), and `/turns/:id` its `source_refs`. Figures
+in lessons (` ```figure ` fences) draw their crops through `/figures/:id`. The source list's grouping by section needs
+the coverage ledger and the sections' links, which are bodies: `GET /sources` returns, per source, the route's sections
+that use it and the unit each opens at, and the list asks again when a section row or a source row changes.
+`annotations` gained a `source` column (a bookmark's or highlight's place in a source), which the reader reads.
+- Seams with lane A: the panel's Questions and Notes views are empty slots (`reader.tabs` lists the views on the page;
+  the rail shows only those); `reader.bookmarks` (find/toggle) turns on the bookmark buttons once notes are ported;
+  `reader.openQuestions` feeds the rail's badge; the page menu "Ask about this page" waits for Questions.
+- Seam with Studio: "Check this location in Studio" shows once Studio sets `reader.studio`.
+- `scripts/port-strings.ts` copies the Chinese strings of every `t('…')` the page's components use from today's
+  `i18n.svelte.ts`; run it after porting a component.
+- Not yet: restoring the open source and page after a reload (`screen:<course>`, lane A's screen restore), the panel's
+  keyboard shortcut for Questions and Notes.
+
 **Source images with a section's first lesson** (from the skeleton's list): done. `sendsImages` / `sourceImages` in
 `core/teach/prompts.ts` port Preparation._sends_images / _source_images and prompts.source_images; the teacher draws the
 figure crops and problem pages with `source.render` and passes them to the runner. `tests/lesson.test.ts` compares the
 prompts and the image files (by name) with Python's on a course whose next section links a read page with a figure and
 a problem. Preparation turns (lane A) can call the same two functions.
+
+## Studio (lane B)
+
+**The seam.** Studio's model access is the model seam's second half: `Seams.studio(who)` returns that person's
+`Studio` (core/studio/studio.ts) or null (Studio unavailable). A `Studio` talks to a `StudioAgent` (core/studio/agent.ts),
+an agent harness that speaks Codex's App Server thread/turn/item protocol: `start(scope, onMessage, onExit)` gives an
+`AgentSession` with `call`, `notify`, `respond`, `refuse`, `close`. Locally the agent is `CodexAgent`
+(core/studio/codex-agent.ts, the second App Server client), and `localStudio(library)` builds one Studio over the
+library with studio.json beside settings.json. A host with many accounts builds one Studio per account over its own
+agent (say Codex in a sandbox) and `StudioHost` (its folders, teacher settings, where studio.json lives); the routes
+and the page don't change.
+
+**Routes** (core/studio/routes.ts) are today's `/api/studio/...`, naming the course by `?course=<key>` (or
+`?scope=library`) instead of the one-open-course host. Studio's notifications have their own SSE stream,
+`/api/studio/events` (event `studio`, data `{method, params}`), separate from a course's live copy. Attached images:
+`/api/images` (shared with lane A's answers). Files Codex links to: `/api/studio/files/open` (core/studio/files.ts).
+`GET /api/models` is a stopgap in local/main.ts (Settings and models are lane D's).
+
+**Tests**: `tests/fake-studio.ts` is tests/fake_studio_server.py ported to Bun; `tests/studio.test.ts` ports
+tests/test_studio.py's cases over HTTP (19 tests). `serve --fake-studio` runs Studio on the fake.
+
+**Changed from Python**: studio.json's cross-process lock is a `studio.json.lock.d` directory (re-entrant within the
+process), not an OS file lock: Bun has no flock. Python's `studio.json.lock` file is not taken, so the old app and the
+new one should not run Studio at the same time (they never do: one replaces the other).
 
 ## Measurements (18 December 2026, the owner's largest course)
 
@@ -205,6 +353,25 @@ typeset lessons (12,000–25,000 DOM nodes of Markdown and KaTeX on this course)
 typeset. Typesetting now runs one lesson per frame (`typesetTurn` in `web/src/lib/course.svelte.ts`), which cut the
 worst case after the click from 1.1 s to 0.36 s on the throttled run without changing the median. Today's app pays the
 same DOM cost, on top of its 5.4 MB reload. See "Unfinished" for what would remove it.
+
+**Lane A, opening a section on a slow machine** (19 December). `measure.ts` opens sections chosen by route position,
+mostly ones without long lessons, so `scripts/open-heavy.ts` opens the 14 sections with the most lesson text (up to
+37,000 characters), twice each, the way a learner does, with the CPU throttled 4×. Same server and course copy, baseline
+build against this one:
+
+| 4× CPU, 28 opens of the heaviest sections | median | p90 | max |
+|---|---|---|---|
+| Click to next paint (Event Timing), before → after | 200 → 104 ms | 328 → 176 ms | 376 → 256 ms |
+| Longest frame in the 2.5 s after the click | 257 → 157 ms | 356 → 260 ms | 405 → 364 ms |
+| Page busy (last long frame) after the click | 1,211 → 438 ms | 1,856 → 1,331 ms | 2,260 → 1,957 ms |
+
+What changed (all in the page): a lesson is typeset only once it comes within a screen of the view (`lib/inview.ts`,
+one shared IntersectionObserver on the stage), holding a placeholder about as tall as its text until then; a lesson's
+blocks are `content-visibility: auto`, so a long step lays out and paints about a screen of text; the Markdown action no
+longer reads the stage's scroll position around its first render into an empty node (that read forced a layout of the
+whole page per lesson: most of the script time on a slow machine); and the motion tokens are read from CSS once
+instead of on every transition (each read forced a style recalculation inside the click). At normal speed `measure.ts`
+is unchanged. What remains in the click frame is removing the previous section's typeset lessons; see "Unfinished".
 
 **The model**: a real Codex lesson (gpt-6.1-sol, priority tier) from the page: the running step appears at once; the
 first words arrived 6.9 s after the click in the API run and streamed in from there; a step took 30–45 s; Continue
@@ -252,12 +419,11 @@ unfinished lesson, one).
 
 ## Unfinished, shaky, or for the lanes
 
-- **Opening a section on a slow machine** (above): the remaining cost is the DOM, not the data (the section body is
-  1–5 KB gzipped and arrives in 2–17 ms). Typeset only the lessons in view (an IntersectionObserver with a placeholder
-  of the right height), and keep the last few sections' rendered lessons alive instead of tearing them down, so opening
-  one again costs nothing.
-- **Old formats 1–6** are refused with a message (`UPGRADES` in `convert.ts` is where each step goes); lane D ports
-  `throughline/migrations.py` as in-memory steps and adds a test per fixture.
+- **Opening a section on a slow machine** (above): lessons are now typeset only near the view, which halved the click
+  to paint on the heaviest sections with the CPU throttled 4× (to 104 ms median, 256 ms worst). The rest of that frame
+  is removing the previous section's typeset lessons (`{#key app.viewingId}` in `App.svelte` tears the page down).
+  Keeping the last few sections' pages alive, hidden, instead of tearing them down would remove it and make opening one
+  again free; not done yet. At normal CPU speed every open is under the target.
 - **Conversion on open of a library** is not wired: `serve` converts the folders it is given. Lane D owns the library,
   its listing and the conversion progress on the library card.
 - **The turn engine covers lessons only**: mainline turns and prepared steps, their completion hooks for the step plan,
@@ -275,4 +441,6 @@ unfinished lesson, one).
 - **The `changes` table is never trimmed** yet. Trim rows older than the oldest connected page's seq or a day; a page
   whose `after` is older than the oldest row gets `reset`.
 - **No compiled single binary yet** (lane D): the page is served from `app/dist/web`.
-- **Python's CI is untouched** and does not run `bun test`; add a Bun job when the branch gets one.
+- **Starting a lesson with no position**: the Python host enters the first route section when a course has no
+  position yet (`host.start_lesson`); the page and `Teacher.startLesson` do not, so a new course shows "No learning
+  route yet" until a section is entered. Lane A's (steps.spec's prepared-step test shows it).

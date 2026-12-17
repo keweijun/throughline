@@ -11,7 +11,7 @@
 //   POST /api/courses/:c/lessons/:id/steps   Continue
 //   POST /api/courses/:c/lessons/:id/steps/:turn/check   answer a step's check question
 //   POST /api/courses/:c/turns/:id/pause
-//   The reader's routes (sources, figures, search) are in sources.ts.
+//   The reader's routes (sources, figures, search) are in sources.ts; Studio's in core/studio/routes.ts.
 // Actions answer with {result, seq}: the seq of the last change the server had sent when the action finished. The page
 // counts the action confirmed once its copy has reached that seq (a row changed again later is sent once, at its later
 // seq, so the exact seq may never arrive).
@@ -24,6 +24,8 @@ import { OperationError } from '../course/records';
 import { Teacher } from '../teach/teacher';
 import { sectionBodies, turnBody } from './bodies';
 import { sourceRoutes } from './sources';
+import { studioRoutes } from '../studio/routes';
+import { StudioError } from '../studio/studio';
 import '../ops/modules';
 import type { CourseEntry, Identity, Seams } from './seams';
 
@@ -50,7 +52,8 @@ export class CourseServer {
     const app = this.app;
     app.use('*', compress());
     app.onError((error, c) => {
-      if (error instanceof OperationError) return c.json({ error: { code: error.code, message: error.message } }, error.code.startsWith('unknown_') ? 404 : 409);
+      if (error instanceof OperationError || error instanceof StudioError)
+        return c.json({ error: { code: error.code, message: error.message } }, error.code.startsWith('unknown_') ? 404 : 409);
       console.error(error);
       return c.json({ error: { code: 'internal', message: String((error as Error).message ?? error) } }, 500);
     });
@@ -108,6 +111,12 @@ export class CourseServer {
     app.post('/api/courses/:course/turns/:id/pause', (c) => act(c, ({ teacher }) => teacher.pause(c.req.param('id')!)));
 
     sourceRoutes(app);
+    studioRoutes(app as never, seams, {
+      open: async (who, key) => {
+        const entry = await seams.courses.find(who, key);
+        return entry ? this.course(entry, who) : null;
+      },
+    });
   }
 
   private course(entry: CourseEntry, who: Identity): Open {
@@ -177,22 +186,37 @@ export class CourseServer {
     });
   }
 
-  /** Whether any open course has a turn running: work a restart should wait for. */
+  /** Lets go of an open course (its turns stopped, its database closed), so a deployment can move or delete its folder;
+   * the next request for it opens it again. */
+  async release(key: string): Promise<void> {
+    const open = this.open.get(key);
+    if (!open) return;
+    this.open.delete(key);
+    await open.teacher.close();
+    open.course.close();
+  }
+
+  /** Whether the course is open here with a turn still being written (host.writing). */
+  writing(key: string): boolean {
+    const open = this.open.get(key);
+    // Background work (preparation, memory, key points, a step written ahead) can be stopped at any time.
+    const background = new Set(['prepared_step', 'key_points', 'preparation', 'consolidation', 'memory', 'chapter_sheet']);
+    return !!open && open.course.records.briefTurns().some((t) => t.status === 'running' && !background.has(t.channel));
+  }
+
+  /** Whether any open course has a turn being written that a restart should wait for (background work aside). */
   busy(): boolean {
-    for (const { course } of this.open.values()) if (course.records.briefTurns().some((t) => t.status === 'running')) return true;
+    for (const key of this.open.keys()) if (this.writing(key)) return true;
     return false;
   }
 
-  /** Closes the courses nobody has had open for `ms`: no page's event stream, no request, no turn running. A host with
-   * many courses calls it now and then, so a course is held only while it is in use. */
+  /** Closes the courses nobody has had open for `ms`: no page's event stream, no request, no turn being written. A host
+   * with many courses calls it now and then, so a course is held only while it is in use. */
   async closeIdle(ms: number): Promise<void> {
     const now = Date.now();
-    for (const [key, open] of this.open) {
-      if (open.streams > 0 || now - open.used < ms) continue;
-      if (open.course.records.briefTurns().some((t) => t.status === 'running')) continue;
-      this.open.delete(key);
-      await open.teacher.close();
-      open.course.close();
+    for (const [key, open] of [...this.open]) {
+      if (open.streams > 0 || now - open.used < ms || this.writing(key)) continue;
+      await this.release(key);
     }
   }
 

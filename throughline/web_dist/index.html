@@ -8,6 +8,8 @@
     <!-- Restore reading preferences before styles paint, even on a cold reload. -->
     <script>
       try {
+        const palette = localStorage.getItem('palette');
+        if (palette === 'folio' || palette === 'plum') document.documentElement.dataset.palette = palette;
         const theme = localStorage.getItem('theme');
         if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
         const reading = localStorage.getItem('reading');
@@ -17,8 +19,8 @@
       }
     </script>
     <title>Throughline</title>
-    <script type="module" crossorigin src="/assets/index-Cx1-eTt9.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-39DVeaC8.css">
+    <script type="module" crossorigin src="/assets/index-fPSNZok0.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CNSefuYI.css">
   </head>
   <body>
     <div id="app"></div>

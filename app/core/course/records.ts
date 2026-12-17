@@ -6,7 +6,7 @@
 import type { Db, Value } from '../platform/db';
 import { pyDumps, type Doc } from '../db/record';
 import { join } from '../db/record';
-import { MAPPINGS, INTERACTION, type Mapping, type Writer, readLesson, readTurn, inflateText, deflateText } from '../convert/mappings';
+import { MAPPINGS, INTERACTION, type Mapping, type Writer, readLesson, readReading, readTurn, inflateText, deflateText } from '../convert/mappings';
 
 const byNamespace = new Map<string, Mapping>();
 for (const mapping of MAPPINGS) for (const namespace of mapping.namespaces) byNamespace.set(namespace, mapping);
@@ -108,6 +108,18 @@ export class Records {
 
   records<T = Doc>(kind: string): T[] {
     return this.db.all<{ value: string }>('SELECT value FROM records WHERE kind = ? ORDER BY id', kind).map((r) => JSON.parse(r.value) as T);
+  }
+
+  /** One preparation job's frozen payload (snapshot and content), or null. */
+  payload(jobId: string): Doc | null {
+    const row = this.db.get<{ payload: Uint8Array }>('SELECT payload FROM preparation_payloads WHERE job_id = ?', jobId);
+    return row ? (JSON.parse(inflateText(row.payload)) as Doc) : null;
+  }
+
+  /** One page reading as the old format stored it, or null. */
+  reading(sourceId: string, revision: string, page: number): Doc | null {
+    const row = this.db.get<Record<string, Value>>('SELECT * FROM page_readings WHERE source_id = ? AND revision = ? AND page = ?', sourceId, revision, page);
+    return row ? readReading(this.db, row) : null;
   }
 
   // ---- turns ----

@@ -72,9 +72,7 @@ export function sourceUnit(r: Records, ref: unknown): Doc {
 }
 
 function readingOf(r: Records, sourceId: string, revision: string, page: number): Doc | null {
-  const row = r.db.get<{ doc_key: string }>('SELECT doc_key FROM page_readings WHERE source_id = ? AND revision = ? AND page = ?', sourceId, revision, page);
-  if (!row) return null;
-  return (r.all('page_readings').get(row.doc_key) as Doc | undefined) ?? null;
+  return r.reading(sourceId, revision, page);
 }
 
 function overlay(unit: Doc, reading: Doc): Doc {
@@ -728,6 +726,6 @@ export function preparationReady(r: Records, conceptId: string): Doc | null {
     .filter((j) => j.concept_id === conceptId && j.status === 'ready');
   const job = jobs[jobs.length - 1];
   if (!job) return null;
-  const payload = r.all('preparation_payloads').get(job.id as string) as Doc | undefined;
+  const payload = r.payload(job.id as string);
   return payload ? { ...job, ...Object.fromEntries(['snapshot', 'content'].filter((k) => k in payload).map((k) => [k, payload[k]])) } : job;
 }

@@ -301,14 +301,18 @@ const pageReadings: Mapping = {
   read(db) {
     const rows = new Map(db.all<Row>('SELECT * FROM figures').map((row) => [row.id as string, join(row, FIGURE, {}, { id: row.id })]));
     const out = new Map<string, unknown>();
-    for (const row of db.all<Row>('SELECT * FROM page_readings')) {
-      const ids = parse(row.figure_ids) as string[] | undefined;
-      const listed = ids?.map((id) => figureView(rows.get(id)!));
-      out.set(row.doc_key as string, join(row, READING, { figures: listed }, { source_id: row.source_id, revision: row.revision, page: Number(row.page) }));
-    }
+    for (const row of db.all<Row>('SELECT * FROM page_readings')) out.set(row.doc_key as string, readReading(db, row, rows));
     return out;
   },
 };
+
+/** One page reading as the old format stored it. `figures` holds the figure rows rebuilt, or is read as needed. */
+export function readReading(db: Db, row: Row, figures?: Map<string, Doc>): Doc {
+  const ids = parse(row.figure_ids) as string[] | undefined;
+  const figure = (id: string) => figures?.get(id) ?? join(db.get<Row>('SELECT * FROM figures WHERE id = ?', id)!, FIGURE, {}, { id });
+  const listed = ids?.map((id) => figureView(figure(id)));
+  return join(row, READING, { figures: listed }, { source_id: row.source_id, revision: row.revision, page: Number(row.page) });
+}
 
 // ---- turns ------------------------------------------------------------------------------------------------------
 

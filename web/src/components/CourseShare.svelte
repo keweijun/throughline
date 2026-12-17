@@ -63,7 +63,7 @@
 </fieldset>
 <p class="note">{t('The file holds the course’s source documents. Share it only with people allowed to have them.')}</p>
 <div class="actions">
-  <a class="btn btn-primary btn-small" class:disabled={!levels} href="{path}/{level}" download="{name}.throughline">{t('Download the file')}</a>
+  <a class="btn btn-primary btn-small" aria-busy={!levels} aria-disabled={!levels} href={levels ? path + '/' + level : undefined} download="{name}.throughline">{t('Download the file')}</a>
   <button class="btn btn-quiet btn-small" onclick={onclose}>{t('Close')}</button>
 </div>
 
@@ -107,10 +107,5 @@
   .actions {
     display: flex;
     gap: 0.4rem;
-  }
-
-  .disabled {
-    pointer-events: none;
-    opacity: 0.5;
   }
 </style>

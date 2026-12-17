@@ -91,14 +91,14 @@ function stopAll() {
 
 const STYLE = `
   :host { display: block; margin: 1rem 0; }
-  .cell { border: 1px solid var(--rule); border-radius: var(--radius, 6px); background: var(--sheet); overflow: hidden; }
+  .cell { border: 1px solid var(--rule); border-radius: var(--radius, 8px); background: var(--sheet); overflow: hidden; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.3rem 0.4rem 0.3rem 0.7rem;
     border-bottom: 1px solid var(--rule); background: var(--raised); color: var(--pencil); font-size: 0.8em; }
   textarea { display: block; box-sizing: border-box; width: 100%; margin: 0; padding: 0.6rem 0.7rem; border: 0; resize: vertical;
     background: transparent; color: var(--ink); font: 0.9em/1.5 var(--mono, monospace); tab-size: 4; white-space: pre; overflow-x: auto; }
   textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .actions { display: flex; flex-wrap: wrap; gap: 0.3rem; padding: 0.4rem; border-top: 1px solid var(--rule); }
-  button { font: inherit; font-size: 0.85em; padding: 0.25rem 0.7rem; border: 1px solid var(--rule); border-radius: var(--radius, 6px);
+  button { font: inherit; font-size: 0.85em; padding: 0.25rem 0.7rem; border: 1px solid var(--rule); border-radius: var(--radius-pill, 999px);
     background: var(--sheet); color: var(--ink); cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--pencil); }
   button:disabled { opacity: 0.5; cursor: default; }

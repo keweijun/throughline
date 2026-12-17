@@ -8,16 +8,7 @@
 </script>
 
 <p>{t('Remember: {text}?', { text: entry.text })}</p>
-<div class="remember-actions">
+<div class="remember-actions prompt-actions">
   <button class="btn btn-quiet btn-small" onclick={() => app.removeMemory(entry.id)}>{t("Don't remember")}</button>
-  <button class="btn btn-small" onclick={() => app.confirmMemory(entry.id)}>{t('Remember')}</button>
+  <button class="btn btn-small btn-primary" onclick={() => app.confirmMemory(entry.id)}>{t('Remember')}</button>
 </div>
-
-<style>
-  .remember-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.2rem;
-  }
-</style>

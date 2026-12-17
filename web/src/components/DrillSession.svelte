@@ -8,6 +8,7 @@
   import Composer from './Composer.svelte';
   import Exercise from './Exercise.svelte';
   import StudioHandoff from './StudioHandoff.svelte';
+  import TurnControls from './TurnControls.svelte';
 
   /**
    * One drill session (ADR 0025): what the learner said, the fast teacher's replies and the questions each one set,
@@ -93,7 +94,7 @@
     {#if turn.text}
       <div class="prose reply" data-turn-id={turn.id} use:passage={{ section: session.sections[0], anchor: { turn_id: turn.id } }} use:markdown={{ passage: true, language: locale.language, text: turn.text, streaming: turn.status === 'running' }}></div>
     {:else if turn.status === 'running'}
-      <p class="status"><span class="chip"><span class="live-dot"></span>{walkthrough ? t("The teacher is responding") : t("The teacher is choosing questions")}</span></p>
+      <p class="status"><TurnControls {turn} label={walkthrough ? t("The teacher is responding") : t("The teacher is choosing questions")} /></p>
     {/if}
     <!-- Under the reply that offers it, before the questions the reply also asks. -->
     {#if offer && turn.status === 'completed'}
@@ -103,7 +104,7 @@
       {@render question(task)}
     {/each}
   {/each}
-  {#if stopped}<p class="problem">{t("The teacher's reply stopped before it finished. Ask again.")}</p>{/if}
+  {#if stopped}<p class="problem error-message">{t("The teacher's reply stopped before it finished. Ask again.")}</p>{/if}
 
   <!-- Sent empty, the box asks for more questions, or in a walkthrough goes on; with words, it asks about an answer or
        says what to go over next. -->
@@ -113,7 +114,7 @@
       value={draft}
       onvalue={(value) => app.drafts.set(draftKey, value)}
       label={t("Message to the teacher")}
-      placeholder={walkthrough ? t("Ask about any of it, or say what to go over next") : t("Ask about an answer, or say what to drill next")}
+      placeholder={walkthrough ? t("Ask about any of it, or say what to go over next · send empty to go on") : t("Ask about an answer, or say what to drill next · send empty for more questions")}
       submitLabel={draft.trim() ? t("Send") : walkthrough ? t("Go on") : t("More questions")}
       allowEmpty
       disabled={busy || replying}
@@ -158,14 +159,6 @@
     color: var(--ink-soft);
   }
 
-  .badge {
-    padding: 0.05rem 0.45rem;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--accent-ink, white);
-    font-weight: 600;
-  }
-
   .note {
     margin: -0.5rem 0 0;
     font-size: var(--step-0);
@@ -174,11 +167,6 @@
 
   .status {
     font-size: var(--step--1);
-  }
-
-  .problem {
-    font-size: var(--step--1);
-    color: var(--danger, var(--accent));
   }
 
   /* The box stays at the foot of the window however long the session is, as Studio's does. */

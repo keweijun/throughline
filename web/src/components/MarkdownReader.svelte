@@ -26,7 +26,7 @@
   });
 </script>
 
-<div class="doc" bind:this={container} data-source-label={label}>
+<div class="doc card" bind:this={container} data-source-label={label}>
   {#each lines as line, i (line.id)}
     <div class="line" class:cited={line.id === target} class:blank={!line.text.trim()} data-unit={line.id}>
       <span class="number" aria-hidden="true">{i + 1}</span>
@@ -41,9 +41,6 @@
     min-height: 0;
     overflow: auto;
     padding: 0.75rem 0;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    background: var(--raised);
     font-family: var(--serif);
     font-size: var(--step-0);
     line-height: 1.65;

@@ -6,6 +6,7 @@
   import Exercise from './Exercise.svelte';
   import SuggestedMemory from './SuggestedMemory.svelte';
   import Composer from './Composer.svelte';
+  import TurnControls from './TurnControls.svelte';
 
   let { conceptId, isCurrent }: { conceptId: string; isCurrent: boolean } = $props();
 
@@ -37,7 +38,7 @@
   const earlier = $derived(
     isCurrent ? practice.tasks.filter((t) => t.concept_id !== conceptId && !t.chapter_id && app.chapterOf(t.concept_id)?.id === chapter && open(t)) : [],
   );
-  const generating = $derived(practice.jobs.some((j) => j.concept_id === conceptId && j.action === 'generate' && !j.purpose && app.isRunning(j.id)));
+  const generating = $derived(app.turn(practice.jobs.find((j) => j.concept_id === conceptId && j.action === 'generate' && !j.purpose && app.isRunning(j.id))?.id));
   const writingVariant = $derived(practice.jobs.some((j) => j.concept_id === conceptId && j.action === 'generate' && j.variant_of && app.isRunning(j.id)));
 
   const failed = $derived(practice.jobs.filter((j) => j.concept_id === conceptId && j.action === 'generate' && !j.purpose && j.error).at(-1));
@@ -93,14 +94,14 @@
     </header>
 
     {#if generating}
-      <p class="status"><span class="chip"><span class="live-dot"></span>{writingVariant ? t("Writing another exercise") : t("Preparing exercises")}</span></p>
+      <p class="status"><TurnControls turn={generating} label={writingVariant ? t("Writing another exercise") : t("Preparing exercises")} /></p>
     {:else if !tasks.length && isCurrent}
       {#if failed}
-        <p class="problem">{t("The exercises could not be prepared:")} {diagnostic(failed.error ?? "")}</p>
+        <p class="problem error-message">{t("The exercises could not be prepared:")} {diagnostic(failed.error ?? "")}</p>
       {:else if interrupted}
-        <p class="problem">{t("Preparing exercises stopped before it finished.")}</p>
+        <p class="problem error-message">{t("Preparing exercises stopped before it finished.")}</p>
       {/if}
-      <button class="btn" disabled={busy} onclick={generate}>{failed || interrupted ? t("Try again") : t("Prepare exercises")}</button>
+      <button class="btn" aria-busy={busy} disabled={busy} onclick={generate}>{failed || interrupted ? t("Try again") : t("Prepare exercises")}</button>
     {/if}
 
     {#each shown as task, i (task.id)}
@@ -120,7 +121,7 @@
     <SuggestedMemory entries={skipSuggestions} />
 
     {#if requestFailed && !generating}
-      <p class="problem">{t("The new exercises could not be written:")} {diagnostic(requestFailed.error ?? "")}</p>
+      <p class="problem error-message">{t("The new exercises could not be written:")} {diagnostic(requestFailed.error ?? "")}</p>
     {/if}
     {#if tasks.length && !generating}
       {#if differing}
@@ -195,17 +196,11 @@
     color: var(--ink-soft);
   }
 
-  .problem {
-    animation: enter-rise var(--settle) var(--ease-out);
-    color: var(--danger);
-    font-size: var(--step-0);
-  }
-
   .practice > .btn {
     justify-self: start;
   }
 
   .status {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
   }
 </style>

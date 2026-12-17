@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { fold } from '../lib/motion';
+  import Icon from './Icon.svelte';
+  import { ChevronLeft, ChevronRight, Star } from 'lucide';
+  import { duration, fold } from '../lib/motion';
   import { t, diagnostic } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { solved } from '../lib/format';
@@ -38,7 +40,7 @@
     const id = app.currentId;
     if (previous && id && id !== previous) {
       arriving = id;
-      setTimeout(() => arriving === id && (arriving = null), 1400);
+      setTimeout(() => arriving === id && (arriving = null), duration('settle') + duration('quick'));
     }
     previous = id;
   });
@@ -113,7 +115,7 @@
   $effect(() => {
     void [app.viewingId, app.viewingChapter, app.pageOpen, app.currentId, app.folded, app.routeOpen, nav, full];
     reveal();
-    const settled = setTimeout(reveal, 260);
+    const settled = setTimeout(reveal, duration('move'));
     return () => clearTimeout(settled);
   });
 </script>
@@ -130,7 +132,7 @@
   <li class={status} class:passed={index < currentIndex} class:arriving={id === arriving}>
     <span class="node" aria-hidden="true"><span class="route-dot {status}" class:viewing class:unstudied></span></span>
     <button class="entry" class:viewing aria-current={viewing ? 'page' : undefined} onclick={() => app.view(id)} use:contextMenu={() => sectionMenu(id)}>
-      <span class="name">{concept?.title ?? id}{#if app.bookmark(id)}<span class="star" aria-hidden="true" title={t("Bookmarked")}> ★</span><span class="visually-hidden">, {t("Bookmarked")}</span>{/if}</span>
+      <span class="name">{concept?.title ?? id}{#if app.bookmark(id)}<span class="star" aria-hidden="true" title={t("Bookmarked")}> <Icon icon={Star} size={12} /></span><span class="visually-hidden">, {t("Bookmarked")}</span>{/if}</span>
       {#if status === 'current' || count || waiting || unstudied || prepared.has(id)}
         <span class="meta">
           {#if status === 'current'}<span>{t("You are here")}</span>{/if}
@@ -150,15 +152,15 @@
   {#if app.folded}<FoldedRoute />{/if}
   <div class="full" bind:this={full}>
     <div class="head">
-      <h2>{t("Route")}</h2>
+      <h2>{t('Course route')}</h2>
       {#if foldable}
         <button
-          class="fold"
+          class="fold btn btn-round btn-mini btn-quiet"
           aria-label={app.folded ? t('Unfold the route') : t('Fold the route')}
           title={app.folded ? t('Unfold the route (r)') : t('Fold the route (r)')}
           onclick={() => app.toggleRoute()}
         >
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d={app.folded ? 'M6 4l4 4-4 4' : 'M10 4L6 8l4 4'} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          <Icon icon={app.folded ? ChevronRight : ChevronLeft} size={16} />
         </button>
       {/if}
     </div>
@@ -234,18 +236,23 @@
   .rail {
     --gutter: 1.75rem;
     --capsule: 2.25rem;
-    --marker-ground: var(--ground);
-    --top: 2.5rem;
+    --marker-ground: var(--sheet);
+    --top: 1.7rem;
     position: sticky;
     top: 0;
-    max-height: calc(100dvh - var(--topbar));
+    height: calc(100dvh - var(--topbar));
+    overflow-x: hidden;
     overflow-y: auto;
-    padding: var(--top) 0.75rem 2rem clamp(0.75rem, 2vw, 1.5rem);
+    padding: var(--top) 1.1rem 2rem;
+    background: var(--sheet);
+    border-right: 1px solid var(--rule);
   }
 
   /* Unfolding brings the labels back in rather than snapping them. */
   .rail:not(.folded) .full {
-    animation: enter-fade var(--settle) ease;
+    /* Keep the text at its final measure while the grid makes room for the route. */
+    min-width: min(calc(var(--rail) - 2.2rem - 1px), 100vw - 4rem);
+    animation: enter-fade var(--settle) var(--ease-out);
   }
 
   /* The heading and its fold button stay at the top while the route scrolls under them. */
@@ -258,28 +265,29 @@
     justify-content: space-between;
     gap: 0.5rem;
     margin: calc(-1 * var(--top)) 0 0.75rem;
-    padding: var(--top) 0 0.4rem var(--gutter);
+    padding: var(--top) 0 0.4rem 0.45rem;
     background: var(--marker-ground);
   }
 
   h2 {
     margin: 0;
-    font-size: var(--step--1);
+    font-family: var(--serif);
+    font-size: var(--step-1);
     font-weight: 600;
-    color: var(--pencil);
+    color: var(--ink);
   }
 
   .progress {
     display: grid;
     gap: 0.35rem;
-    margin: -0.35rem 0.55rem 1rem var(--gutter);
+    margin: -0.35rem 0.45rem 1.5rem;
     font-size: var(--step--1);
     color: var(--pencil);
     font-variant-numeric: tabular-nums;
   }
 
   .track {
-    height: 3px;
+    height: 5px;
     border-radius: 2px;
     background: var(--rule);
     overflow: hidden;
@@ -289,23 +297,7 @@
     display: block;
     height: 100%;
     background: var(--accent);
-    transition: width 0.4s var(--ease-out);
-  }
-
-  .fold {
-    display: grid;
-    place-items: center;
-    width: 1.6rem;
-    height: 1.6rem;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: none;
-    color: var(--pencil);
-    cursor: pointer;
-    transition:
-      color var(--quick) ease,
-      background-color var(--quick) ease;
+    transition: width var(--move) var(--ease-out);
   }
 
   .fold:hover {
@@ -349,7 +341,7 @@
     bottom: 0.1rem;
     left: 0.1rem;
     width: calc(var(--gutter) - 0.2rem);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--route-tray);
     animation: tray-in var(--settle) var(--ease-out);
   }
@@ -362,7 +354,7 @@
     bottom: 0.1rem;
     left: 0.15rem;
     width: calc(var(--gutter) - 0.3rem);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--route-tray);
     animation: tray-in var(--settle) var(--ease-out);
   }
@@ -382,7 +374,7 @@
     bottom: -1rem;
     width: 2px;
     background: linear-gradient(var(--accent), var(--accent)) top / 100% var(--fill, 0%) no-repeat, var(--rule-strong);
-    transition: background-size 0.7s cubic-bezier(0.3, 0, 0.2, 1);
+    transition: background-size var(--move) var(--ease-in-out);
   }
 
   .tray > li.passed::before {
@@ -402,7 +394,7 @@
   }
 
   .arriving .route-dot {
-    animation: arrive 0.5s 0.55s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+    animation: arrive var(--settle) var(--quick) var(--ease-out) backwards;
   }
 
   @keyframes arrive {
@@ -414,7 +406,7 @@
 
   .entry {
     display: grid;
-    gap: 0.1rem;
+    gap: 0.22rem;
     min-width: 0;
     padding: 0.4rem 0.55rem;
     border: 0;
@@ -424,8 +416,8 @@
     cursor: pointer;
     color: var(--ink-soft);
     transition:
-      background-color var(--quick) ease,
-      color var(--quick) ease;
+      background-color var(--quick) var(--ease-out),
+      color var(--quick) var(--ease-out);
   }
 
   .entry:hover {
@@ -446,14 +438,14 @@
 
   .current .name {
     font-weight: 600;
-    color: var(--ink);
+    color: var(--accent);
   }
 
   .meta {
     display: flex;
     flex-wrap: wrap;
     gap: 0 0.6rem;
-    font-size: var(--step--1);
+    font-size: var(--step--2);
     color: var(--pencil);
   }
 
@@ -508,8 +500,8 @@
     z-index: 20;
     display: flex;
     width: var(--rail-folded);
-    height: calc(100dvh - var(--topbar));
-    max-height: none;
+    background: transparent;
+    border: none;
     overflow: visible;
     padding: 0;
     pointer-events: none;
@@ -517,7 +509,6 @@
 
   /* Hidden, the card takes no pointer; while it fades out it still does, so the pointer can reach it across the gap. */
   .rail.folded .full {
-    --marker-ground: var(--sheet);
     --top: 1.25rem;
     position: absolute;
     top: 0;
@@ -531,16 +522,16 @@
     padding: var(--top) 0.75rem 1.25rem;
     background: var(--sheet);
     border: 1px solid var(--rule);
-    border-radius: calc(var(--radius) * 2);
+    border-radius: var(--radius-l);
     box-shadow: var(--shadow);
     pointer-events: auto;
     opacity: 0;
     visibility: hidden;
     transform: translateX(-0.6rem);
     transition:
-      opacity var(--quick) ease 0.12s,
-      transform var(--quick) ease 0.12s,
-      visibility 0s linear calc(var(--quick) + 0.12s);
+      opacity var(--quick) var(--ease-out) var(--quick),
+      transform var(--quick) var(--ease-out) var(--quick),
+      visibility 0s linear calc(var(--quick) + var(--quick));
   }
 
   .rail.folded.entering .full {
@@ -554,7 +545,7 @@
     transform: none;
     pointer-events: auto;
     transition:
-      opacity var(--quick) ease,
+      opacity var(--quick) var(--ease-out),
       transform var(--settle) var(--ease-out),
       visibility 0s;
   }
@@ -573,17 +564,13 @@
 
   @media (max-width: 56rem) {
     .rail {
-      --marker-ground: var(--sheet);
       position: fixed;
       top: var(--topbar);
       bottom: 0;
       left: 0;
       z-index: 35;
       width: min(20rem, 86vw);
-      max-height: none;
       --top: 1.5rem;
-      background: var(--sheet);
-      border-right: 1px solid var(--rule);
       box-shadow: var(--shadow);
       transform: translateX(-102%);
       visibility: hidden;

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { Check, Dock, Monitor } from 'lucide';
   import { api } from '../lib/api';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -41,15 +43,15 @@
 </script>
 
 {#snippet tick()}
-  <svg class="tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.8 8.4 6.6 11.2 12.2 5" /></svg>
+  <Icon icon={Check} size={16} />
 {/snippet}
 
 {#if launcher.exists}
   <p class="where">{where}</p>
   <div class="ways">
-    <section class="way" aria-label={t('Desktop')}>
+    <section class="way card" aria-label={t('Desktop')}>
       <span class="icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2" /><path d="M9 20h6M12 16.5V20" /></svg>
+        <Icon icon={Monitor} />
       </span>
       <h4>{t('Desktop')}</h4>
       <p>{t('A shortcut on your desktop.')}</p>
@@ -60,9 +62,9 @@
       {/if}
     </section>
 
-    <section class="way" aria-label={launcher.platform === 'nt' ? t('Taskbar') : t('Dock')}>
+    <section class="way card" aria-label={launcher.platform === 'nt' ? t('Taskbar') : t('Dock')}>
       <span class="icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><rect x="2.5" y="14" width="19" height="6" rx="2" /><rect x="6" y="16" width="2.5" height="2" rx=".5" /><rect x="10.75" y="16" width="2.5" height="2" rx=".5" /><rect x="15.5" y="16" width="2.5" height="2" rx=".5" /><path d="M12 4v7M9 8l3 3 3-3" /></svg>
+        <Icon icon={Dock} />
       </span>
       {#if launcher.platform === 'nt'}
         <h4>{t('Taskbar')}</h4>
@@ -111,9 +113,6 @@
     column-gap: 0.75rem;
     row-gap: 0.2rem;
     padding: 0.85rem 0.95rem;
-    border: 1px solid var(--rule);
-    border-radius: 10px;
-    background: var(--raised);
   }
 
   .icon {
@@ -122,17 +121,11 @@
     place-items: center;
     width: 2.3rem;
     height: 2.3rem;
-    border-radius: 8px;
+    border-radius: var(--radius);
     background: var(--accent-wash);
   }
-  .icon svg {
-    width: 1.25rem;
-    height: 1.25rem;
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 1.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+  .icon :global(.lucide) {
+    color: var(--accent);
   }
 
   h4 {
@@ -156,15 +149,6 @@
     color: var(--good);
     font-size: var(--step--1);
     font-weight: 600;
-  }
-  .tick {
-    width: 0.95rem;
-    height: 0.95rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
 
   /* The clicks Windows asks for, numbered, two to a row. */

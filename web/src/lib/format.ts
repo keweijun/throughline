@@ -8,7 +8,7 @@ type Tone = 'good' | 'caution' | 'danger' | 'accent' | 'plain';
 export const lessonStatus: Record<TurnStatus, { label: MessageKey; tone: Tone }> = {
   running: { label: 'Writing', tone: 'accent' },
   completed: { label: 'Saved', tone: 'plain' },
-  paused: { label: 'Paused · unfinished', tone: 'caution' },
+  paused: { label: 'Stopped · unfinished', tone: 'caution' },
   interrupted: { label: 'Interrupted · unfinished', tone: 'caution' },
   failed: { label: 'Failed · unfinished', tone: 'danger' },
 };

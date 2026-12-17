@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { Search } from 'lucide';
   import { tick } from 'svelte';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -157,7 +159,7 @@
   </div>
 
   <div class="field">
-    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.6" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="m12.8 12.8 4.4 4.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+    <Icon icon={Search} />
     <input
       bind:this={input}
       bind:value={query}
@@ -218,7 +220,7 @@
       </p>
     {/if}
     {#if searching}
-      <p class="note" role="status">{t('Searching sources…')}</p>
+      <p class="note opening-line" aria-busy="true" role="status">{t('Searching sources…')}</p>
     {/if}
   </div>
 
@@ -237,21 +239,12 @@
     max-height: min(40rem, calc(100vh - 6rem));
     margin: 9vh auto auto;
     padding: 0;
-    border: 1px solid var(--rule);
-    border-radius: 10px;
-    background: var(--sheet);
-    color: var(--ink);
-    box-shadow: var(--shadow);
     flex-direction: column;
     overflow: hidden;
   }
 
   dialog[open] {
     display: flex;
-  }
-
-  dialog::backdrop {
-    background: rgb(17 20 27 / 0.35);
   }
 
   .tabs {
@@ -268,7 +261,7 @@
     gap: 0.35rem;
     padding: 0.25rem 0.65rem;
     border: 1px solid transparent;
-    border-radius: var(--radius);
+    border-radius: var(--radius-pill);
     background: none;
     color: var(--ink-soft);
     font: inherit;
@@ -416,7 +409,7 @@
     padding: 0 0.3rem;
     border: 1px solid var(--rule-strong);
     border-bottom-width: 2px;
-    border-radius: 4px;
+    border-radius: var(--radius-s);
     background: var(--raised);
     font-family: var(--mono);
     font-size: var(--step--2);

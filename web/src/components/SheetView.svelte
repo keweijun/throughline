@@ -71,7 +71,7 @@
   {#if removing}
     <InlineConfirm message={t("Remove this sheet? Studio can write it again.")} confirmLabel={t("Remove")} cancelLabel={t("Keep it")} danger onconfirm={() => app.deleteSheet(sheet.id)} oncancel={() => (removing = false)} />
   {/if}
-  <div class="prose body" use:passage={{ section, anchor: { sheet_id: sheet.id } }} use:markdown={{ passage: true, language: locale.language, text: sheet.markdown }}></div>
+  <div class="prose body card" use:passage={{ section, anchor: { sheet_id: sheet.id } }} use:markdown={{ passage: true, language: locale.language, text: sheet.markdown }}></div>
 </article>
 
 <style>
@@ -112,9 +112,6 @@
 
   .body {
     padding: 1.3rem 1.5rem 1.5rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    background: var(--raised);
     font-size: var(--step-0);
     line-height: 1.6;
   }

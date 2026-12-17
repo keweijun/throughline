@@ -114,8 +114,9 @@ one learner's machine; a host with many accounts supplies its own and builds its
   is asked once per open course, so a host charges the model to the course's owner. `ModelChoice.channel` is the
   turn's channel. `busy()` says whether any open course has a turn running (a restart waits for it), and
   `closeIdle(ms)` closes courses no page or request has used for `ms`.
-- *Page.* Build it with the site's path prefix: `VITE_BASE=/prefix/ bun run build:web`; every request goes through
-  `site()` (`web/src/lib/base.ts`). A host mounts `App` with `course` (the key to open) and sets `host`
+- *Page.* Build it with the site's path prefix (`VITE_BASE=/prefix/ bun run build:web`), or with `VITE_BASE=./` and a
+  `<base href="/prefix/">` the server writes into each page, so one build serves a site under a path and another at
+  its root. Every request goes through `site()` (`web/src/lib/base.ts`). A host mounts `App` with `course` (the key to open) and sets `host`
   (`web/src/lib/host.svelte.ts`) first: `offer` arrives with the session (`learn` false hides every control that
   changes the course; `library` false hides the course switcher), `slots` are its own components mounted in the rail,
   the course bar, above the sheet and in place of a failed turn's error, `events.screen` hears each place shown, and

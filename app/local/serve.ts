@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { CourseServer } from '../core/server/server';
 import type { ModelAccess } from '../core/model/runner';
 import { FolderCourses, codexModels, localSeams } from './seams';
+import { settingsRoutes, TeacherSettings } from './settings';
 
 /** Where the built page is: beside the sources in a checkout (app/dist/web). */
 export const PAGE = resolve(import.meta.dir, '../dist/web');
@@ -17,11 +18,12 @@ export interface Started {
   stop(): Promise<void>;
 }
 
-export function startServer(options: { folders: string[]; library?: string; models?: ModelAccess; port?: number; page?: string }): Started {
+export function startServer(options: { folders: string[]; library?: string; models?: ModelAccess; port?: number; page?: string; settings?: TeacherSettings }): Started {
   const page = options.page ?? PAGE;
   if (!existsSync(join(page, 'index.html'))) throw new Error(`The page is not built: run \`bun run build:web\` in app/ (looked in ${page})`);
   const server = new CourseServer(localSeams(new FolderCourses(options.folders, options.library), options.models ?? codexModels()));
   const app = server.app;
+  settingsRoutes(app, { settings: options.settings, models: options.models ? async () => [] : undefined });
   // The built page, with index.html for every other path (the page routes itself).
   app.get('*', async (c) => {
     const path = c.req.path === '/' ? '/index.html' : c.req.path;

@@ -27,6 +27,8 @@ class Host {
   offer = $state<Offer>({ library: true, learn: true, studio: true });
   /** The product's name in the sidebar's brand and its label; the app's own when empty. */
   name = $state('');
+  /** The interface keeps the language the person chose instead of following each course's. */
+  keepsLanguage = false;
   slots = $state.raw<Slots>({});
   events: { screen?: (place: string) => void } = {};
   openCourse: ((key: string) => void) | null = null;

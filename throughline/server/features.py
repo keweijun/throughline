@@ -594,14 +594,16 @@ class Practice(Feature):
 
     def state(self):
         # Reconcile jobs completed just before a crash, before their completion hook ran.
-        for job in self.operation({'op': 'practice.list'})['jobs']:
-            if not job.get('processed'):
-                try:
-                    self.operation({'op': 'practice.complete', 'id': job['id']})
-                except OperationError:
-                    # The course refused the record (a conflicting ID, say); the job stays unprocessed rather than half-recorded.
-                    log.warning('Practice job %s cannot be recorded', job['id'], exc_info=True)
-        return self.operation({'op': 'practice.list'})
+        listed = self.operation({'op': 'practice.list'})
+        unprocessed = [job for job in listed['jobs'] if not job.get('processed')]
+        for job in unprocessed:
+            try:
+                self.operation({'op': 'practice.complete', 'id': job['id']})
+            except OperationError:
+                # The course refused the record (a conflicting ID, say); the job stays unprocessed rather than half-recorded.
+                log.warning('Practice job %s cannot be recorded', job['id'], exc_info=True)
+        # Read again only when something may have been recorded; a large course has hundreds of tasks to decode.
+        return self.operation({'op': 'practice.list'}) if unprocessed else listed
 
     def images(self, turn):
         job = self.practice_job(turn['id'])

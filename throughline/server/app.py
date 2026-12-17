@@ -597,8 +597,9 @@ def create_app(workspace=None, port=8765, runner=None, settings=None, library_ro
         parts = only.split(',') if only else None
         if parts and not set(parts) <= set(public_state.ALONE):
             return JSONResponse({'error': 'only: parts that load alone are ' + ', '.join(public_state.ALONE)}, 400)
-        # Plain JSON throughout, so skip FastAPI's encoder, which walks every value.
-        return JSONResponse(public_state.build(courses.require(), parts))
+        # Plain JSON throughout, so skip FastAPI's encoder, which walks every value; unchanged parts come from the cache.
+        host = courses.require()
+        return Response(host.state_cache.json(host, parts), media_type='application/json')
 
     @app.get('/api/events')
     async def events(request: Request):

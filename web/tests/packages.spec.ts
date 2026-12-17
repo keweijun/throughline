@@ -35,6 +35,9 @@ test('a course shared as a package is imported fresh, and its written lesson is 
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await expect(page.getByText('Shared course')).toBeVisible();
   await expect(page.getByText('Built for someone else’s goal: Pass the midterm')).toBeVisible();
+  // The sender's key points came along, but nothing is studied here, so there is nothing to review yet.
+  await page.getByRole('button', { name: /^Review/ }).click();
+  await expect(page.getByRole('heading', { name: 'Nothing to review yet' })).toBeVisible();
   await page.getByRole('button', { name: 'Learn', exact: true }).click();
   await page.getByRole('button', { name: 'Start lesson' }).first().click();
   await expect(page.getByText('Each path carries a complex amplitude.')).toBeVisible();

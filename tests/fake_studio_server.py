@@ -156,7 +156,7 @@ for line in sys.stdin:
             finish(tid, turn)
         elif 'interview' in text:
             entry = {'type': 'agentMessage', 'id': f'{turn}-m', 'phase': 'final_answer', 'text': 'A few questions first.',
-                     'questions': [{'title': 'What is the goal?', 'options': ['Exam (recommended)', 'Curiosity']},
+                     'questions': [{'title': 'What is the goal?', 'options': ['Exam (recommended)', 'Understand $E=mc^2$']},
                                    {'title': 'How deep?', 'options': None}]}
             note('item/started', {'threadId': tid, 'turnId': turn, 'item': {**entry, 'text': '', 'questions': None}})
             note('item/completed', {'threadId': tid, 'turnId': turn, 'item': entry})

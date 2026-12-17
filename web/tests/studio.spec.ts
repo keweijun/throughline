@@ -660,7 +660,13 @@ test('questions Codex asks in its answer are answered by clicking, and go back t
 
   const card = panel.getByRole('form', { name: 'Codex has a question' });
   await expect(card.getByRole('group', { name: 'What is the goal?' })).toBeVisible();
+  await expect(card.locator('.katex')).toBeVisible();
+  const own = card.getByRole('textbox', { name: 'What is the goal?' });
+  await expect(own).toHaveCount(0);
+  await card.getByLabel('Other').check();
+  await own.fill('For my lab');
   await card.getByLabel('Exam (recommended)').check();
+  await expect(own).toHaveCount(0);
   await card.getByRole('textbox', { name: 'How deep?' }).fill('Rigorous');
   await card.getByRole('button', { name: 'Answer' }).click();
   // Codex reads the answers in the form its own app sends; the transcript shows them as answers, and the card closes.

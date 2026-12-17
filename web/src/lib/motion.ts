@@ -4,7 +4,10 @@ import type { TransitionConfig } from 'svelte/transition';
 // CSS, Svelte transitions and Web Animations all read the same millisecond and cubic-bezier tokens.
 const tokens = getComputedStyle(document.documentElement);
 export function duration(token: 'quick' | 'settle' | 'leave' | 'move' | 'highlight') {
-  return prefersReducedMotion.current ? 0 : parseFloat(tokens.getPropertyValue('--' + token));
+  if (prefersReducedMotion.current) return 0;
+  // The production CSS optimizer can serialize 160ms as .16s. Both timers and Web Animations need ms.
+  const value = tokens.getPropertyValue('--' + token).trim();
+  return parseFloat(value) * (value.endsWith('ms') ? 1 : 1000);
 }
 
 export function easing(token: 'out' | 'in' | 'in-out') {

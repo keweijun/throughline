@@ -26,9 +26,10 @@ export function storeScope(value: ReviewScope) {
   }
 }
 
-/** Whether a section can be reviewed: it has a lesson, key points or practice of its own (ADR 0014). */
+/** Whether a section can be reviewed: it has a lesson or practice of its own (ADR 0014). Key points are not enough:
+ * a shared course brings the sender's, and the learner's own come with a studied lesson. */
 export function reviewable(id: string) {
-  return !!app.state?.review.sections?.includes(id) || app.studied(id) || !!app.keyPoints(id);
+  return !!app.state?.review.sections?.includes(id) || app.studied(id);
 }
 
 /** The studied sections a scope covers, in route order: all of them when it names none. */

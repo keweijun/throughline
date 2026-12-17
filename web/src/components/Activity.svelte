@@ -77,9 +77,10 @@
 
   // A month's name sits over the first week that holds its first day, and over the first week shown.
   function monthLabel(column: Date[], index: number) {
-    if (index === 0) return month(column[0]);
     const start = column.find((d) => d.getDate() === 1);
-    return start ? month(start) : '';
+    if (start) return month(start);
+    // Leave at least three weeks for the leading partial month's label.
+    return index === 0 && weeks[2].at(-1)!.getMonth() === column[0].getMonth() ? month(column[0]) : '';
   }
 
   // The calendar is one tab stop; the arrow keys move a day (up and down) or a week (left and right).

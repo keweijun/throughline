@@ -16,7 +16,7 @@ import type { Doc } from '../db/record';
 import type { Course } from '../course/course';
 import { OperationError, type Records } from '../course/records';
 import type { Plan } from '../course/operations';
-import { execute } from '../ops/registry';
+import { executeOn } from '../ops/registry';
 import { loadPdfium } from '../platform/pdf';
 import { renderPage, snapshotPath } from '../ops/sources';
 
@@ -41,7 +41,7 @@ function coverage(course: Course): Doc[] {
 export async function sourceView(course: Course, key: string, sourceId: string, revision: string, unitId: string): Promise<Doc> {
   const ref = { source_id: sourceId, revision, unit_id: unitId };
   if (!/^src-[0-9a-f]{24}$/.test(sourceId) || !/^[0-9a-f]{64}$/.test(revision)) throw new OperationError('invalid_reference', 'Choose a registered source revision');
-  const snapshot = (await execute(course, { op: 'source.read', ...ref })) as Doc;
+  const snapshot = (await executeOn(course, { op: 'source.read', ...ref })) as Doc;
   const units = snapshot.units as Doc[];
   const unit = units.find((u) => u.id === unitId);
   if (!unit) throw new OperationError('invalid_reference', 'Unknown source location');
@@ -162,7 +162,7 @@ export function sourceRoutes<E extends { Variables: { open: Open } }>(app: Hono<
   app.get('/api/courses/:course/figures/:id', async (c) => {
     const { course, entry } = c.get('open');
     const format = c.req.query('format');
-    const found = ((await execute(course, { op: 'source.figure', id: c.req.param('id') })) as Doc).figure as Doc;
+    const found = ((await executeOn(course, { op: 'source.figure', id: c.req.param('id') })) as Doc).figure as Doc;
     const ref = { source_id: found.source_id as string, revision: found.revision as string, unit_id: found.unit_id as string };
     if (format === 'image') {
       const path = snapshotPath(course.folder, ref.source_id, ref.revision);
@@ -170,7 +170,7 @@ export function sourceRoutes<E extends { Variables: { open: Open } }>(app: Hono<
       return new Response(renderPage(path, found.page, found.box as number[], FIGURE_SIZE) as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'image/png' } });
     }
     if (format) throw new OperationError('invalid_reference', 'Unknown figure format');
-    const snapshot = (await execute(course, { op: 'source.read', source_id: ref.source_id, revision: ref.revision })) as Doc;
+    const snapshot = (await executeOn(course, { op: 'source.read', source_id: ref.source_id, revision: ref.revision })) as Doc;
     return c.json({
       id: found.id,
       label: found.label,
@@ -189,5 +189,5 @@ export function sourceRoutes<E extends { Variables: { open: Open } }>(app: Hono<
   app.get('/api/courses/:course/sources', (c) => c.json(c.get('open').course.read((r: Records, plan: Plan) => sourceUses(r, plan))));
 
   // Search covers the course in the browser, from the live copy; source text is not part of it, so it is searched here.
-  app.get('/api/courses/:course/search/sources', async (c) => c.json(await execute(c.get('open').course, { op: 'source.search', query: c.req.query('q') ?? '' })));
+  app.get('/api/courses/:course/search/sources', async (c) => c.json(await executeOn(c.get('open').course, { op: 'source.search', query: c.req.query('q') ?? '' })));
 }

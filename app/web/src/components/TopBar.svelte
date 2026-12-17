@@ -16,7 +16,7 @@
   // start Codex. Events keep it current from then on.
   let activityAsked = false;
   $effect(() => {
-    if (studying && !activityAsked) {
+    if (studying && !activityAsked && host.offer.studio !== false) {
       activityAsked = true;
       void studio.loadActivity();
     }
@@ -49,7 +49,7 @@
 
   {#if studying}
     <!-- The places of one course, centred in the bar; the one you are in is always marked, so the way back is always the same. -->
-    <div class="places" class:learn={place === 'study'} role="group" aria-label={t("This course")}>
+    <div class="places" class:learn={place === 'study' && host.offer.studio !== false} role="group" aria-label={t("This course")}>
       {#if host.offer.studio !== false}
       <button
         id="open-course"

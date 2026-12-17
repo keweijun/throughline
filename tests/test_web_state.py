@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from throughline.api import execute
-from throughline.server import Host
+from throughline.server import Host, state
 from support import host_client, taught
 
 
@@ -140,6 +140,33 @@ class SlimState(unittest.TestCase):
                 host.close()
             self.assertEqual(seen[-1]['text'], 'Hello lesson.')
             self.assertFalse({'final_text', 'metrics', 'prompt'} & set(seen[-1]))
+
+    def test_state_is_built_again_only_after_the_course_changes(self):
+        """The state is kept between loads (`state.Cache`); a write by the host or by anything else, and a new teacher
+        setting, show in the next load."""
+        with tempfile.TemporaryDirectory() as tmp:
+            course(tmp)
+            client, host = host_client(tmp, runner=BlockingRunner())
+            with client:
+                first = client.get('/api/state').json()
+                built = []
+                original = state.PARTS['annotations']
+                state.PARTS['annotations'] = lambda h: built.append(1) or original(h)
+                try:
+                    self.assertEqual(client.get('/api/state').json(), first)
+                    self.assertEqual(built, [], 'nothing changed, so nothing is built again')
+                    host.operation({'op': 'annotations.save', 'id': 'mark', 'kind': 'bookmark', 'concept_id': 'a'})
+                    self.assertEqual([a['id'] for a in client.get('/api/state').json()['annotations']], ['mark'])
+                    execute(tmp, {'op': 'annotations.delete', 'id': 'mark'})  # Codex, from outside the host
+                    self.assertEqual(client.get('/api/state').json()['annotations'], [])
+                    self.assertEqual(len(built), 2)
+                finally:
+                    state.PARTS['annotations'] = original
+                self.assertEqual(client.get('/api/state').json(), {**first, 'annotations': []})
+                settings = client.get('/api/settings').json()
+                self.assertEqual(client.put('/api/settings', json={**{k: v for k, v in settings.items() if k not in ('overridden', 'path')},
+                                                                   'effort': 'high'}).status_code, 200)
+                self.assertEqual(client.get('/api/state').json()['settings']['effort'], 'high', 'settings live outside the course')
 
     def test_finished_preparation_changes_only_preparation(self):
         class Runner:

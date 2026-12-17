@@ -149,6 +149,24 @@ as today. All calls are synchronous, which serialises them as pages.py's lock di
   PDFium's text, `\r\n` made `\n`. If search across line breaks matters, the fix is in `source.search` (match words
   ignoring line breaks), not in the extractor; not done, since that would change Python's search behaviour.
 
+**The reader in the page**: `web/src/lib/reader.svelte.ts` holds the side panel's and the reader's state (today's
+`panel*`, `source*`, `openSource`, `sourceView`); `SidePanel`, `PanelRail`, `SourceViewer`, `SourceList`, `PdfReader`,
+`MarkdownReader` and `CitationPeek` are today's components with the store calls changed, and `lib/highlight.ts`,
+`lib/pdf.ts` (pdf.js 6.4.299, today's version) and `lib/media.ts` are today's files. Citations in lessons open the
+reader: a section body now carries each lesson's `refs` (cited locations), and `/turns/:id` its `source_refs`. Figures
+in lessons (` ```figure ` fences) draw their crops through `/figures/:id`. The source list's grouping by section needs
+the coverage ledger and the sections' links, which are bodies: `GET /sources` returns, per source, the route's sections
+that use it and the unit each opens at, and the list asks again when a section row or a source row changes.
+`annotations` gained a `source` column (a bookmark's or highlight's place in a source), which the reader reads.
+- Seams with lane A: the panel's Questions and Notes views are empty slots (`reader.tabs` lists the views on the page;
+  the rail shows only those); `reader.bookmarks` (find/toggle) turns on the bookmark buttons once notes are ported;
+  `reader.openQuestions` feeds the rail's badge; the page menu "Ask about this page" waits for Questions.
+- Seam with Studio: "Check this location in Studio" shows once Studio sets `reader.studio`.
+- `scripts/port-strings.ts` copies the Chinese strings of every `t('…')` the page's components use from today's
+  `i18n.svelte.ts`; run it after porting a component.
+- Not yet: restoring the open source and page after a reload (`screen:<course>`, lane A's screen restore), the panel's
+  keyboard shortcut for Questions and Notes.
+
 **Source images with a section's first lesson** (from the skeleton's list): done. `sendsImages` / `sourceImages` in
 `core/teach/prompts.ts` port Preparation._sends_images / _source_images and prompts.source_images; the teacher draws the
 figure crops and problem pages with `source.render` and passes them to the runner. `tests/lesson.test.ts` compares the

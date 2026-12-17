@@ -7,7 +7,7 @@ import { readScreen, type ScrollSpot } from './screen';
 import { scrollStage, stageHeight, stageOffset, stageScroll } from './stage';
 import { studio, type StudioOrigin } from './studio.svelte';
 import { notify } from './notify.svelte';
-import type { Annotation, AnnotationSource, ChangeScope, Channel, Chapter, CheckChoice, ChapterBuild, DrillStart, Handoff, DeltaEvent, HostEvent, LessonKind, Library, Preferences, Question, Ref, Settings, SourceView, State, Task, Turn, UpdateCheck, UpdateInstall, UpdateProgress } from './types';
+import type { Annotation, AnnotationSource, ChangeScope, Channel, Chapter, CheckChoice, ChapterBuild, DrillStart, Handoff, DeltaEvent, HostEvent, LessonKind, Library, Preferences, Question, Ref, Settings, SourceView, State, SteppedLesson, Task, Turn, UpdateCheck, UpdateInstall, UpdateProgress } from './types';
 
 /** A passage waiting in the Notes box: saving the box highlights it with the note written there. */
 export type NoteQuote = Pick<Annotation, 'passage' | 'concept_id'> & Partial<Pick<Annotation, 'occurrence' | 'turn_id' | 'task_id' | 'source' | 'key_points' | 'sheet_id'>>;
@@ -61,6 +61,13 @@ function rememberLanguage(language?: Language): Language | null {
     // Without storage or history the library starts in English, and the first-run series asks.
   }
 })();
+
+/** Items by key; the first wins, as `find` would pick it. */
+function firstBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T> {
+  const map = new Map<string, T>();
+  for (const item of items) if (!map.has(key(item))) map.set(key(item), item);
+  return map;
+}
 
 function drop(annotations: Annotation[], id: string) {
   const index = annotations.findIndex((a) => a.id === id);
@@ -278,6 +285,49 @@ class AppStore {
   /** Chapters the learner opened or closed in the route, and the chapter in view when they did. */
   #chapterToggles = $state<{ at: string | null; open: Record<string, boolean> }>({ at: null, open: {} });
 
+  // Lookups views make for every route row, lesson and thread, indexed once per change instead of scanned each call:
+  // on a large course the scans made every state load re-render for seconds. Each index reads only the fields it keys
+  // on, so streamed text does not rebuild it.
+  #turns = $derived(firstBy(this.state?.turns ?? [], (t) => t.id));
+  /** A section's own lessons (mainline turns without a chapter), in turn order. */
+  #sectionLessons = $derived.by(() => {
+    const index = new Map<string, Turn[]>();
+    for (const t of this.state?.turns ?? []) {
+      if (t.channel !== 'mainline' || t.chapter_id) continue;
+      const list = index.get(t.concept_id);
+      if (list) list.push(t);
+      else index.set(t.concept_id, [t]);
+    }
+    return index;
+  });
+  #running = $derived((this.state?.turns ?? []).find((t) => t.channel === 'mainline' && t.status === 'running') ?? null);
+  #steps = $derived.by(() => {
+    const index = new Map<string, { lesson: SteppedLesson; number: number }>();
+    for (const lesson of this.state?.lessons ?? []) {
+      lesson.steps.forEach((s, i) => {
+        if (s.turn_id && !index.has(s.turn_id)) index.set(s.turn_id, { lesson, number: i + 1 });
+      });
+    }
+    return index;
+  });
+  #steppedLessons = $derived.by(() => {
+    const index = new Map<string, SteppedLesson[]>();
+    for (const lesson of this.state?.lessons ?? []) {
+      const list = index.get(lesson.concept_id);
+      if (list) list.push(lesson);
+      else index.set(lesson.concept_id, [lesson]);
+    }
+    return index;
+  });
+  #concepts = $derived(firstBy(this.state?.curriculum.concepts ?? [], (c) => c.id));
+  #route = $derived(new Map([...(this.state?.curriculum.route ?? []).entries()].reverse().map(([i, id]) => [id, i])));
+  #chapterIndex = $derived.by(() => {
+    const index = new Map<string, Chapter>();
+    for (const chapter of this.chapters) for (const id of chapter.concept_ids) if (!index.has(id)) index.set(id, chapter);
+    return index;
+  });
+  #tasks = $derived(firstBy(this.state?.practice.tasks ?? [], (t) => t.id));
+
   get currentId(): string | null {
     const s = this.state;
     return s?.position?.concept_id ?? s?.curriculum.route[0] ?? null;
@@ -299,7 +349,7 @@ class AppStore {
   }
 
   concept(id: string | null | undefined) {
-    return this.state?.curriculum.concepts.find((c) => c.id === id);
+    return id ? this.#concepts.get(id) : undefined;
   }
 
   get chapters(): Chapter[] {
@@ -317,7 +367,7 @@ class AppStore {
   }
 
   chapterOf(conceptId: string | null | undefined): Chapter | undefined {
-    return this.chapters.find((c) => conceptId && c.concept_ids.includes(conceptId));
+    return conceptId ? this.#chapterIndex.get(conceptId) : undefined;
   }
 
   /** The chapter of what the reading column shows: a chapter page, else the section in view. */
@@ -358,12 +408,12 @@ class AppStore {
   }
 
   routeIndex(id: string | null | undefined) {
-    return id ? (this.state?.curriculum.route.indexOf(id) ?? -1) : -1;
+    return id ? (this.#route.get(id) ?? -1) : -1;
   }
 
-  /** A section's own lessons; a chapter recap anchored to it belongs to the chapter page instead. */
-  lessons(conceptId: string | null): Turn[] {
-    return (this.state?.turns ?? []).filter((t) => t.channel === 'mainline' && t.concept_id === conceptId && !t.chapter_id);
+  /** A section's own lessons; a chapter recap anchored to it belongs to the chapter page instead. Shared: don't mutate. */
+  lessons(conceptId: string | null): readonly Turn[] {
+    return (conceptId !== null && this.#sectionLessons.get(conceptId)) || [];
   }
 
   /** A section's key points (ADR 0024), once the teacher has written them. */
@@ -390,34 +440,35 @@ class AppStore {
   /** The chapter owning a lesson or exercise an annotation or question points at, when it is a recap or quiz question. */
   ownerChapter(item: { turn_id?: string | null; task_id?: string | null }): string | undefined {
     if (item.turn_id) return this.turn(item.turn_id)?.chapter_id;
-    if (item.task_id) return this.state?.practice.tasks.find((t) => t.id === item.task_id)?.chapter_id;
+    if (item.task_id) return this.#tasks.get(item.task_id)?.chapter_id;
     return undefined;
   }
 
   turn(id: string | null | undefined) {
-    return this.state?.turns.find((t) => t.id === id);
+    return id ? this.#turns.get(id) : undefined;
   }
 
   /** The stepped lesson a turn teaches a step of, with the step's number; null for a single-reply lesson. */
   stepOf(turnId: string) {
-    for (const lesson of this.state?.lessons ?? []) {
-      const index = lesson.steps.findIndex((s) => s.turn_id === turnId);
-      if (index >= 0) return { lesson, number: index + 1 };
-    }
-    return null;
+    return this.#steps.get(turnId) ?? null;
+  }
+
+  /** A section's stepped lessons, oldest first. */
+  #lessonsIn(conceptId: string | null): readonly SteppedLesson[] {
+    return (conceptId !== null && this.#steppedLessons.get(conceptId)) || [];
   }
 
   /** The section's stepped lesson that still has steps to teach, once its first step has started. A lesson a New lesson
    * replaced (ADR 0023) never goes on. */
   openLesson(conceptId: string | null) {
-    return (this.state?.lessons ?? []).find(
-      (l) => l.concept_id === conceptId && !l.replaced_by && !!this.turn(l.steps[0]?.turn_id) && l.steps.some((s) => !s.turn_id),
+    return this.#lessonsIn(conceptId).find(
+      (l) => !l.replaced_by && !!this.turn(l.steps[0]?.turn_id) && l.steps.some((s) => !s.turn_id),
     );
   }
 
   /** The section's current stepped lesson: the latest, which no New lesson has replaced. */
   currentLesson(conceptId: string | null) {
-    return (this.state?.lessons ?? []).filter((l) => l.concept_id === conceptId && !l.replaced_by).at(-1) ?? null;
+    return this.#lessonsIn(conceptId).filter((l) => !l.replaced_by).at(-1) ?? null;
   }
 
   /** Whether a section's lesson turn belongs to what a New lesson replaced: a step of a replaced lesson, or a reply
@@ -439,9 +490,8 @@ class AppStore {
   studied(conceptId: string | null) {
     const done = this.lessons(conceptId).filter((t) => t.status === 'completed');
     if (done.some((t) => !this.stepOf(t.id))) return true;
-    return (this.state?.lessons ?? []).some(
+    return this.#lessonsIn(conceptId).some(
       (l) =>
-        l.concept_id === conceptId &&
         l.steps.every((s) => s.turn_id) &&
         this.turn(l.steps.at(-1)?.turn_id)?.status !== 'running' &&
         l.steps.some((s) => done.some((t) => t.id === s.turn_id)),
@@ -455,7 +505,7 @@ class AppStore {
   }
 
   get runningLesson() {
-    return this.state?.turns.find((t) => t.channel === 'mainline' && t.status === 'running') ?? null;
+    return this.#running;
   }
 
   isRunning(turnId: string | null | undefined) {
@@ -810,7 +860,7 @@ class AppStore {
 
   /** Appends streamed text only when it is the turn's next event; anything else means this copy is out of step. */
   #delta(event: DeltaEvent) {
-    const turn = this.state?.turns.find((t) => t.id === event.id);
+    const turn = this.#turns.get(event.id);
     if (turn && event.attempt < turn.attempt) return;
     if (!turn || turn.attempt !== event.attempt || turn.status !== 'running') return this.refresh();
     if (event.sequence <= turn.sequence) return; // already part of this copy

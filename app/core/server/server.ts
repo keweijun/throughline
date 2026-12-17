@@ -25,11 +25,13 @@ import { Teacher } from '../teach/teacher';
 import { sectionBodies, turnBody } from './bodies';
 import { sourceRoutes } from './sources';
 import { studioRoutes } from '../studio/routes';
+import { courseRoutes } from '../studio/course-routes';
+import { ChapterBuilds } from '../studio/builds';
 import { StudioError } from '../studio/studio';
 import '../ops/modules';
 import type { CourseEntry, Identity, Seams } from './seams';
 
-type Open = { entry: CourseEntry; course: Course; teacher: Teacher; streams: number; used: number };
+type Open = { entry: CourseEntry; course: Course; teacher: Teacher; builds: ChapterBuilds; streams: number; used: number; backgroundStarted?: boolean };
 
 /** An action's result without what the page reads from its copy or loads as bodies: a turn's snapshot and texts. */
 function slim(value: unknown): unknown {
@@ -47,6 +49,9 @@ type Env = { Variables: { who: Identity; open: Open } };
 export class CourseServer {
   private open = new Map<string, Open>();
   readonly app = new Hono<Env>();
+
+  /** Whether chapter builds start by themselves (tests turn it off to drive them step by step). */
+  backgroundBuilds = true;
 
   constructor(private seams: Seams) {
     const app = this.app;
@@ -66,7 +71,9 @@ export class CourseServer {
     app.use('/api/courses/:course/*', async (c, next) => {
       const entry = await seams.courses.find(c.get('who'), c.req.param('course')!);
       if (!entry) return c.json({ error: { code: 'unknown_course', message: 'No such course' } }, 404);
-      c.set('open', this.course(entry, c.get('who')));
+      const open = this.course(entry, c.get('who'));
+      await this.startBackground(open, c.get('who'));
+      c.set('open', open);
       await next();
     });
 
@@ -98,7 +105,7 @@ export class CourseServer {
       const offer = await seams.offers.offer(c.get('who'), open.entry);
       if (!offer.learn) throw new OperationError('read_only', 'This course is read-only for you');
       const body: Record<string, unknown> = c.req.header('content-type')?.includes('json') ? await c.req.json() : {};
-      const result = slim(action(open, body));
+      const result = slim(await action(open, body));
       return c.json({ result, seq: open.course.seq });
     };
 
@@ -111,10 +118,14 @@ export class CourseServer {
     app.post('/api/courses/:course/turns/:id/pause', (c) => act(c, ({ teacher }) => teacher.pause(c.req.param('id')!)));
 
     sourceRoutes(app);
+    courseRoutes(app, act);
     studioRoutes(app as never, seams, {
       open: async (who, key) => {
         const entry = await seams.courses.find(who, key);
-        return entry ? this.course(entry, who) : null;
+        if (!entry) return null;
+        const open = this.course(entry, who);
+        await this.startBackground(open, who);
+        return open;
       },
     });
   }
@@ -123,11 +134,24 @@ export class CourseServer {
     let open = this.open.get(entry.key);
     if (!open) {
       const course = new Course(entry.key, entry.folder);
-      open = { entry, course, teacher: new Teacher(course, this.seams.models(who, entry)), streams: 0, used: Date.now() };
+      const teacher = new Teacher(course, this.seams.models(who, entry));
+      // Chapter builds run in the background while the course is open (lane B: core/studio/builds.ts), once someone
+      // who may learn in it has opened it: background work is held while only readers have it open, as the Python
+      // host's hold was (a host with many accounts opens a learner's course for others to read).
+      const builds = new ChapterBuilds(teacher);
+      open = { entry, course, teacher, builds, streams: 0, used: Date.now() };
       this.open.set(entry.key, open);
     }
     open.used = Date.now();
     return open;
+  }
+
+  /** Starts a course's background work the first time someone who may learn in it uses it. */
+  private async startBackground(open: Open, who: Identity): Promise<void> {
+    if (!this.backgroundBuilds || open.backgroundStarted) return;
+    if (!(await this.seams.offers.offer(who, open.entry)).learn) return;
+    open.backgroundStarted = true;
+    open.builds.start();
   }
 
   private events(c: Context<Env>) {
@@ -150,6 +174,8 @@ export class CourseServer {
       await stream.write(': open\n\n');
       // Rows the page missed between its first load and this stream, or before a reconnect. Events queued meanwhile
       // repeat some of them; only rows past the catch-up are kept.
+      const reader = {};
+      course.reached(reader, after);
       const missed = course.live.changesSince(after);
       if (missed === null) queue.unshift({ type: 'reset' });
       else {
@@ -164,6 +190,7 @@ export class CourseServer {
             const fresh = event.changes;
             if (!fresh.length) continue;
             await stream.writeSSE({ event: 'rows', id: String(fresh[fresh.length - 1].seq), data: JSON.stringify(fresh) });
+            course.reached(reader, fresh[fresh.length - 1].seq);
           } else if (event.type === 'delta') {
             await stream.writeSSE({ event: 'delta', data: JSON.stringify(event) });
           } else {
@@ -180,6 +207,7 @@ export class CourseServer {
         });
         wake = null;
       }
+      course.reached(reader, null);
       unsubscribe();
       open.streams -= 1;
       open.used = Date.now();
@@ -192,6 +220,7 @@ export class CourseServer {
     const open = this.open.get(key);
     if (!open) return;
     this.open.delete(key);
+    open.builds.stop();
     await open.teacher.close();
     open.course.close();
   }
@@ -221,7 +250,8 @@ export class CourseServer {
   }
 
   async close(): Promise<void> {
-    for (const { course, teacher } of this.open.values()) {
+    for (const { course, teacher, builds } of this.open.values()) {
+      builds.stop();
       await teacher.close();
       course.close();
     }

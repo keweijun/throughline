@@ -218,8 +218,9 @@ class Course {
     return this.setting<Position>('position') ?? {};
   }
 
+  /** The section being studied: the position, or the route's first section before any (today's store). */
   get currentId(): string | null {
-    return this.position.concept_id ?? null;
+    return this.position.concept_id ?? this.route[0] ?? null;
   }
 
   get viewingId(): string | null {

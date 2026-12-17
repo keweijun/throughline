@@ -133,7 +133,7 @@ export class Teacher {
       this.ensureSingleMainline(id, 'Pause the current lesson before starting another');
       const prepared = this.prepared(r, lesson);
       if (!prepared) {
-        this.discardPrepared();
+        this.dropPrepared();
         ops.lessonStep(r, plan, { id: lessonId, turn_id: id });
         return this.startTurn({ id, concept_id: lesson.concept_id as string, channel: 'mainline', prompt: W.STEP_CONTINUE_REQUEST });
       }
@@ -156,9 +156,19 @@ export class Teacher {
     return { answer: result.answer, changed: result.changed };
   }
 
-  /** practice.enter's move for this slice: the learner opens a section to study it (Practice._enter). */
+  /** Practice.enter: study any section now. Moving stops a lesson step still being written where the learner was, and
+   * writes ahead the next step of an unfinished lesson where they arrive. (The memory consolidation of the section
+   * left behind is lane A's.) */
   enterSection(conceptId: string, requestId: string): Doc {
     const result = this.course.write((r, plan) => {
+      const position = r.setting<Doc>('position') ?? {};
+      const active = r.setting<string>('teaching/active_branch');
+      if ((active && r.record('sidequestions', active)) || r.list<Doc>('web_branches').some((b) => b.choice === 'accept' && !b.returned))
+        throw new OperationError('active_branch', 'Return to the teaching mainline first');
+      if (!plan.route.includes(conceptId)) throw new OperationError('unknown_concept', 'That section is not on the route');
+      if (conceptId === position.concept_id) return { position, replayed: true };
+      this.dropPrepared();
+      for (const turn of r.briefTurns()) if (turn.channel === 'mainline' && turn.status === 'running') this.stopWorker(turn.id, ops.streamPause(r, turn.id));
       const ctx = ops.context(r, plan, conceptId);
       const chinese = ops.language(r) === 'zh-CN';
       return ops.mainlineEnter(r, plan, {
@@ -170,8 +180,6 @@ export class Teacher {
       });
     });
     if (!result.replayed) {
-      this.discardPrepared();
-      for (const turn of this.course.records.briefTurns()) if (turn.channel === 'mainline' && turn.status === 'running') this.pause(turn.id);
       const unfinished = this.course.records.lessons(conceptId).find((l) => !l.replaced_by && (l.steps as Doc[]).some((s) => !s.turn_id));
       if (unfinished) this.prepare(unfinished.id as string);
     }
@@ -243,11 +251,15 @@ export class Teacher {
 
   /** Drops every prepared step, stopping any still being written. */
   discardPrepared(): void {
-    const running = this.course.write((r) => {
-      for (const lesson of r.lessons()) if (lesson.prepared) ops.lessonPrepare(r, lesson.id as string, null);
-      return r.briefTurns().filter((t) => t.channel === ops.PREPARED_STEP && t.status === 'running');
-    });
-    for (const turn of running) this.pause(turn.id);
+    this.course.write(() => this.dropPrepared());
+  }
+
+  /** discardPrepared inside the caller's write: the prepared steps are dropped and paused there, and their workers are
+   * told to stop (they stop after the write commits). */
+  private dropPrepared(): void {
+    const r = this.course.records;
+    for (const lesson of r.lessons()) if (lesson.prepared) ops.lessonPrepare(r, lesson.id as string, null);
+    for (const t of r.briefTurns()) if (t.channel === ops.PREPARED_STEP && t.status === 'running') this.stopWorker(t.id, ops.streamPause(r, t.id));
   }
 
   // ---- the turn lifecycle (Host) ----
@@ -258,11 +270,8 @@ export class Teacher {
     const r = this.course.records;
     const plan = this.course.plan();
     if ((request.channel ?? 'mainline') === 'mainline') this.ensureSingleMainline(request.id as string, 'Pause the current lesson before starting another');
-    // before_start: a mainline request drops prepared steps first. Only prepared steps can be running besides it here.
-    if ((request.channel ?? 'mainline') === 'mainline') {
-      for (const lesson of r.lessons()) if (lesson.prepared) ops.lessonPrepare(r, lesson.id as string, null);
-      for (const t of r.briefTurns()) if (t.channel === ops.PREPARED_STEP && t.status === 'running') this.stopWorker(t.id, ops.streamPause(r, t.id));
-    }
+    // before_start: a mainline request drops prepared steps first.
+    if ((request.channel ?? 'mainline') === 'mainline') this.dropPrepared();
     const result = ops.streamStart(r, plan, request);
     if (result.created) {
       const used = preparationUsed(r, result.turn);

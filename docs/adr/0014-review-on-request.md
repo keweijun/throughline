@@ -64,7 +64,7 @@ The chapter quiz becomes a review set scoped to the chapter, whose id is the qui
 
 Added with the review rework (issue #219). Review is a place with several ways of reviewing over one **scope**, since learners prefer different ones and none of them is a preference to set:
 
-- **Scope.** Everything studied (the default), or whole chapters and single sections chosen in a picker that opens from one **Covering** button over the page. It is remembered per course in the learner's browser. A section counts as studied for review when it has a lesson, key points or practice of its own (`review.warm_ups` lists them as `sections`).
+- **Scope.** Everything studied (the default), or whole chapters and single sections chosen in a picker that opens from one **Covering** button over the page. It is remembered per course in the learner's browser. A section counts as studied for review when it has a lesson or practice of its own (`review.warm_ups` lists them as `sections`). Key points alone do not count: a shared course brings the sender's (ADR 0020), and the learner's own come with a studied lesson.
 - **Key points.** For each chapter in scope, its sheet's paragraph is shown when two or more of its sections are in scope, followed by the points of each studied section (ADR 0024). A point's **Test me on this** starts a drill session on that point in its section.
 - **Mistakes**: the mistakes book (below), narrowed to the scope. A mistake's **Try it again** starts a drill session on that idea, asked again in a new situation.
 - **Drill**: drill sessions over the scope (ADR 0025), begun from Review's home.

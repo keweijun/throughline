@@ -830,7 +830,9 @@ class AppStore {
       await this.sync();
       return result;
     } catch (e) {
-      this.error = e instanceof ApiError || e instanceof Error ? e.message : String(e);
+      this.error = e instanceof ApiError && e.code === 'missing_mainline'
+        ? t('Start a lesson before asking a side question.')
+        : e instanceof Error ? e.message : String(e);
       return undefined;
     }
   }
@@ -1506,6 +1508,7 @@ class AppStore {
 }
 
 export const app = new AppStore();
+
 // Studio's work can take minutes; a learner who turned on notifications hears when it ends or needs them.
 studio.onNotice = async (kind, thread) => {
   const course = studio.scope === 'course' ? app.state?.course.title : undefined;

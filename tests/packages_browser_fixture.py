@@ -1,4 +1,4 @@
-"""A library with one course whose first section's lesson is written, for sharing it as a course package (ADR 0020):
+"""A library with one course whose first section's lesson and key points are written, for sharing it as a course package (ADR 0020):
 python -m tests.packages_browser_fixture [port]."""
 import sys
 import tempfile
@@ -25,6 +25,9 @@ for turn_id, text in (('one', 'Each path carries a complex amplitude.'), ('two',
     execute(course, {'op': 'stream.event', 'id': turn_id, 'attempt': 1, 'sequence': 2, 'kind': 'complete'})
     execute(course, {'op': 'lesson.step', 'id': 'one', 'turn_id': turn_id})
     execute(course, {'op': 'lesson.reply', 'id': 'one', 'turn_id': turn_id})
+# The lesson's last step wrote the section's key points (ADR 0024), which travel with the lessons (ADR 0020).
+execute(course, {'op': 'key_points.save', 'concept_id': 'wave', 'turn_id': 'two', 'origin': 'lesson',
+                 'points': [{'statement': 'Add the amplitudes before squaring.', 'step': 2}]})
 
 
 class Runner:

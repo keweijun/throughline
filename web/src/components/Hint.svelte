@@ -34,11 +34,11 @@
 <style>
   .hint {
     display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: baseline;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
     gap: 0.6rem;
-    margin: 0.9rem 0;
-    padding: 0.55rem 0.75rem;
+    margin: var(--hint-margin, .75rem 0);
+    padding: .625rem .75rem .625rem 1rem;
     /* Quiet paper with a thin marker edge: a tip sits in the lesson's flow, so it must not outshout it. */
     border: 1px solid var(--rule);
     border-left: 2px solid var(--marker);
@@ -50,14 +50,12 @@
 
   .label {
     font-weight: 700;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    font-size: 0.7rem;
-    color: var(--pencil);
+    color: var(--ink);
   }
 
   p {
     margin: 0;
-    line-height: 1.45;
+    line-height: 1.5;
+    color: var(--ink-soft);
   }
 </style>

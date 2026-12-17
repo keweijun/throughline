@@ -395,6 +395,7 @@ const messages = {
   "The lesson you have read stays above, folded, with your answers and notes.": "已读的讲解会连同你的作答和笔记折叠保留在上方。",
   "Earlier lesson": "先前的讲解",
   "Replaced": "已替换",
+  "Start a lesson before asking a side question.": "请先开始本节讲解，再提问。",
   "Another lesson is being written. Stop it first.": "另一段讲解正在生成，请先停止它。",
   "Start this section": "开始学本节",
   "Lesson request": "讲解要求",

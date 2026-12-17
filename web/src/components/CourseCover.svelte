@@ -19,7 +19,8 @@
   /** Shrinks a name too long for its cover, and tells the pattern how much paper the name takes, so it clears that much. */
   function fit(node: HTMLElement) {
     const measure = () => {
-      const cover = node.parentElement!;
+      const cover = node.parentElement;
+      if (!cover) return; // the title may have changed while its font was loading
       node.style.scale = '';
       const room = cover.clientWidth * 0.6;
       const scale = Math.min(1, room / node.offsetWidth);

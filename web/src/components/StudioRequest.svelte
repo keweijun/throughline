@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { questionText } from '../lib/markdown';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { studio, type StudioRequest } from '../lib/studio.svelte';
@@ -74,12 +75,12 @@
     <form onsubmit={reply}>
       {#each request.params.questions as question (question.id)}
         <fieldset>
-          <legend>{question.header || question.question}</legend>
-          {#if question.header}<p>{question.question}</p>{/if}
+          <legend use:questionText={question.header || question.question}></legend>
+          {#if question.header}<p use:questionText={question.question}></p>{/if}
           {#each question.options ?? [] as option (option.label)}
             <label class="option">
               <input type="radio" name={`q-${request.id}-${question.id}`} value={option.label} bind:group={chosen[question.id]} />
-              <span>{option.label}{#if option.description}<small>{option.description}</small>{/if}</span>
+              <span><span use:questionText={option.label}></span>{#if option.description}<small use:questionText={option.description}></small>{/if}</span>
             </label>
           {/each}
           {#if question.isOther || !question.options?.length}
@@ -89,14 +90,16 @@
                 <span>{t("Other")}</span>
               </label>
             {/if}
-            <input
-              class="answer"
-              type={question.isSecret ? 'password' : 'text'}
-              aria-label={question.question}
-              placeholder={t("Your answer")}
-              bind:value={other[question.id]}
-              oninput={() => (chosen[question.id] = '__other')}
-            />
+            {#if !question.options?.length || chosen[question.id] === '__other'}
+              <input
+                class="answer"
+                type={question.isSecret ? 'password' : 'text'}
+                aria-label={question.question}
+                placeholder={t("Your answer")}
+                bind:value={other[question.id]}
+                oninput={() => (chosen[question.id] = '__other')}
+              />
+            {/if}
           {/if}
         </fieldset>
       {/each}

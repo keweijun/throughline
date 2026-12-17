@@ -1,6 +1,6 @@
 <script lang="ts">
   import { courseColour } from '../lib/courseColour';
-  import { tick } from 'svelte';
+  import { courseList } from '../lib/courseList';
   import { LayoutGrid, CircleHelp, Settings, PanelLeftClose, PanelLeftOpen } from 'lucide';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -9,9 +9,6 @@
 
   let { expanded = $bindable() }: { expanded: boolean } = $props();
   let filter = $state('');
-  let search = $state<HTMLInputElement>();
-  let returnTo: HTMLElement | null = null;
-
   expanded = read();
   function read() {
     try {
@@ -21,25 +18,14 @@
     }
   }
 
-  // The course name takes keyboard users straight to the filter and Escape returns them to it.
-  export async function switchCourse() {
-    if (expanded) return close();
-    returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setExpanded(true);
-    await tick();
-    search?.focus();
-  }
-
   export function close() {
-    const trigger = returnTo?.isConnected ? returnTo : document.getElementById('toggle-sidebar');
     setExpanded(false);
-    trigger?.focus();
+    document.getElementById('toggle-sidebar')?.focus();
   }
 
   function setExpanded(value: boolean) {
     filter = '';
     expanded = value;
-    if (!value) returnTo = null;
     try {
       localStorage.setItem('sidebar-expanded', value ? '1' : '0');
     } catch {
@@ -51,14 +37,8 @@
     if (!app.library) void app.loadLibrary(true);
   });
 
-  // The courses that can be opened, in the library's order; an archived course only while it is the open one.
-  const courses = $derived(
-    (app.library?.courses ?? []).filter((c) => !c.error && c.concepts && (!c.archived || c.path === app.library?.active)),
-  );
-  const query = $derived(filter.trim().toLocaleLowerCase());
-  const matching = $derived(
-    courses.filter((c) => [c.title, c.cover?.name, c.current, c.name].some((text) => text?.toLocaleLowerCase().includes(query))),
-  );
+  const courses = $derived(courseList(app.library, ''));
+  const matching = $derived(courseList(app.library, filter));
 
   const isOpen = (course: LibraryCourse) => !app.libraryOpen && course.path === app.library?.active;
   function open(course: LibraryCourse) {
@@ -95,7 +75,7 @@
 
     {#if expanded && courses.length}
       <div class="rule" aria-hidden="true"></div>
-      <input bind:this={search} type="search" placeholder={t('Find a course')} aria-label={t('Find a course')} bind:value={filter} />
+      <input type="search" placeholder={t('Find a course')} aria-label={t('Find a course')} bind:value={filter} />
       <ul class="course-list" aria-label={t('Courses')}>
         {#each matching as course (course.path)}
           {@const name = course.title ?? course.name}
@@ -295,7 +275,7 @@
     align-self: start;
     justify-self: start;
     width: var(--tool-size);
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius);
     justify-content: center;
     padding-inline: 0;
   }

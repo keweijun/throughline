@@ -410,7 +410,8 @@
     animation: enter-rise var(--settle) var(--ease-out) backwards;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.85rem;
+    --hint-margin: 0;
+    gap: .75rem;
     padding: 1.25rem 1.35rem;
     background: var(--sheet);
   }
@@ -557,7 +558,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.25rem 1rem;
-    margin-top: -0.35rem;
+    font-size: var(--step--1);
   }
 
   .help,
@@ -565,7 +566,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.15rem;
+    gap: .25rem;
   }
 
   .stuck {

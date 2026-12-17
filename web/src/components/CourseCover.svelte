@@ -20,7 +20,7 @@
   function fit(node: HTMLElement) {
     const measure = () => {
       const cover = node.parentElement;
-      if (!cover) return; // online: the title may have changed while its font was loading
+      if (!cover) return; // the title may have changed while its font was loading
       node.style.scale = '';
       const room = cover.clientWidth * 0.6;
       const scale = Math.min(1, room / node.offsetWidth);

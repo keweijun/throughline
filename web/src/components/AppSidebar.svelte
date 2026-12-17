@@ -18,7 +18,6 @@
     }
   }
 
-
   export function close() {
     setExpanded(false);
     document.getElementById('toggle-sidebar')?.focus();
@@ -55,8 +54,7 @@
     <button
       id="toggle-sidebar"
       class="row brand" class:rail-tool={!expanded}
-      title={expanded && !online.active ? t('Collapse the sidebar') : undefined}
-      data-rail-tip={expanded && online.active ? 'always' : undefined}
+      title={expanded ? t('Collapse the sidebar') : undefined}
       onclick={() => setExpanded(!expanded)}
       aria-expanded={expanded}
       aria-label={expanded ? t('Collapse the sidebar') : t('Expand the sidebar')}

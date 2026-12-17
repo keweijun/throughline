@@ -122,7 +122,7 @@
         <span class="wide-only update-label">{t("Update available")}</span>
       </button>
     {/if}
-    {#if studying && !online.active} <!-- online: Search lives beside Notes -->
+    {#if studying}
       <button
         id="open-search"
         class="btn btn-quiet btn-round"

@@ -5,7 +5,6 @@ import { flash, locate, occurrences } from './highlight';
 import type { Target } from './search';
 import { readScreen, type ScrollSpot } from './screen';
 import { scrollStage, stageHeight, stageOffset, stageScroll } from './stage';
-import { resetStudio } from './studio.svelte'; // online: leave the previous course
 import { studio, type StudioOrigin } from './studio.svelte';
 import { notify } from './notify.svelte';
 import type { Annotation, AnnotationSource, ChangeScope, Channel, Chapter, CheckChoice, ChapterBuild, DrillStart, Handoff, DeltaEvent, HostEvent, LessonKind, Library, Preferences, Question, Ref, Settings, SourceView, State, Task, Turn, UpdateCheck, UpdateInstall, UpdateProgress } from './types';
@@ -1508,16 +1507,7 @@ class AppStore {
   }
 }
 
-export let app = new AppStore();
-
-// online: remount with fresh course state, as on a direct visit.
-export function leaveCourse() {
-  app.disconnect();
-  course.visit++;
-  course.key = null;
-  resetStudio();
-  app = new AppStore();
-}
+export const app = new AppStore();
 
 // Studio's work can take minutes; a learner who turned on notifications hears when it ends or needs them.
 studio.onNotice = async (kind, thread) => {

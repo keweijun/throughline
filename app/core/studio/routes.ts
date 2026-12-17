@@ -23,7 +23,7 @@ import { LIBRARY, Studio, StudioError, messageInput } from './studio';
 import { openLink, sourceLocation } from './files';
 import type { CourseEntry, Identity, Seams } from '../server/seams';
 import type { Course } from '../course/course';
-import { execute } from '../ops/registry';
+import { executeOn } from '../ops/registry';
 import type { Doc } from '../db/record';
 
 const IMAGES = 'answer_images'; // the folder keeps its first name, from when only answers had images
@@ -184,7 +184,7 @@ export function studioRoutes(app: Hono<Env>, seams: Seams, places: StudioPlaces)
     if (opened) {
       const ref = sourceLocation(opened.course, path, line);
       if (ref && ref.unit_id !== 'page-1' && ref.unit_id !== 'line-1') {
-        const units = ((await execute(opened.course, { op: 'source.read', ...ref })) as { units: { id: string }[] }).units;
+        const units = ((await executeOn(opened.course, { op: 'source.read', ...ref })) as { units: { id: string }[] }).units;
         if (!units.some((u) => u.id === ref.unit_id)) ref.unit_id = 'line-1';
       }
       if (ref) return c.json({ source: ref });

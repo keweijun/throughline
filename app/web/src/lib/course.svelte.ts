@@ -16,6 +16,7 @@ import { tick } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { live, Edit, type Row } from './live.svelte';
 import { locale, t, type Language } from './i18n.svelte';
+import type { Ref } from './reader.svelte';
 
 export type TurnStatus = 'running' | 'completed' | 'paused' | 'interrupted' | 'failed';
 export type Section = {
@@ -72,8 +73,8 @@ export type Position = { concept_id?: string; goal?: string; next_step?: string;
 export type CheckQuestion = { idea?: string; question: string; options: { text: string; explanation: string }[]; correct: number };
 export type Overview = { core_problem: string; steps: string[]; prior: string; next: string; target_ability: string; origin: 'teacher' | 'route_summary' };
 export type LessonKind = 'pass' | 'new';
-type SectionBody = { section_id: string; turns: Record<string, string>; checks: Record<string, CheckQuestion>; overview: Overview };
-type TurnBody = { id: string; text: string; unstored: { attempt: number; sequence: number; text: string }[] };
+type SectionBody = { section_id: string; turns: Record<string, string>; refs?: Record<string, Ref[]>; checks: Record<string, CheckQuestion>; overview: Overview };
+type TurnBody = { id: string; text: string; source_refs?: Ref[]; unstored: { attempt: number; sequence: number; text: string }[] };
 
 const now = () => Date.now() / 1000;
 /** Resolves after the next frame is painted: a body that arrives at once (typesetting its lessons takes a while) is
@@ -120,6 +121,8 @@ class Course {
   texts = new SvelteMap<string, string>();
   checks = new SvelteMap<string, CheckQuestion>();
   overviews = new SvelteMap<string, Overview>();
+  /** Each lesson turn's cited source locations, which its citations open (lib/reader). */
+  refs = new SvelteMap<string, Ref[]>();
   /** Where each tracked turn's text has reached: its attempt and the last delta's sequence. */
   #reached = new Map<string, { attempt: number; sequence: number }>();
   #loadingSections = new Map<string, Promise<void>>();
@@ -386,6 +389,7 @@ class Course {
     const done = Promise.all([request<SectionBody>('GET', this.#api(`/sections/${encodeURIComponent(id)}`)), afterPaint()])
       .then(([body]) => {
         this.overviews.set(id, body.overview);
+        for (const [turnId, refs] of Object.entries(body.refs ?? {})) this.refs.set(turnId, refs);
         for (const [key, check] of Object.entries(body.checks)) this.checks.set(key, check);
         for (const [turnId, text] of Object.entries(body.turns)) {
           const turn = this.turn(turnId);
@@ -423,6 +427,7 @@ class Course {
       const attempt = turn?.attempt ?? 1;
       const unstored = body.unstored.filter((d) => d.attempt === attempt).sort((a, b) => a.sequence - b.sequence);
       this.texts.set(turnId, body.text + unstored.map((d) => d.text).join(''));
+      if (body.source_refs) this.refs.set(turnId, body.source_refs);
       this.#reached.set(turnId, { attempt, sequence: unstored.at(-1)?.sequence ?? turn?.sequence ?? 0 });
       this.#release(turnId);
     } catch (e) {

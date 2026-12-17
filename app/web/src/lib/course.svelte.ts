@@ -79,6 +79,15 @@ const now = () => Date.now() / 1000;
 /** Resolves after the next frame is painted: a body that arrives at once (typesetting its lessons takes a while) is
  * drawn after the copy's skeleton, not before it. */
 export const afterPaint = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 0))));
+
+/** Typesetting a lesson (Markdown, KaTeX) takes several milliseconds per step, so a section's lessons take turns, one
+ * per frame, after the first paint: the frames right after a click stay free for what the click changed. */
+let typesetQueue = Promise.resolve();
+export function typesetTurn(): Promise<void> {
+  const mine = typesetQueue.then(afterPaint);
+  typesetQueue = mine;
+  return mine;
+}
 const byKey = <T>(rows: Iterable<Row>) => [...rows] as unknown as T[];
 
 class ApiError extends Error {}

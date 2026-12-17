@@ -37,12 +37,12 @@ export class Course {
     this.watcher = new Watcher(this.db, () => this.flush()).start();
   }
 
-  /** The course plan, read again only when it changed. Whatever changes the plan touches sections.updated_at (or adds,
-   * removes or reorders rows), which this key notices. */
+  /** The course plan, read again only when it changed. A plan write stores a new "~version" in the plan's head (and
+   * touches the updated_at of sections it changes), which this key notices. */
   plan(): Plan {
     const key = JSON.stringify(
       this.db.get(
-        "SELECT (SELECT max(updated_at) || ':' || count(*) FROM sections) AS s, (SELECT count(*) FROM chapters) AS c, (SELECT count(*) FROM coverage) AS v, (SELECT length(value) FROM course_settings WHERE key = '~curriculum') AS h",
+        `SELECT (SELECT max(updated_at) || ':' || count(*) FROM sections) AS s, (SELECT count(*) FROM chapters) AS c, (SELECT count(*) FROM coverage) AS v, (SELECT length(value) || ':' || coalesce(json_extract(value, '$."~version"'), '') FROM course_settings WHERE key = '~curriculum') AS h`,
       ),
     );
     if (this.planCache?.key !== key) this.planCache = { key, plan: readModel(this.records) };

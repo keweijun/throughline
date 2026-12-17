@@ -2,6 +2,7 @@
 // convert.ts writes every document through `write` and verifies every one through `read`, which must give back the
 // original JSON.
 
+import { createHash } from 'node:crypto';
 import { deflateSync, inflateSync } from 'node:zlib';
 import type { Db, Value } from '../platform/db';
 import { type Doc, type FieldSpec, bool, derived, external, int, join, json, real, same, split, text } from '../db/record';
@@ -112,13 +113,17 @@ const PLAN_LISTS = ['chapters', 'route', 'concepts', 'coverage'];
 
 const curriculum: Mapping = {
   namespaces: ['curriculum'],
-  write(w, _ns, key, value) {
+  write(w, _ns, key, value, all) {
     const doc = isDoc(value) && key === 'model' ? value : null;
     if (!doc || !PLAN_LISTS.every((field) => !(field in doc) || Array.isArray(doc[field]))) {
       w.insert('legacy_documents', { namespace: 'curriculum', key, value: JSON.stringify(value) });
       return;
     }
     const now = Date.now() / 1000;
+    // A section keeps its updated_at when nothing of it changed (Records.put passes the stamps it had), so the live copy
+    // sends only the sections a plan write changed.
+    const stamps = all.get('~sections') as Map<string, { fingerprint: string; updated_at: number }> | undefined;
+    const fingerprints = sectionFingerprints(doc);
     const chapters = (doc.chapters as unknown[] | undefined) ?? [];
     const route = (doc.route as unknown[] | undefined) ?? [];
     const concepts = (doc.concepts as unknown[] | undefined) ?? [];
@@ -141,6 +146,7 @@ const curriculum: Mapping = {
       }
       const { columns, data } = split(kept, SECTION);
       const routeIndex = route.indexOf(id);
+      const stamp = stamps?.get(id);
       w.insert('sections', {
         ...columns,
         id,
@@ -148,7 +154,7 @@ const curriculum: Mapping = {
         position,
         chapter_id: chapterOf.get(id) ?? null,
         route_position: routeIndex >= 0 ? routeIndex : null,
-        updated_at: now,
+        updated_at: stamp && stamp.fingerprint === fingerprints.get(id) ? stamp.updated_at : now,
         data,
       });
       w.insert('section_plans', { section_id: id, data: JSON.stringify(plan) });
@@ -172,7 +178,8 @@ const curriculum: Mapping = {
       w.insert('coverage', { position, ...columns, data });
     });
     // The plan document's key order, its route (which may name ids no section has) and any other fields it holds.
-    const head: Doc = { '~keys': Object.keys(doc), '~route': route };
+    // "~version" changes whenever the plan does, which Course.plan's cache notices.
+    const head: Doc = { '~keys': Object.keys(doc), '~route': route, '~version': createHash('sha256').update(JSON.stringify(doc)).digest('hex').slice(0, 16) };
     for (const [field, v] of Object.entries(doc)) if (!PLAN_LISTS.includes(field)) head[field] = v;
     w.insert('course_settings', { key: '~curriculum', value: JSON.stringify(head) });
   },
@@ -184,6 +191,24 @@ const curriculum: Mapping = {
     return out;
   },
 };
+
+/** What each section of a plan document is, as one string per section id: its own fields, where it stands (position,
+ * chapter, route) and the coverage entries mapping it. A section whose string is unchanged by a write keeps updated_at. */
+export function sectionFingerprints(doc: Doc): Map<string, string> {
+  const chapters = Array.isArray(doc.chapters) ? doc.chapters : [];
+  const route = Array.isArray(doc.route) ? doc.route : [];
+  const coverage = Array.isArray(doc.coverage) ? doc.coverage : [];
+  const chapterOf = new Map<string, unknown>();
+  for (const chapter of chapters)
+    if (isDoc(chapter) && Array.isArray(chapter.concept_ids)) for (const id of chapter.concept_ids) if (!chapterOf.has(id)) chapterOf.set(id, chapter.id);
+  const out = new Map<string, string>();
+  (Array.isArray(doc.concepts) ? doc.concepts : []).forEach((concept, position) => {
+    const id = isDoc(concept) && typeof concept.id === 'string' ? concept.id : `~${position}`;
+    const mapped = coverage.filter((e) => isDoc(e) && Array.isArray(e.concept_ids) && e.concept_ids.includes(id));
+    out.set(id, JSON.stringify([concept, position, chapterOf.get(id) ?? null, route.indexOf(id), mapped]));
+  });
+  return out;
+}
 
 /** One section as the old plan stored it: what `curriculum.context` and prompts read. */
 export function readSection(row: Row, plan: Doc, refs: Row[], exercises: Row[]): Doc {

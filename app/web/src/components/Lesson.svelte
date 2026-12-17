@@ -1,0 +1,257 @@
+<script lang="ts">
+  import { locale, t, diagnostic } from '../lib/i18n.svelte';
+  import { onMount } from 'svelte';
+  import { afterPaint, course as app, type Turn } from '../lib/course.svelte';
+  import { markdown } from '../lib/markdown';
+  import { fold } from '../lib/motion';
+  import { scrollStage, stageHeight, stageOffset, stageScroll } from '../lib/stage';
+  import { scrollBehavior } from '../lib/motion';
+  import TurnControls from './TurnControls.svelte';
+  import CheckQuestion from './CheckQuestion.svelte';
+
+  // Today's lesson turn (web/src/components/Lesson.svelte) over the live copy. Its text is a body: loaded with the
+  // section, streamed in while it runs. Passage notes, suggested memory and changes, hints and earlier attempts come
+  // with their lanes.
+  let { turn }: { turn: Turn } = $props();
+
+  // A text already here (a section opened again) is typeset after the page's first frame, so opening stays quick.
+  let painted = $state(false);
+  onMount(() => void afterPaint().then(() => (painted = true)));
+  const text = $derived(painted ? app.texts.get(turn.id) : undefined);
+  $effect(() => {
+    if (painted && text === undefined) app.ensureText(turn.id);
+  });
+  const lessons = $derived(app.lessons(turn.section_id));
+  // A stepped lesson (ADR 0009) counts once among the section's lessons, however many steps it has.
+  const step = $derived(app.stepOf(turn.id));
+  const units = $derived([...new Set(lessons.map((l) => app.stepOf(l.id)?.lesson.id ?? l.id))]);
+  const number = $derived(units.indexOf(step?.lesson.id ?? turn.id) + 1);
+  const planned = $derived(step ? step.lesson.steps.slice(step.number) : []);
+  // The teacher plans the steps in the first step's reply; until it ends, the lesson holds one placeholder step named
+  // after the section, so the first step is not given a count or a title that would change under the learner.
+  const unplanned = $derived(!!step && step.number === 1 && step.lesson.steps.length === 1 && turn.status === 'running');
+  const position = $derived(
+    !step ? '' : unplanned ? t('Step {number}', { number: 1 }) : t('Step {number} of {total}', { number: step.number, total: step.lesson.steps.length }),
+  );
+  // A section's lesson goes on only at the learner's position; a section they are previewing shows it read-only. A
+  // lesson a New lesson replaced (ADR 0023) is kept only to read.
+  const replaced = $derived(app.replaced(turn));
+  const here = $derived(!replaced && !turn.chapter_id && turn.section_id === app.currentId);
+  // Continue is offered under the latest step once it is complete and the plan has steps left.
+  const continues = $derived(here && !!step && turn.status === 'completed' && planned.length > 0 && !planned.some((s) => s.turn_id));
+  let continuing = $state(false);
+  // A check stays answerable until the next step starts; continuing without answering leaves it unanswered.
+  const entry = $derived(step ? step.lesson.steps[step.number - 1] : null);
+  const question = $derived(entry?.has_check ? app.check(entry.lesson_id, entry.position) : undefined);
+  const check = $derived(
+    question && turn.status === 'completed' && (entry!.answer || (!replaced && !planned.some((s) => s.turn_id))) ? question : null,
+  );
+
+  // Continuing folds away what closes this step (the plan and Continue, an unanswered check), then brings the next
+  // step up to where the reading starts.
+  let revealing = false;
+
+  async function next() {
+    if (!step || continuing || !continues || app.runningLesson) return;
+    continuing = revealing = true;
+    if (!(await app.continueLesson(step.lesson.id))) revealing = false;
+    continuing = false;
+  }
+
+  function reveal() {
+    if (!revealing || !step) return;
+    revealing = false;
+    const id = step.lesson.steps[step.number]?.turn_id;
+    const element = id ? document.getElementById(`turn-${id}`) : null;
+    if (!element) return;
+    // Scrolled no further than the page goes, and only down: a step already near the top of the view stays put.
+    const top = stageOffset(element.getBoundingClientRect().top) - parseFloat(getComputedStyle(element).scrollMarginTop || '0');
+    if (top - stageScroll() < stageHeight() / 3) return;
+    scrollStage(top, scrollBehavior());
+  }
+</script>
+
+<section
+  class="lesson"
+  class:step={!!step}
+  id="turn-{turn.id}"
+  data-turn-id={turn.id}
+  data-streaming={turn.status === 'running' ? '' : undefined}
+  aria-label={step ? position : units.length > 1 ? t('Lesson {number}', { number }) : t('Lesson')}
+>
+  <div class="meta">
+    {#if units.length > 1}<span class="number">{t('Lesson {number}', { number })}</span>{/if}
+    {#if step}
+      {#if !unplanned}
+        <span class="steps" aria-hidden="true">
+          {#each step.lesson.steps as _, index}
+            <i class:filled={index < step.number}></i>
+          {/each}
+        </span>
+      {/if}
+      <span class="number step-position">{position}</span>
+      {#if !unplanned}<span class="step-title">{step.lesson.steps[step.number - 1].title}</span>{/if}
+      {#if step.lesson.steps[step.number - 1].added}<span class="chip chip-accent">{t("Added step")}</span>{/if}
+    {/if}
+    <TurnControls {turn} controls={here || turn.status === 'running'} />
+  </div>
+
+  {#if turn.error && turn.status !== 'completed'}
+    <p class="error error-message">{diagnostic(turn.error)}</p>
+  {/if}
+
+  {#if text}
+    <div
+      class="prose lesson-body"
+      use:markdown={{ passage: true, language: locale.language, text, streaming: turn.status === 'running' }}
+    ></div>
+  {:else if turn.status === 'running'}
+    <p class="waiting">{t("The teacher is reading the goal and sources. Text appears here as it is written.")}</p>
+  {:else if text === undefined}
+    <p class="waiting opening-line" aria-busy="true"></p>
+  {/if}
+
+  {#if check && step && entry}
+    <div class="check-slot" out:fold>
+      <CheckQuestion lessonId={step.lesson.id} turnId={turn.id} {check} answer={entry.answer ?? undefined} more={planned.length > 0} oncorrect={next} />
+    </div>
+  {/if}
+
+  {#if continues}
+    <div class="next" role="group" aria-label={t("Next step")} out:fold onoutroend={reveal}>
+      <ol class="plan" start={step!.number + 1}>
+        {#each planned as item}
+          <li>{item.title}{#if item.added} <span class="chip chip-accent">{t("Added step")}</span>{/if}</li>
+        {/each}
+      </ol>
+      <div class="row">
+        <button id="continue-step" class="btn btn-primary" data-action="continue-lesson" onclick={next} disabled={continuing || !!app.runningLesson}>{t("Continue")}</button>
+        {#if app.runningLesson}<span class="hint">{t("Another lesson is being written. Stop it first.")}</span>{/if}
+      </div>
+    </div>
+  {/if}
+</section>
+
+<style>
+  .lesson {
+    animation: enter-rise var(--settle) var(--ease-out);
+    position: relative;
+    scroll-margin-top: 1rem;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    /* As tall as the Stop button, so the text does not move up when the step finishes and the button goes. */
+    min-height: var(--control-small);
+    margin-bottom: 0.75rem;
+    font-size: var(--step--1);
+    color: var(--pencil);
+  }
+
+  .meta:not(:has(> *:not(:empty))) {
+    display: none;
+  }
+
+  .number {
+    font-weight: 600;
+  }
+
+  .step-position {
+    color: var(--accent);
+    font-weight: 650;
+  }
+
+  .steps {
+    display: flex;
+    width: 4rem;
+    gap: 3px;
+  }
+
+  .steps i {
+    height: 5px;
+    flex: 1;
+    background: var(--rule);
+    border-radius: 2px;
+  }
+
+  .steps .filled {
+    background: var(--accent);
+  }
+
+  .step-title {
+    animation: enter-fade var(--settle) var(--ease-out);
+    color: var(--ink-soft);
+  }
+
+  /* Holds the check's own margin inside it, so folding it away starts from the height it has. */
+  .check-slot {
+    display: flow-root;
+  }
+
+  /* The steps still to come on the left, Continue at the bottom right, where the eye ends up after reading them. */
+  .next {
+    animation: enter-rise var(--settle) var(--ease-out);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    margin-top: 1.75rem;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--sheet);
+    font-size: var(--step-0);
+  }
+
+  .plan {
+    flex: 1 1 18rem;
+    margin: 0;
+    padding-left: 1.4rem;
+    color: var(--ink-soft);
+  }
+
+  .plan li:first-child {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .next .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-left: auto;
+  }
+
+  .next .hint {
+    font-size: var(--step--1);
+    color: var(--pencil);
+  }
+
+  .error {
+    margin-bottom: 1rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: var(--radius);
+    background: var(--danger-wash);
+  }
+
+  /* Set like the lesson's first line, which takes its place: the step does not change height when the text starts. */
+  .waiting {
+    animation: enter-fade var(--settle) var(--ease-out);
+    font-family: var(--serif);
+    font-style: italic;
+    color: var(--pencil);
+    font-size: var(--reading);
+    line-height: 1.72;
+  }
+
+  /* The first words fade in where the waiting line was rather than replacing it at once. */
+  .lesson-body {
+    animation: enter-fade var(--settle) var(--ease-out);
+  }
+
+</style>

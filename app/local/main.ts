@@ -2,10 +2,13 @@
 //
 //   bun local/main.ts convert <folder> [--dry-run]
 //   bun local/main.ts serve <folder>... [--port 8641] [--library <folder>] [--model <id>] [--tier <id>] [--fake-model]
+//   bun local/main.ts serve --copy-of <course folder> --into <new folder> [...]
 //
-// `serve` converts any folder still in the old format first (backing up the old file), then serves it.
+// `serve` converts any folder still in the old format first (backing up the old file), then serves it. `--copy-of`
+// first copies a course (its database and sources, without the running app's lock file) into a new folder and serves
+// the copy, so a learner's live course is only read, never opened by this app.
 
-import { existsSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { convert, needsConversion } from '../core/convert/convert';
 import { CourseServer } from '../core/server/server';
@@ -39,7 +42,18 @@ async function main() {
     const model = flag(args, '--model');
     const tier = flag(args, '--tier');
     const fake = args.includes('--fake-model');
+    const copyOf = flag(args, '--copy-of');
+    const into = flag(args, '--into');
     const folders = args.filter((a) => !a.startsWith('--'));
+    if (copyOf) {
+      if (!into) throw new Error('--copy-of needs --into <new folder>');
+      if (existsSync(into)) throw new Error(`${into} already exists; name a new folder`);
+      mkdirSync(into, { recursive: true });
+      for (const name of ['course.sqlite3', 'course.sqlite3-wal']) if (existsSync(join(copyOf, name))) copyFileSync(join(copyOf, name), join(into, name));
+      if (existsSync(join(copyOf, 'sources'))) cpSync(join(copyOf, 'sources'), join(into, 'sources'), { recursive: true });
+      console.log(`Copied ${copyOf} to ${into}`);
+      folders.push(into);
+    }
     for (const folder of folders) {
       if (existsSync(join(folder, 'course.sqlite3')) && needsConversion(join(folder, 'course.sqlite3'))) {
         console.log(`Converting ${folder}`);

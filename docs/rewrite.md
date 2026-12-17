@@ -138,6 +138,21 @@ Changed from the Python app: `throughline courses` and the library listing no lo
 (Python's `course.status` ran the migration); an old course reports `convert: "needed"` and `needs_review: 0` until it
 is first opened, since counting coverage needs the converted tables.
 
+## The host, `open` and `stop` (lane D)
+
+`throughline open [course] [--port 8765] [--no-browser]` (`local/open.ts`) reuses the host recorded in
+`<library>/.throughline/host.json` if it answers `/api/health` with its pid and gives the current key a sign-in code,
+else starts one: this same program run detached as `throughline host --port N --record` (hidden from `--help`;
+`selfCommand()` is the compiled binary or `bun local/cli.ts`), retried on a free port. `open <course>` asks the host to
+open it (converting it first), then prints the address with a one-time sign-in code. `stop` asks for `/api/shutdown`; a
+host that turns the key away is ended by pid. `local/host.ts` is the host's guard, as the Python app's: loopback
+Host and Origin, `Sec-Fetch-Site`, bounded bodies (1 MiB JSON; larger for package, file and image uploads), and the
+host key (`.throughline/host.key`, user-only) in `X-Throughline-Key` or the HttpOnly sign-in cookie
+`throughline-<port>` that `/?code=` sets. `startServer({host})` mounts it on an outer app (Hono applies middleware only
+to routes added after it); without `host` (tests, `bun local/main.ts serve`) nothing is guarded. The host logs to
+`.throughline/host.log` (2 MiB × 3) and `host-output.log`. CI builds the page before `bun test`, since the open/stop
+test starts a real host.
+
 ## Browser tests
 
 The Python app's Playwright specs in `web/tests/` run unchanged against the new app:

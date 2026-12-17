@@ -3,6 +3,8 @@
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { open, solved } from '../lib/format';
+  import { contextMenu } from '../lib/menu.svelte';
+  import { sectionMenu } from '../lib/menus';
   import CodexLink from './CodexLink.svelte';
   import ChapterBuild from './ChapterBuild.svelte';
   import ChapterSheet from './ChapterSheet.svelte';
@@ -116,7 +118,7 @@
         <ol class="sections">
           {#each rows as row (row.id)}
             <li>
-              <button class="open card" onclick={() => app.view(row.id)}>
+              <button class="open card" onclick={() => app.view(row.id)} use:contextMenu={() => sectionMenu(row.id)}>
                 <span class="title">{row.title}</span>
                 <span class="meta">
                   <span class="chip chip-{row.state.tone}">{row.state.label}</span>

@@ -2,6 +2,12 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.75.0
+
+- **Right-click for what you can do with something.** Right-click a section in the route to open it, bookmark it, add a note, start a new lesson, drill it or ask Studio about it, without going to it first. A chapter offers its page, building it, a drill and Studio. A course card, a Studio chat (which you can now rename and archive), an exercise, a note, a question, a key point, a mistake, a sheet's heading and a page of a PDF each have their own menu too.
+- **Selected text has a right-click menu.** It offers Ask, Highlight, Add note and Copy; right-click one of your highlights to add a note to it or remove it. Text you are reading with nothing selected keeps your browser's own menu.
+- **Every menu item has an icon**, the same one for the same action wherever it appears. The ⋯ menus on course cards and exercises are the same menu, and the Menu key or Shift+F10 opens a menu from the keyboard.
+
 ## 0.74.0
 
 - **A new look.** Throughline has been redesigned from end to end. A narrow navy rail on the left is the app itself: All courses, Help and Settings. Click the logo to widen it and see your courses. Along the top, the course bar holds the course's name, Studio · Learn · Review and Search.

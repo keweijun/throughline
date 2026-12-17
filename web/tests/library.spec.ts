@@ -60,17 +60,13 @@ test('Codex actions copy their request, and an open course links to Studio with 
   const { errors } = await course('library_browser_fixture');
 
   // Add files waits in the card's menu, with what else is rarely needed.
-  await page.locator('.courses > li').filter({ hasText: 'Quantum' }).getByRole('button', { name: /^More actions for/ }).click();
-  const link = page.locator('.courses > li').filter({ hasText: 'Quantum' }).getByRole('link', { name: 'Add files in Codex' });
-  await page.getByRole('menu').evaluate((menu) => Promise.all(menu.getAnimations().map((animation) => animation.finished)));  // the menu grows into place
-  const width = (await link.boundingBox())?.width;
-  await link.click();
+  const card = page.locator('.courses > li').filter({ hasText: 'Quantum' });
+  await card.getByRole('button', { name: /^More actions for/ }).click();
+  await page.getByRole('menu', { name: /^More actions for/ }).getByRole('menuitem', { name: 'Add files in Codex' }).click();
   expect(await page.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual(['$throughline add these files to the course quantum-v1:']);
-  // The link itself says the request was copied, in place of its label and without changing its width.
-  const copied = page.locator('.courses > li').filter({ hasText: 'Quantum' }).locator('a.codex-link.copied');
-  await expect(copied).toHaveAttribute('title', /any Codex chat/);
-  await expect(copied.getByRole('status')).toHaveText('Request copied');
-  expect((await copied.boundingBox())?.width).toBe(width);
+  // The card says the request was copied, in case Codex did not open.
+  await expect(card.locator('p.copied')).toContainText('Request copied');
+  await expect(page.getByRole('menu')).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });
@@ -96,7 +92,7 @@ test('course actions open Codex with a $throughline request, and new courses app
   const library = await (await page.request.get(base + '/api/library')).json();
   const quantum = page.locator('.courses > li').filter({ hasText: 'Quantum' });
   await quantum.getByRole('button', { name: /^More actions for/ }).click();
-  const add = new URL(await quantum.getByRole('link', { name: 'Add files in Codex' }).getAttribute('href') ?? '');
+  const add = new URL(await page.getByRole('menuitem', { name: 'Add files in Codex' }).getAttribute('href') ?? '');
   expect(add.protocol).toBe('codex:');
   expect(add.searchParams.get('path')).toBe(library.root);
   expect(add.searchParams.get('prompt')).toBe('$throughline add these files to the course quantum-v1: ');

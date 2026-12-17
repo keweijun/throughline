@@ -37,7 +37,7 @@
   });
 </script>
 
-<section class="key-points" class:in-sheet={section} aria-label={section ? concept?.title : t("Key points")}>
+<section class="key-points card" class:in-sheet={section} aria-label={section ? concept?.title : t("Key points")}>
   {#if section}
     <h3><button class="link" onclick={() => app.view(value.concept_id)}>{concept?.title ?? value.concept_id}</button></h3>
   {:else}
@@ -84,9 +84,6 @@
     display: grid;
     gap: 0.75rem;
     padding: 1.1rem 1.3rem 1.25rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    background: var(--raised);
   }
 
   .key-points.in-sheet {

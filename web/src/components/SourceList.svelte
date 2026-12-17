@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { ArrowLeft, Pencil } from 'lucide';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import type { Ref } from '../lib/types';
@@ -63,10 +65,10 @@
     </header>
   {/if}
   {#if app.source && !page}
-    <button class="btn btn-quiet btn-small btn-flush back" onclick={() => (app.sourceList = false)}>← {t("Back to {title}", { title: app.source.title })}</button>
+    <button class="btn btn-quiet btn-small btn-flush back" onclick={() => (app.sourceList = false)}><Icon icon={ArrowLeft} size={16} /> {t("Back to {title}", { title: app.source.title })}</button>
   {/if}
   {#if !entries.length}
-    <p class="muted">{t("No documents are registered in this course yet. Add files in Studio.")}</p>
+    <p class="panel-empty">{t("No documents are registered in this course yet. Add files in Studio.")}</p>
   {/if}
   {#each [
     { title: t("Used in this section"), items: here },
@@ -78,7 +80,7 @@
       <ul>
         {#each group.items as entry (entry.id)}
           <li>
-            <button class="open" disabled={!entry.target} aria-current={app.source?.source_id === entry.id ? 'true' : undefined} onclick={() => entry.target && app.openSource(entry.target)}>
+            <button class="open card" disabled={!entry.target} aria-current={app.source?.source_id === entry.id ? 'true' : undefined} onclick={() => entry.target && app.openSource(entry.target)}>
               <span class="name">{entry.name}</span>
               <span class="meta">
                 <span class="kind">{entry.kind}</span>
@@ -99,7 +101,7 @@
                 {:else}
                   <span>{t("Not used on the route")}</span>
                 {/if}
-                {#if entry.notes}<span class="mine">✎ {entry.notes}</span>{/if}
+                {#if entry.notes}<span class="mine"><Icon icon={Pencil} size={12} /> {entry.notes}</span>{/if}
               </span>
             </button>
           </li>
@@ -128,11 +130,6 @@
     justify-self: start;
   }
 
-  .muted {
-    font-size: var(--step--1);
-    color: var(--pencil);
-  }
-
   ul {
     display: grid;
     gap: 0.4rem;
@@ -146,16 +143,6 @@
     gap: 0.2rem;
     width: 100%;
     padding: 0.55rem 0.7rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    background: var(--raised);
-    color: var(--ink);
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .open:hover:not(:disabled) {
-    border-color: var(--accent);
   }
 
   /* The document open in the reader beside the list. */

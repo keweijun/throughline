@@ -1,12 +1,13 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { Pencil, QuestionMark } from 'lucide';
   import { locale, t, diagnostic } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
   import { markdown, RENDERED } from '../lib/markdown';
   import { mark, clear, annotationPassage } from '../lib/highlight';
-  import { lessonStatus } from '../lib/format';
   import { fold } from '../lib/motion';
   import { scrollStage, stageHeight, stageOffset, stageScroll } from '../lib/stage';
-  import { prefersReducedMotion } from 'svelte/motion';
+  import { scrollBehavior } from '../lib/motion';
   import type { Turn } from '../lib/types';
   import TurnControls from './TurnControls.svelte';
   import CheckQuestion from './CheckQuestion.svelte';
@@ -17,7 +18,6 @@
   let { turn }: { turn: Turn } = $props();
 
   let body: HTMLElement | undefined = $state();
-  const status = $derived(lessonStatus[turn.status]);
   const lessons = $derived(app.lessons(turn.concept_id));
   // A stepped lesson (ADR 0009) counts once among the section's lessons, however many steps it has.
   const step = $derived(app.stepOf(turn.id));
@@ -66,7 +66,7 @@
     // Scrolled no further than the page goes, and only down: a step already near the top of the view stays put.
     const top = stageOffset(element.getBoundingClientRect().top) - parseFloat(getComputedStyle(element).scrollMarginTop || '0');
     if (top - stageScroll() < stageHeight() / 3) return;
-    scrollStage(top, prefersReducedMotion.current ? 'instant' : 'smooth');
+    scrollStage(top, scrollBehavior());
   }
   const asked = $derived(
     (app.state?.questions ?? []).filter((q) => q.selection && (q.selected_turn_id ?? q.main_turn_id) === turn.id),
@@ -135,22 +135,22 @@
     {#if turn.id.startsWith('recap:')}<span class="number">{t("Chapter recap")}</span>
     {:else if units.length > 1}<span class="number">{t('Lesson {number}', { number })}</span>{/if}
     {#if step}
+      {#if !unplanned}
+        <span class="steps" aria-hidden="true">
+          {#each step.lesson.steps as _, index}
+            <i class:filled={index < step.number}></i>
+          {/each}
+        </span>
+      {/if}
       <span class="number step-position">{position}</span>
       {#if !unplanned}<span class="step-title">{step.lesson.steps[step.number - 1].title}</span>{/if}
       {#if step.lesson.steps[step.number - 1].added}<span class="chip chip-accent">{t("Added step")}</span>{/if}
     {/if}
-    {#if turn.status === 'running'}
-      <span class="chip"><span class="live-dot"></span>{t(status.label)}</span>
-    {:else if turn.status !== 'completed'}
-      <span class="chip chip-{status.tone}">{t(status.label)}</span>
-    {/if}
-    {#if here || turn.status === 'running'}
-      <TurnControls {turn} pauseLabel={t("Pause")} regenerateLabel={step ? t("Regenerate step") : t("Regenerate lesson")} />
-    {/if}
+    <TurnControls {turn} controls={here || turn.status === 'running'} regenerateLabel={step ? t("Regenerate step") : t("Regenerate lesson")} />
   </div>
 
   {#if turn.error && turn.status !== 'completed'}
-    <p class="error">{diagnostic(turn.error)}</p>
+    <p class="error error-message">{diagnostic(turn.error)}</p>
   {/if}
 
   {#if turn.text}
@@ -160,14 +160,14 @@
           {#if row.notes.length}
             <div class="marker">
               <button
-                class="note mine"
+                class="note passage-mark mine"
                 onclick={() => app.showAnnotation(row.notes[0])}
                 aria-label={t("Open your note on this passage")}
                 aria-describedby="peek-notes-{turn.id}-{r}"
               >
-                <span aria-hidden="true">✎</span>{#if row.notes.length > 1}<sup>{row.notes.length}</sup>{/if}
+                <Icon icon={Pencil} size={12} />{#if row.notes.length > 1}<sup>{row.notes.length}</sup>{/if}
               </button>
-              <div class="peek" role="tooltip" id="peek-notes-{turn.id}-{r}">
+              <div class="peek popover" role="tooltip" id="peek-notes-{turn.id}-{r}">
                 <p class="peek-title">{row.notes.length > 1 ? t('{count} notes on this passage', { count: row.notes.length }) : t("Your note on this passage")}</p>
                 {#each row.notes as id (id)}<p class="peek-text">{noteText(id)}</p>{/each}
               </div>
@@ -176,14 +176,14 @@
           {#if row.questions.length}
             <div class="marker">
               <button
-                class="note"
+                class="note passage-mark"
                 onclick={() => openThread(row.questions[0])}
                 aria-label={t("Open your question about this passage")}
                 aria-describedby="peek-questions-{turn.id}-{r}"
               >
-                <span aria-hidden="true">?</span>{#if row.questions.length > 1}<sup>{row.questions.length}</sup>{/if}
+                <Icon icon={QuestionMark} size={16} />{#if row.questions.length > 1}<sup>{row.questions.length}</sup>{/if}
               </button>
-              <div class="peek" role="tooltip" id="peek-questions-{turn.id}-{r}">
+              <div class="peek popover" role="tooltip" id="peek-questions-{turn.id}-{r}">
                 <p class="peek-title">{row.questions.length > 1 ? t('{count} questions about this passage', { count: row.questions.length }) : t('Your question about this passage')}</p>
                 {#each row.questions as id (id)}<p class="peek-text">{questionText(id)}</p>{/each}
               </div>
@@ -227,7 +227,7 @@
       </ol>
       <div class="row">
         <button id="continue-step" class="btn btn-primary" onclick={next} disabled={continuing || !!app.runningLesson}>{t("Continue")}</button>
-        {#if app.runningLesson}<span class="hint">{t("Another lesson is being written. Pause it first.")}</span>{/if}
+        {#if app.runningLesson}<span class="hint">{t("Another lesson is being written. Stop it first.")}</span>{/if}
       </div>
     </div>
   {/if}
@@ -277,24 +277,20 @@
     width: max-content;
     max-width: 20rem;
     padding: 0.55rem 0.7rem;
-    border: 1px solid var(--rule-strong);
-    border-radius: var(--radius);
-    background: var(--raised);
-    box-shadow: var(--shadow);
     font-family: var(--sans);
     font-size: var(--step--1);
     text-align: left;
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition: opacity var(--quick) ease, visibility 0s linear var(--quick);
+    transition: opacity var(--quick) var(--ease-out), visibility 0s linear var(--quick);
   }
 
   .marker:hover .peek,
   .marker:has(:focus-visible) .peek {
     opacity: 1;
     visibility: visible;
-    transition: opacity var(--quick) ease 0.25s, visibility 0s linear 0.25s;
+    transition: opacity var(--quick) var(--ease-out) var(--move), visibility 0s linear var(--move);
   }
 
   .peek-title {
@@ -320,31 +316,16 @@
 
   .note {
     position: relative;
-    display: grid;
-    place-items: center;
-    width: 1.6rem;
-    height: 1.6rem;
+    width: var(--control-mini);
+    height: var(--control-mini);
     padding: 0;
-    border: 1px solid #c9a82b;
-    border-radius: 50% 50% 50% 4px;
-    background: var(--marker);
-    color: #2a2208;
-    font-family: var(--sans);
-    font-size: 0.8rem;
-    font-weight: 700;
     cursor: pointer;
     transition: transform var(--quick) var(--ease-out);
   }
 
-  .note.mine {
-    border-color: var(--mine);
-    background: var(--mine-wash);
-    color: var(--ink);
-  }
-
   .note:hover,
   .note:focus-visible {
-    transform: scale(1.12) rotate(-6deg);
+    transform: scale(1.05);
   }
 
   .note sup {
@@ -352,7 +333,7 @@
     top: -0.45rem;
     right: -0.45rem;
     min-width: 1rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--accent);
     color: var(--on-accent);
     font-size: 0.62rem;
@@ -368,7 +349,6 @@
     .note {
       width: 1.3rem;
       height: 1.3rem;
-      font-size: 0.7rem;
     }
   }
 
@@ -377,8 +357,8 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.6rem;
-    /* As tall as the Pause button, so the text does not move up when the step finishes and the button goes. */
-    min-height: 1.85rem;
+    /* As tall as the Stop button, so the text does not move up when the step finishes and the button goes. */
+    min-height: var(--control-small);
     margin-bottom: 0.75rem;
     font-size: var(--step--1);
     color: var(--pencil);
@@ -392,8 +372,30 @@
     font-weight: 600;
   }
 
+  .step-position {
+    color: var(--accent);
+    font-weight: 650;
+  }
+
+  .steps {
+    display: flex;
+    width: 4rem;
+    gap: 3px;
+  }
+
+  .steps i {
+    height: 5px;
+    flex: 1;
+    background: var(--rule);
+    border-radius: 2px;
+  }
+
+  .steps .filled {
+    background: var(--accent);
+  }
+
   .step-title {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     color: var(--ink-soft);
   }
 
@@ -444,18 +446,15 @@
   }
 
   .error {
-    animation: enter-rise var(--settle) var(--ease-out);
     margin-bottom: 1rem;
     padding: 0.6rem 0.8rem;
     border-radius: var(--radius);
     background: var(--danger-wash);
-    color: var(--danger);
-    font-size: var(--step-0);
   }
 
   /* Set like the lesson's first line, which takes its place: the step does not change height when the text starts. */
   .waiting {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     font-family: var(--serif);
     font-style: italic;
     color: var(--pencil);
@@ -465,7 +464,7 @@
 
   /* The first words fade in where the waiting line was rather than replacing it at once. */
   .lesson-body {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
   }
 
   .attempts {

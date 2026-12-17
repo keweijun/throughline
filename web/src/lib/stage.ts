@@ -1,3 +1,5 @@
+import { scrollBehavior } from './motion';
+
 /**
  * The reading column scrolls inside the stage rather than the window, so its scrollbar sits beside the side panel
  * instead of past it. Offsets here are measured in the stage's content, like `window.scrollY` was for the page.
@@ -44,6 +46,6 @@ export function scrollStageByKey(event: KeyboardEvent) {
   };
   if (!(event.key in by)) return false;
   event.preventDefault();
-  el.scrollBy({ top: by[event.key], behavior: event.key.startsWith('Arrow') ? 'instant' : 'smooth' });
+  el.scrollBy({ top: by[event.key], behavior: event.key.startsWith('Arrow') ? 'instant' : scrollBehavior() });
   return true;
 }

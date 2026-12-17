@@ -116,14 +116,14 @@
     overflow-y: auto;
     scrollbar-width: none;
     border: 1px solid var(--rule);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--sheet);
     box-shadow: 0 1px 3px var(--shadow-near);
     pointer-events: auto;
     animation: capsule-in var(--settle) var(--ease-out);
     transition:
-      border-color var(--quick) ease,
-      box-shadow var(--quick) ease;
+      border-color var(--quick) var(--ease-out),
+      box-shadow var(--quick) var(--ease-out);
   }
 
   .mini:hover {
@@ -184,9 +184,9 @@
     bottom: 0;
     left: calc(50% - 0.925rem);
     width: 1.85rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--route-tray);
-    animation: capsule-fill var(--settle) ease;
+    animation: capsule-fill var(--settle) var(--ease-out);
   }
 
   .chapter + .chapter:has(> .tray)::after {

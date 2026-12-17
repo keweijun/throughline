@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { CalendarDays, GraduationCap, Info, Palette, X } from 'lucide';
   import { tick } from 'svelte';
   import { t, locale, type Language, type MessageKey } from '../lib/i18n.svelte';
   import { api } from '../lib/api';
@@ -32,6 +34,16 @@
   let launcher = $state<LauncherStatus | null>(null);
   let updateError = $state('');
   let checking = $state(false);
+  let palette = $state(document.documentElement.dataset.palette ?? 'navy');
+  function choosePalette(value: string) {
+    palette = value;
+    document.documentElement.dataset.palette = value;
+    try {
+      localStorage.setItem('palette', value);
+    } catch {
+      // Keep the selection for this visit.
+    }
+  }
   let theme = $state<Theme>((document.documentElement.dataset.theme as Theme | undefined) ?? 'system');
   let reading = $state<Reading>((document.documentElement.dataset.reading as Reading | undefined) ?? 'default');
   const READING: { id: Reading; label: MessageKey }[] = [
@@ -254,19 +266,7 @@
 {#snippet icon(id: Pane)}
   <!-- One 24-unit grid and one stroke weight, so the four read as a set. -->
   <span class="glyph" aria-hidden="true">
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      {#if id === 'teacher'}
-        <path d="M12 4.5 2.5 9 12 13.5 21.5 9zM6.5 11.2v4.4c1.6 1.6 3.4 2.4 5.5 2.4s3.9-.8 5.5-2.4v-4.4M21.5 9v5.5" />
-      {:else if id === 'activity'}
-        <rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 9.5h17M8 3v4M16 3v4" />
-        <rect x="7" y="12.5" width="3" height="3" rx=".6" fill="currentColor" stroke="none" /><rect x="11.5" y="12.5" width="3" height="3" rx=".6" fill="currentColor" stroke="none" opacity=".45" />
-      {:else if id === 'about'}
-        <circle cx="12" cy="12" r="8.5" /><path d="M12 11v5.2" /><circle cx="12" cy="7.9" r="1.1" fill="currentColor" stroke="none" />
-      {:else}
-        <path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.1 0 1.8-.7 1.8-1.6 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.7 1.8-1.7h2.2a4.2 4.2 0 0 0 4.2-4.2c0-3.8-4-6.9-9-6.9z" />
-        <circle cx="7.6" cy="11.4" r="1.1" fill="currentColor" stroke="none" /><circle cx="9.9" cy="7.7" r="1.1" fill="currentColor" stroke="none" /><circle cx="14.4" cy="7.6" r="1.1" fill="currentColor" stroke="none" />
-      {/if}
-    </svg>
+    <Icon icon={{ teacher: GraduationCap, activity: CalendarDays, about: Info, appearance: Palette }[id]} />
   </span>
 {/snippet}
 
@@ -298,8 +298,8 @@
 {/snippet}
 
 <dialog bind:this={dialog} use:lightDismiss onclose={() => (app.settingsOpen = false)} aria-labelledby="settings-title">
-  <button class="btn btn-quiet close" onclick={() => (app.settingsOpen = false)} aria-label={t("Close")}>
-    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+  <button class="btn btn-quiet btn-round dialog-close" onclick={() => (app.settingsOpen = false)} aria-label={t("Close")}>
+    <Icon icon={X} size={16} />
   </button>
 
   <!-- Four levels, each a step quieter than the one above: the dialog's name over its categories, the open
@@ -309,7 +309,7 @@
     {#each panes as item (item.id)}
       <button class="category" aria-current={pane === item.id ? 'page' : undefined} onclick={() => (pane = item.id)}>
         {@render icon(item.id)}{t(item.label)}
-        {#if item.id === 'about' && app.update?.available}<span class="tag">{t("Update")}</span>{/if}
+        {#if item.id === 'about' && app.update?.available}<span class="tag badge">{t("Update")}</span>{/if}
       </button>
     {/each}
   </nav>
@@ -333,7 +333,7 @@
               <div class="text">
                 <label class="title" for="teacher-model">{t("Model")}</label>
                 {#if !models}
-                  <p role="status">{modelsError ? `${t("Could not load models from Codex:")} ${modelsError}` : t("Loading models from Codex…")}</p>
+                  <p role="status" class:error-message={!!modelsError}>{modelsError ? `${t("Could not load models from Codex:")} ${modelsError}` : t("Loading models from Codex…")}</p>
                 {/if}
               </div>
               {#if models}
@@ -472,7 +472,7 @@
               {#if updating && !updating.failed}
                 <p role="status">{t(UPDATE_STEP[updating.step], { version: updating.to })}</p>
               {:else if updating?.failed}
-                <p role="status">{t("The update did not finish:")} {updating.failed}</p>
+                <p class="error-message" role="status">{t("The update did not finish:")} {updating.failed}</p>
               {:else if app.updated && !app.update?.available}
                 <p role="status">{t("Updated to version {version}. Your courses are as you left them.", { version: app.updated })}</p>
               {:else if app.update?.available}
@@ -490,10 +490,10 @@
                 {#if updating?.failed}
                   <CodexLink chat class="btn btn-small" prompt={t("Update https://github.com/keweijun/throughline")}>{t("Update in Codex")}</CodexLink>
                 {/if}
-                <button class="btn btn-primary btn-small" onclick={installUpdate} disabled={starting}>{t(updating?.failed ? "Try again" : "Update")}</button>
+                <button class="btn btn-primary btn-small" onclick={installUpdate} aria-busy={starting} disabled={starting}>{t(updating?.failed ? "Try again" : "Update")}</button>
               </div>
             {:else}
-              <button class="btn btn-small" onclick={checkForUpdates} disabled={checking}>{t(checking ? "Checking…" : "Check for updates")}</button>
+              <button class="btn btn-small" onclick={checkForUpdates} aria-busy={checking} disabled={checking}>{t(checking ? "Checking…" : "Check for updates")}</button>
             {/if}
             {#if updating && !updating.failed}
               <div class="progress" role="progressbar" aria-label={t("Update progress")} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(updating.progress)}>
@@ -507,7 +507,7 @@
                 <span class="title">{t("Throughline folder")}</span>
                 <p>{t("Your courses, each in its own folder.")} <code>{app.library.root}</code></p>
               </div>
-              <button class="btn btn-small" onclick={showFolder} disabled={opening}>{t("Open folder")}</button>
+              <button class="btn btn-small" onclick={showFolder} aria-busy={opening} disabled={opening}>{t("Open folder")}</button>
             </div>
           {/if}
         </div>
@@ -524,7 +524,7 @@
         <div class="label"><h4 id="group-credits">{t("Credits")}</h4></div>
         <p>{t("Made by")} <a href="https://github.com/keweijun" target="_blank" rel="noreferrer">Keweijun</a> · <a href="https://github.com/keweijun/throughline" target="_blank" rel="noreferrer">{t("Source code on GitHub")}</a> · {t("MIT License")}</p>
         <p class="note">
-          {t("Built with PDF.js, KaTeX, marked and DOMPurify, with Lucide icons, set in Source Serif 4 and IBM Plex Sans.")}
+          {t("Built with PDF.js, KaTeX, marked and DOMPurify, set in Source Serif 4 and DM Sans.")}
           <a href="https://github.com/keweijun/throughline/blob/main/THIRD_PARTY_LICENSES.md" target="_blank" rel="noreferrer">{t("Their licenses")}</a>
         </p>
       </section>
@@ -557,11 +557,23 @@
             </div>
           </div>
           <div class="setting stacked">
+            <span class="title">{t("Colour theme")}</span>
+            <div class="themes" role="radiogroup" aria-label={t("Colour theme")}>
+              {#each [['navy', 'Navy', '#1b2850', '#a9bbf3'], ['folio', 'Folio', '#153d37', '#8fd5bc'], ['plum', 'Plum', '#3f294e', '#d9b4f3']] as const as [id, label, rail, tint]}
+                <label class="theme">
+                  <input type="radio" name="palette" value={id} checked={palette === id} onchange={() => choosePalette(id)} />
+                  <span class="sample" style:--rail-ink={rail} style:--tint={tint} aria-hidden="true"></span>
+                  {t(label)}
+                </label>
+              {/each}
+            </div>
+          </div>
+          <div class="setting stacked">
             <div class="text">
-              <span class="title">{t("Theme")}</span>
+              <span class="title">{t("Display mode")}</span>
               <p>{t("Saved in this browser.")}</p>
             </div>
-            <div class="themes" role="radiogroup" aria-label={t("Theme")}>
+            <div class="themes" role="radiogroup" aria-label={t("Display mode")}>
               {#each [['system', 'Match the system'], ['light', 'Light'], ['dark', 'Dark']] as const as [id, label] (id)}
                 <label class="theme">
                   <input type="radio" name="theme" value={id} checked={theme === id} onchange={() => changeTheme(id)} />
@@ -582,34 +594,12 @@
     width: min(54rem, calc(100vw - 2rem));
     height: min(38rem, calc(100vh - 4rem));
     padding: 0;
-    border: 1px solid var(--rule);
-    border-radius: 12px;
-    background: var(--sheet);
-    color: var(--ink);
-    box-shadow: var(--shadow);
     overflow: hidden;
   }
 
   dialog[open] {
     display: grid;
     grid-template-columns: 13.5rem minmax(0, 1fr);
-  }
-
-  dialog::backdrop {
-    background: rgb(17 20 27 / 0.45);
-  }
-
-  .close {
-    position: absolute;
-    top: 0.75rem;
-    right: 0.75rem;
-    z-index: 1;
-    padding: 0.35rem;
-  }
-
-  /* Rows scroll under it, so it keeps the sheet behind it. */
-  .close:not(:hover) {
-    background: var(--sheet);
   }
 
   nav {
@@ -635,7 +625,7 @@
     gap: 0.6rem;
     padding: 0.35rem 0.5rem 0.35rem 0.35rem;
     border: 1px solid transparent;
-    border-radius: 8px;
+    border-radius: var(--radius);
     background: none;
     color: var(--ink-soft);
     font: inherit;
@@ -654,26 +644,15 @@
     flex: none;
     width: 1.75rem;
     height: 1.75rem;
-    border-radius: 7px;
+    border-radius: var(--radius);
     color: var(--pencil);
     transition:
       background-color var(--quick) var(--ease-out),
       color var(--quick) var(--ease-out);
   }
 
-  .glyph svg {
-    width: 18px;
-    height: 18px;
-  }
-
   .tag {
     margin-inline-start: auto;
-    padding: 0.05rem 0.45rem;
-    border-radius: 999px;
-    background: var(--accent-wash);
-    color: var(--accent);
-    font-size: var(--step--2);
-    font-weight: 600;
   }
 
   .category:hover {
@@ -779,7 +758,7 @@
   .status {
     font-size: var(--step--1);
     color: var(--pencil);
-    animation: enter-fade var(--quick) ease;
+    animation: enter-fade var(--quick) var(--ease-out);
   }
 
   .saved {
@@ -795,12 +774,6 @@
 
   .pane :global(.note.above) {
     margin: -0.25rem 0 0.625rem;
-  }
-
-  .pane :global(.card) {
-    border: 1px solid var(--rule);
-    border-radius: 10px;
-    background: var(--raised);
   }
 
   .pane :global(.setting) {
@@ -849,7 +822,7 @@
   .progress {
     grid-column: 1 / -1;
     height: 0.375rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--rule);
     overflow: hidden;
   }
@@ -860,7 +833,7 @@
     border-radius: inherit;
     background: var(--accent);
     /* Ticks arrive once a second; the bar glides between them. */
-    transition: width 1s linear;
+    transition: width var(--move) var(--ease-out);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -875,7 +848,7 @@
     width: 2.5rem;
     height: 1.4rem;
     margin: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--rule-strong);
     cursor: pointer;
     transition: background var(--quick) var(--ease-out);
@@ -914,7 +887,7 @@
     gap: 0.5rem;
     padding: 0.625rem;
     border: 1px solid var(--rule);
-    border-radius: 8px;
+    border-radius: var(--radius);
     background: var(--sheet);
     color: var(--ink-soft);
     font-size: var(--step--1);
@@ -940,6 +913,13 @@
   .theme input {
     position: absolute;
     opacity: 0;
+  }
+
+  .sample {
+    height: 2rem;
+    border-radius: var(--radius-s);
+    background: radial-gradient(circle at 1rem 50%, var(--yellow) 3px, transparent 4px),
+      linear-gradient(90deg, var(--rail-ink) 55%, var(--tint) 55% 78%, color-mix(in srgb, var(--tint) 33%, white) 78%);
   }
 
   .swatch {
@@ -994,6 +974,6 @@
 
   /* A pane that comes into view fades in rather than replacing the last one in a blink. */
   .pane > * {
-    animation: enter-fade var(--quick) ease;
+    animation: enter-fade var(--quick) var(--ease-out);
   }
 </style>

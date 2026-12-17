@@ -91,7 +91,7 @@
           <button class="chat" aria-current={thread.id === studio.threadId ? 'true' : undefined} onclick={() => thread.id !== studio.threadId && void studio.open(thread.id)} use:contextMenu={() => chatMenu(thread.id)}>
             <span class="name">{studio.label(thread.id)}</span>
             {#if thread.running || studio.working.includes(thread.id)}
-              <span class="dot" title={t('Codex is working')} aria-label={t('Codex is working')}></span>
+              <span class="live-dot" title={t('Codex is working')} aria-label={t('Codex is working')}></span>
             {:else}
               <span class="when">{when(thread.updated_at)}</span>
             {/if}
@@ -128,7 +128,7 @@
   /* Long lists scroll on their own, so how the learner is taught stays in reach below. */
   ul {
     display: grid;
-    /* One column no wider than the list, so a long title is cut with an ellipsis and never pushes the time out of view. */
+    /* A title may wrap, but the time stays in view. */
     grid-template-columns: minmax(0, 1fr);
     gap: 0.1rem;
     max-height: 18rem;
@@ -140,7 +140,7 @@
   }
 
   li {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
   }
 
   .chat {
@@ -148,7 +148,7 @@
     align-items: baseline;
     gap: 0.5rem;
     width: 100%;
-    padding: 0.35rem 0.55rem;
+    padding: 0.6rem 0.55rem;
     border: 0;
     border-radius: var(--radius);
     background: none;
@@ -179,9 +179,12 @@
   .name {
     flex: 1;
     min-width: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 
   .when {
@@ -189,20 +192,5 @@
     font-size: var(--step--2);
     font-weight: 400;
     color: var(--pencil);
-  }
-
-  .dot {
-    flex: none;
-    width: 0.45rem;
-    height: 0.45rem;
-    border-radius: 50%;
-    background: var(--accent);
-    animation: pulse 1.2s ease-in-out infinite;
-  }
-
-  @keyframes pulse {
-    50% {
-      opacity: 0.3;
-    }
   }
 </style>

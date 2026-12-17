@@ -9,7 +9,9 @@
    */
   let { request, focus = false }: { request: StudioRequest; focus?: boolean } = $props();
 
-  let busy = $state(false);
+  type Decision = 'accept' | 'acceptForSession' | 'decline';
+  let pending = $state<Decision | 'reply' | null>(null);
+  const busy = $derived(pending !== null);
   let approve = $state<HTMLButtonElement>();
   const chosen: Record<string, string> = $state({});
   const other: Record<string, string> = $state({});
@@ -28,15 +30,15 @@
           : t('Codex has a question'),
   );
 
-  async function decide(decision: 'accept' | 'acceptForSession' | 'decline') {
+  async function decide(decision: Decision) {
     if (busy) return;
-    busy = true;
+    pending = decision;
     try {
       await studio.answer(request, { decision });
     } catch (e) {
       app.error = e instanceof Error ? e.message : String(e);
     }
-    busy = false;
+    pending = null;
   }
 
   async function reply(event: SubmitEvent) {
@@ -47,13 +49,13 @@
       const answer = chosen[question.id] === '__other' ? other[question.id]?.trim() : chosen[question.id];
       answers[question.id] = answer ? [answer] : [];
     }
-    busy = true;
+    pending = 'reply';
     try {
       await studio.answer(request, { answers });
     } catch (e) {
       app.error = e instanceof Error ? e.message : String(e);
     }
-    busy = false;
+    pending = null;
   }
 
   function keys(event: KeyboardEvent) {
@@ -66,7 +68,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="request" aria-label={title} onkeydown={keys} role="group">
+<section class="request studio-prompt" aria-label={title} onkeydown={keys} role="group">
   <h3>{title}</h3>
   {#if request.method === 'item/tool/requestUserInput'}
     <form onsubmit={reply}>
@@ -98,7 +100,7 @@
           {/if}
         </fieldset>
       {/each}
-      <div class="actions"><button class="btn btn-small btn-primary" disabled={busy}>{t("Answer")}</button></div>
+      <div class="actions"><button class="btn btn-small btn-primary" aria-busy={busy} disabled={busy}>{t("Answer")}</button></div>
     </form>
   {:else}
     {#if request.params.reason}<p>{request.params.reason}</p>{/if}
@@ -107,25 +109,14 @@
     {/if}
     {#if request.params.grantRoot}<p>{t("Write access to {folder}", { folder: request.params.grantRoot })}</p>{/if}
     <div class="actions">
-      <button bind:this={approve} class="btn btn-small btn-primary" disabled={busy} onclick={() => decide('accept')} title={t("Enter")}>{t("Approve")}</button>
-      <button class="btn btn-small" disabled={busy} onclick={() => decide('acceptForSession')}>{t("Approve for this chat")}</button>
-      <button class="btn btn-small btn-quiet" disabled={busy} onclick={() => decide('decline')} title={t("Esc")}>{t("Decline")}</button>
+      <button bind:this={approve} class="btn btn-small btn-primary" aria-busy={pending === 'accept'} disabled={busy} onclick={() => decide('accept')} title={t("Enter")}>{t("Approve")}</button>
+      <button class="btn btn-small" aria-busy={pending === 'acceptForSession'} disabled={busy} onclick={() => decide('acceptForSession')}>{t("Approve for this chat")}</button>
+      <button class="btn btn-small btn-quiet" aria-busy={pending === 'decline'} disabled={busy} onclick={() => decide('decline')} title={t("Esc")}>{t("Decline")}</button>
     </div>
   {/if}
 </section>
 
 <style>
-  .request {
-    animation: enter-rise var(--settle) var(--ease-out);
-    display: grid;
-    gap: 0.5rem;
-    padding: 0.7rem 0.8rem;
-    border: 1px solid var(--caution);
-    border-radius: calc(var(--radius) * 2);
-    background: var(--caution-wash);
-    font-size: var(--step--1);
-  }
-
   h3 {
     font-size: var(--step--1);
     font-weight: 600;

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { ArrowUp, Check, Image, Paperclip, Sigma, X } from 'lucide';
   import type { Snippet } from 'svelte';
   import { editor, type ChipRange } from '../lib/editor';
   import type { CompletionSource } from '@codemirror/autocomplete';
@@ -35,6 +37,7 @@
     tools,
     actions,
     submit = true,
+    mark = 'send',
     rows = 2,
     compact = false,
     completions,
@@ -76,6 +79,8 @@
     actions?: Snippet;
     /** False when `actions` holds the one button that stands where Send does, as Stop does while Codex works. */
     submit?: boolean;
+    /** The round button's sign: an arrow where the text goes to the teacher or Codex, a check where it stays with the learner (notes). Its name is submitLabel. */
+    mark?: 'send' | 'save';
     rows?: number;
     /** Empty and unfocused, the box rests as one line, its header and tools out of the way of what is listed above it. */
     compact?: boolean;
@@ -192,8 +197,8 @@
     <div class="head">
       <div class="target">{@render header?.()}</div>
       {#if onclose}
-        <button type="button" class="icon" onclick={onclose} aria-label={closeLabel} title={closeLabel}>
-          <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+        <button type="button" class="icon btn btn-quiet btn-small btn-round" onclick={onclose} aria-label={closeLabel} title={closeLabel}>
+          <Icon icon={X} size={16} />
         </button>
       {/if}
     </div>
@@ -222,7 +227,7 @@
         <li>
           <a href={url(name)} target="_blank" rel="noopener"><img src={url(name)} alt={t('Attached image {number}', { number: i + 1 })} /></a>
           <button type="button" class="drop" onclick={() => remove(name)} aria-label={t('Remove image {number}', { number: i + 1 })} title={t('Remove image {number}', { number: i + 1 })}>
-            <svg viewBox="0 0 20 20" width="10" height="10" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
+            <Icon icon={X} size={12} />
           </button>
         </li>
       {/each}
@@ -245,12 +250,8 @@
           input.value = '';
         }}
       />
-      <button type="button" class="icon" onclick={() => picker?.click()} aria-label={t("Attach images")} title={t("Attach images · or paste or drop them here")}>
-        <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
-          <rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2" />
-          <circle cx="7.25" cy="8" r="1.5" />
-          <path d="M3 14.5l4.25-4 3.25 3 2.5-2.25 4.25 3.75" />
-        </svg>
+      <button type="button" class="icon btn btn-quiet btn-small btn-round" onclick={() => picker?.click()} aria-label={t("Attach images")} title={t("Attach images · or paste or drop them here")}>
+        <Icon icon={Image} size={16} />
       </button>
     {/if}
     {#if onfiles}
@@ -271,52 +272,55 @@
           input.value = '';
         }}
       />
-      <button type="button" class="icon" onclick={() => filePicker?.click()} aria-label={t("Attach files")} title={t("Attach files · or drop them here")}>
-        <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
-          <path d="M14.5 9.5l-5.3 5.3a3.2 3.2 0 0 1-4.5-4.5l6-6a2.1 2.1 0 0 1 3 3l-6 6a1 1 0 0 1-1.5-1.5l5.3-5.3" />
-        </svg>
+      <button type="button" class="icon btn btn-quiet btn-small btn-round" onclick={() => filePicker?.click()} aria-label={t("Attach files")} title={t("Attach files · or drop them here")}>
+        <Icon icon={Paperclip} size={16} />
       </button>
     {/if}
     {#if math}
       <button
         type="button"
-        class="icon math"
+        class="icon btn btn-quiet btn-small btn-round"
         aria-pressed={showPreview}
         onclick={() => (showPreview = !showPreview)}
         aria-label={showPreview ? t("Hide math preview") : t("Show math preview")}
         title={showPreview ? t("Hide math preview") : t("Show math preview")}
-      >∑</button>
+      ><Icon icon={Sigma} size={16} /></button>
     {/if}
     {@render tools?.()}
     <span class="keys" id={hintId}>{t("Enter to send, Shift+Enter for a new line")}</span>
     {@render actions?.()}
-    {#if submit}<button class="btn btn-small btn-primary send" type="submit" disabled={!ready}>{submitLabel}</button>{/if}
+    {#if submit}
+      <button class="btn btn-small btn-primary btn-round send" type="submit" aria-busy={uploading > 0} disabled={!ready} aria-label={submitLabel} title={submitLabel}>
+        <Icon icon={mark === 'save' ? Check : ArrowUp} size={16} />
+      </button>
+    {/if}
   </div>
 </form>
 
 <style>
   .composer {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     display: grid;
     min-width: 0;
     border: 1px solid var(--rule-strong);
-    border-radius: calc(var(--radius) * 2);
+    border-radius: var(--radius-l);
     background: var(--raised);
-    transition: border-color var(--quick) ease, box-shadow var(--quick) ease;
+    box-shadow: var(--shadow-field);
+    transition: border-color var(--quick) var(--ease-out), box-shadow var(--quick) var(--ease-out);
   }
 
   .composer:hover {
     border-color: var(--pencil);
   }
 
+  .composer.dragging,
   .composer:focus-within {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-wash);
+    box-shadow: var(--field-ring), var(--shadow-field);
   }
 
   .composer.dragging {
     border-style: dashed;
-    border-color: var(--accent);
     background: var(--accent-wash);
   }
 
@@ -345,7 +349,7 @@
   }
 
   .quote {
-    animation: enter-fade var(--quick) ease;
+    animation: enter-fade var(--quick) var(--ease-out);
     display: grid;
     gap: 0.15rem;
     margin: 0.5rem 0.75rem 0;
@@ -373,7 +377,7 @@
   }
 
   .preview {
-    animation: enter-fade var(--quick) ease;
+    animation: enter-fade var(--quick) var(--ease-out);
     margin: 0 0.8rem;
     padding: 0.45rem 0 0.2rem;
     border-top: 1px dashed var(--rule);
@@ -450,35 +454,10 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem 0.35rem;
-    padding: 0.3rem 0.4rem 0.4rem 0.45rem;
-  }
-
-  .icon {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 1.9rem;
-    height: 1.9rem;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius);
-    background: none;
-    color: var(--pencil);
-    font-size: 1rem;
-    cursor: pointer;
-  }
-
-  .icon:hover {
-    background: var(--accent-wash);
-    color: var(--accent);
-  }
-
-  .math {
-    font-family: var(--serif);
-  }
-
-  .math[aria-pressed='true'] {
-    color: var(--accent);
+    padding: 0.5rem 0.65rem 0.6rem;
+    background: var(--sheet);
+    border-top: 1px solid var(--rule);
+    border-radius: 0 0 var(--radius-l) var(--radius-l);
   }
 
   .keys {
@@ -487,7 +466,7 @@
     font-size: var(--step--1);
     color: var(--pencil);
     opacity: 0;
-    transition: opacity var(--quick) ease;
+    transition: opacity var(--quick) var(--ease-out);
   }
 
   /* A narrow box (Studio with a document beside it) needs its room for the chips and Send, so the hint goes first. */

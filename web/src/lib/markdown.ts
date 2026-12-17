@@ -1,3 +1,4 @@
+import { duration, easing } from './motion';
 import { t, locale, type Language } from './i18n.svelte';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
@@ -303,7 +304,7 @@ export type MarkdownOptions = {
 export const RENDERED = 'markdown-rendered';
 
 /** Renders sanitized Markdown, patching only changed blocks so streaming keeps selections and scroll. */
-export function render(node: HTMLElement, { text, breaks = false, refs = [], onSource, onFile }: MarkdownOptions) {
+export function render(node: HTMLElement, { text, breaks = false, refs = [], onSource, onFile, streaming }: MarkdownOptions) {
   const key = locale.language + breaks + text + '\u0000' + refs.map((r) => r.source_id + r.unit_id).join();
   if (node.dataset.key === key) return;
   const fragment = parse(shownText(text), breaks);
@@ -314,8 +315,13 @@ export function render(node: HTMLElement, { text, breaks = false, refs = [], onS
   const incoming = [...fragment.childNodes];
   incoming.forEach((child, index) => {
     const old = node.childNodes[index];
-    if (!old) node.append(child);
-    else if (!old.isEqualNode(child)) old.replaceWith(child);
+    if (!old) {
+      node.append(child);
+      // Only soften the arrival of a new block. Replaying a fade on each token makes a sentence flicker.
+      if (streaming && child instanceof HTMLElement && duration('quick')) {
+        child.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: duration('quick'), easing: easing('out') });
+      }
+    } else if (!old.isEqualNode(child)) old.replaceWith(child);
   });
   while (node.childNodes.length > incoming.length) node.lastChild!.remove();
   node.dataset.key = key;

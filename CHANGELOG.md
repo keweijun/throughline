@@ -2,10 +2,43 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.75.0
+
+- **Right-click for what you can do with something.** Right-click a section in the route to open it, bookmark it, add a note, start a new lesson, drill it or ask Studio about it, without going to it first. A chapter offers its page, building it, a drill and Studio. A course card, a Studio chat (which you can now rename and archive), an exercise, a note, a question, a key point, a mistake, a sheet's heading and a page of a PDF each have their own menu too.
+- **Selected text has a right-click menu.** It offers Ask, Highlight, Add note and Copy; right-click one of your highlights to add a note to it or remove it. Text you are reading with nothing selected keeps your browser's own menu.
+- **Every menu item has an icon**, the same one for the same action wherever it appears. The ⋯ menus on course cards and exercises are the same menu, and the Menu key or Shift+F10 opens a menu from the keyboard.
+
+## 0.74.0
+
+- **A new look.** Throughline has been redesigned from end to end. A narrow navy rail on the left is the app itself: All courses, Help and Settings. Click the logo to widen it and see your courses. Along the top, the course bar holds the course's name, Studio · Learn · Review and Search.
+- **Lessons read like a book.** The lesson sits on its own raised page, in the serif typeface, while the controls around it step back. A row of short dashes beside "Step 2 of 4" shows how far through the lesson you are.
+- **Switch courses from the course's name.** Click it to open your courses, with a box to find one by name. Search now sits with the course, at the right of the course bar, and still opens with Shift Shift or Ctrl+K (⌘K on a Mac).
+- **Questions, Source and Notes on the right edge.** Their icons sit in a narrow rail beside the panel they open, with the number of open questions on Questions.
+- **Colour themes.** Settings → Appearance now offers Navy (the default), Folio (green) and Plum, alongside light, dark or matching the system. The choice is kept in this browser.
+- **Each course has a colour of its own.** It marks the course beside its name and tints its cover, so courses are easier to tell apart. Buttons and links keep your colour theme, so moving between courses never changes the look of the app.
+- **One style throughout.** Buttons, cards, menus, dialogs and icons now look and behave the same everywhere, and panels, menus and the place switch move quickly and smoothly. If your system asks for reduced motion, they don't animate.
+
+## 0.73.1
+
+- **Chinese keeps the typeface it is set in.** Titles, lessons and answers set in the serif typeface now show their Chinese in a Song face, and the interface's sans text in a Hei face, wherever such a face is installed. Before, some systems (often Linux) drew Chinese in a sans face beside serif English and formulas.
+
+## 0.73.0
+
+- **Send with a round arrow.** Every writing box (Studio, side questions, Review, practice, the drill, starting a lesson and answering an exercise) now sends with a round button in its corner instead of a worded one. Pointing at it still says what it does, such as Check answer or Start lesson. A note saves with a round check mark, since notes stay with you and go to no one. In a drill, the box now says what sending it empty does: more questions, or going on.
+- **One look for corners.** Buttons are capsules throughout, and buttons that hold only an icon are circles. Writing boxes, cards, menus and dialogs share one rounder corner, and fields and rows inside them a smaller one, so nothing sits more rounded than what it is in.
+- **Go over it or Test me is a clear switch.** In Review, the two ways to go over something now sit in one switch with the chosen one filled in, as the language and text size switches in Settings do.
+
 ## 0.72.0
 
-- **Right-click for what you can do with something.** Right-click a section in the route to open it, bookmark it, add a note, start a new lesson, drill it or ask Studio about it, without going to it first. A chapter offers its page, building it, a drill and Studio. A course card, a Studio chat (now with Rename and Archive), an exercise, a note, a question, a key point, a mistake, a sheet's heading and a page of a PDF source each have their own menu. Selected text offers Ask, Highlight, Add note and Copy, and a highlight its note and Remove. Text you are reading with nothing selected keeps your browser's menu. The Menu key or Shift+F10 opens a menu from the keyboard.
-- **The ⋯ menus on course cards and exercises now work like the right-click menus**, from the keyboard too. Every menu item has an icon, the same one for the same action everywhere.
+- **One look for "the teacher is writing".** Lessons, answers to your questions, exercises, practice and drill sessions now all show the same pulsing chip while the teacher writes, with a quiet Stop button right beside it, and the same state chip and button to write it again if it stops unfinished. The pulsing dot is the same colour everywhere, including a chapter being built and Studio at work.
+- **Stop, not Pause.** The button that halts a lesson or an answer is now called Stop, as it already was on exercises and in Studio, and what it leaves says "Stopped · unfinished": nothing ever continued from where it was paused, writing it again always starts afresh.
+- **Stop while exercises are prepared, or a drill reply is written.** Preparing exercises and the teacher's reply in a drill session can now be stopped like a lesson; try again or ask again when you are ready.
+- **A question's Stop sits beside "Answering"** at the top of the question, instead of under an answer that keeps growing, and works with the question folded. A stopped answer says so once, at the top, not twice.
+- **"Regenerate answer" for a question.** Writing a question's answer again was called "Answer again", the same as answering an exercise again yourself; it now reads like Regenerate lesson and Regenerate step.
+
+## 0.71.4
+
+- **The PDF reader knows when you are on the last page.** In a narrow side panel, the last page or two of a PDF cannot scroll up to the top of the reader, so going to the last page, or scrolling to the end, showed the page before it in the page box. It now shows the page you are actually on.
 
 ## 0.71.3
 

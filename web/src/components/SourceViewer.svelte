@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { AskIcon, BookmarkIcon, UnbookmarkIcon } from '../lib/menu-icons';
+  import { AskIcon, PageBookmarkIcon, PageUnbookmarkIcon } from '../lib/menu-icons';
+  import Icon from './Icon.svelte';
+  import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronLeft, ExternalLink, X } from 'lucide';
   import { courseUrl } from '../lib/api';
   import { t, diagnostic } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -56,7 +58,7 @@
     return {
       label: t('Page {page}', { page: number }),
       items: [
-        { label: app.bookmark(concept, ref) ? t('Remove bookmark') : t('Bookmark page'), icon: app.bookmark(concept, ref) ? UnbookmarkIcon : BookmarkIcon, run: () => app.toggleBookmark(concept, ref) },
+        { label: app.bookmark(concept, ref) ? t('Remove bookmark') : t('Bookmark page'), icon: app.bookmark(concept, ref) ? PageUnbookmarkIcon : PageBookmarkIcon, run: () => app.toggleBookmark(concept, ref) },
         {
           label: t('Ask about this page'),
           icon: AskIcon,
@@ -78,15 +80,15 @@
   <!-- The open document stays mounted behind the list, so returning keeps its page and zoom. -->
   <div class="reading" hidden={listed}>
   {#if app.sourceLoading && !s}
-    <p class="muted">{t("Opening the source…")}</p>
+    <p class="panel-empty opening-line" aria-busy="true">{t("Opening the source…")}</p>
   {:else if s}
-    {#if app.sourceLoading}<p class="switching" role="status">{t("Opening the source…")}</p>{/if}
+    {#if app.sourceLoading}<p class="switching chip" role="status">{t("Opening the source…")}</p>{/if}
     <!-- One line, so the document has the height: what it is, where, and whether it was checked. -->
     <header>
       <div class="headline" class:in-panel={!inPage}>
         {#if !inPage}
           <button class="btn btn-quiet btn-small btn-flush all" onclick={() => (app.sourceList = true)} title={t("All sources ({count})", { count: app.state?.sources.length ?? 0 })}>
-            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M12 5l-5 5 5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <Icon icon={ChevronLeft} size={16} />
             {t("All sources ({count})", { count: app.state?.sources.length ?? 0 })}
           </button>
         {/if}
@@ -96,12 +98,12 @@
         {#if s.verification !== 'verified'}
           <button class="chip chip-{v.tone} status" aria-expanded={details} onclick={() => (details = !details)}>
             {t(v.label)}
-            <svg viewBox="0 0 20 20" width="12" height="12" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <Icon icon={ChevronDown} size={16} />
           </button>
         {:else}
           <!-- Checked is the quiet, expected state; only a location that still needs care stands out. -->
           <span class="checked">
-            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <Icon icon={Check} size={16} />
             {t(v.label)}
           </span>
         {/if}
@@ -109,8 +111,8 @@
         {#if s.stale}<span class="chip chip-caution">{t("Older revision of this file")}</span>{/if}
         {#if !(s.pdf_url && page)}<span class="end">{@render tools()}</span>{/if}
         {#if inPage}
-          <button class="btn btn-quiet btn-small close" onclick={() => (app.source = null)} aria-label={t("Close {title}", { title: s.title })} title={t("Close")}>
-            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
+          <button class="btn btn-quiet btn-small btn-round close" onclick={() => (app.source = null)} aria-label={t("Close {title}", { title: s.title })} title={t("Close")}>
+            <Icon icon={X} size={16} />
           </button>
         {/if}
       </div>
@@ -155,7 +157,7 @@
       <pre>{s.text || t("No text was extracted at this location.")}</pre>
     {/if}
     {#if s.render_message && !s.pdf_url}
-      <p class="problem">{diagnostic(s.render_message)}</p>
+      <p class="problem error-message">{diagnostic(s.render_message)}</p>
     {/if}
   {/if}
   </div>
@@ -165,18 +167,18 @@
 {#snippet tools()}
   {#if s && concept && pageRef}
     <button
-      class="btn btn-quiet btn-small icon bookmark"
+      class="btn btn-quiet btn-small btn-round icon bookmark"
       aria-pressed={marked}
       aria-label={marked ? t("Bookmarked") : page ? t("Bookmark page") : t("Bookmark line")}
       onclick={() => app.toggleBookmark(concept, pageRef)}
       title="{marked ? t('Bookmarked') : page ? t('Bookmark page') : t('Bookmark line')}. {t('Bookmarks are yours. The teacher does not see them.')}"
     >
-      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5.5 3.5h9v13l-4.5-3.2-4.5 3.2z" fill={marked ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
+      <Icon icon={marked ? BookmarkCheck : Bookmark} size={16} />
     </button>
   {/if}
   {#if s?.pdf_url}
-    <a class="btn btn-quiet btn-small icon original" href={s.pdf_url} target="_blank" rel="noopener" aria-label={s.converted_from ? t("Open PDF ↗") : t("Open original ↗")} title={s.converted_from ? t("Open PDF ↗") : t("Open original ↗")}>
-      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M11 3.5h5.5V9M16.5 3.5L9 11M14 12v4.5H3.5V6H8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    <a class="btn btn-quiet btn-small btn-round icon original" href={s.pdf_url} target="_blank" rel="noopener" aria-label={s.converted_from ? t("Open PDF ↗") : t("Open original ↗")} title={s.converted_from ? t("Open PDF ↗") : t("Open original ↗")}>
+      <Icon icon={ExternalLink} size={16} />
     </a>
   {/if}
 {/snippet}
@@ -259,11 +261,11 @@
     cursor: pointer;
   }
 
-  .status svg {
+  .status :global(.lucide) {
     transition: transform var(--quick) var(--ease-out);
   }
 
-  .status[aria-expanded='true'] svg {
+  .status[aria-expanded='true'] :global(.lucide) {
     transform: rotate(180deg);
   }
 
@@ -276,7 +278,6 @@
 
   .close {
     margin-left: auto;
-    padding: 0.2rem;
   }
 
   .end + .close {
@@ -294,21 +295,12 @@
 
   .switching {
     align-self: flex-start;
-    padding: 0.15rem 0.6rem;
-    border-radius: 999px;
-    background: var(--accent-wash);
-    color: var(--accent);
-    font-size: var(--step--1);
   }
 
   h2 {
     font-size: var(--step-0);
     font-weight: 600;
     color: var(--ink);
-  }
-
-  .icon {
-    padding: 0.25rem 0.35rem;
   }
 
   /* The side panel's own close button sits at the end of this line. */
@@ -326,11 +318,6 @@
     color: var(--pencil);
   }
 
-  .problem {
-    font-size: var(--step--1);
-    color: var(--danger);
-  }
-
   pre {
     margin: 0;
     padding: 0.9rem 1rem;
@@ -341,5 +328,4 @@
     line-height: 1.7;
     white-space: pre-wrap;
   }
-
 </style>

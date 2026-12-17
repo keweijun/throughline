@@ -253,7 +253,7 @@ test('Studio shows every chapter at a glance and opens one', async ({ page, cour
   expect(errors).toEqual([]);
 });
 
-test('the top bar says where you are: all courses, this course, and Studio, Learn or Review', async ({ page, course }) => {
+test('the sidebar and the places say where you are: all courses, this course, and Studio, Learn or Review', async ({ page, course }) => {
   const { errors } = await course('chapters_browser_fixture');
   const current = page.locator('.places [aria-current="page"]');
   await expect(page.locator('.places .place')).toHaveText(['Studio', 'Learn', 'Review']);
@@ -271,14 +271,17 @@ test('the top bar says where you are: all courses, this course, and Studio, Lear
   await expect(current).toHaveText('Learn');
   await expect(page.locator('#route')).toBeVisible();
 
-  // The course in the breadcrumb switches courses; its menu ends with all of them.
-  await page.locator('#course-switcher').click();
-  const menu = page.getByRole('menu', { name: 'Switch course' });
-  await expect(menu).toBeVisible();
+  // Only the expanded sidebar lists courses. The course name puts the filter in reach.
+  await expect(page.locator('.course-list')).toHaveCount(0);
+  const switcher = page.locator('#switch-course');
+  await switcher.click();
+  await expect(switcher).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('searchbox', { name: 'Find a course' })).toBeFocused();
+  await expect(page.locator('.course-list [aria-current="page"]')).toHaveCount(1);
   await page.keyboard.press('Escape');
-  await expect(menu).toBeHidden();
-  await page.locator('#course-switcher').click();
-  await menu.getByRole('menuitem', { name: 'All courses' }).click();
+  await expect(switcher).toBeFocused();
+  await expect(switcher).toHaveAttribute('aria-expanded', 'false');
+  await page.locator('#open-courses').click();
   await expect(page.getByRole('heading', { name: 'All courses', level: 1 })).toBeVisible();
   await expect(page.locator('#open-courses')).toHaveAttribute('aria-current', 'page');
   expect(errors).toEqual([]);

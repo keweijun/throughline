@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { CircleAlert, X } from 'lucide';
   import { t, diagnostic } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
 
@@ -7,7 +9,7 @@
   // The last error stays written in the toast while it fades out after being dismissed.
   let message = $state<string | null>(null);
 
-  // An error floats just below the top bar rather than pushing the page down, and stays until dismissed. A manual
+  // An error floats near the window's top, below the course's places, rather than pushing the page down, and stays until dismissed. A manual
   // popover sits in the top layer, so it also shows above the Settings dialog; reopening it when a new error arrives
   // puts it back above anything shown since, such as a dialog opened after the last error.
   $effect(() => {
@@ -25,14 +27,14 @@
   });
 </script>
 
-<div class="toast" popover="manual" role="alert" bind:this={toast}>
+<div class="toast popover" popover="manual" role="alert" bind:this={toast}>
   {#if message}
     <span class="mark" aria-hidden="true">
-      <svg viewBox="0 0 20 20" width="12" height="12"><path d="M10 5v6M10 14.5v.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
+      <Icon icon={CircleAlert} size={16} />
     </span>
     <p class="text">{diagnostic(message)}</p>
-    <button class="close" onclick={() => (app.error = null)} aria-label={t('Dismiss')}>
-      <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+    <button class="close btn btn-round btn-small btn-quiet" onclick={() => (app.error = null)} aria-label={t('Dismiss')}>
+      <Icon icon={X} size={16} />
     </button>
   {/if}
 </div>
@@ -48,11 +50,7 @@
     width: fit-content;
     max-width: min(28rem, calc(100vw - 2rem));
     padding: 0.7rem 0.6rem 0.7rem 0.85rem;
-    background: var(--raised);
-    color: var(--ink);
     border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--rule));
-    border-radius: calc(var(--radius) + 2px);
-    box-shadow: var(--shadow);
     font-size: var(--step-0);
   }
 
@@ -88,22 +86,6 @@
   }
 
   .close {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 1.6rem;
-    height: 1.6rem;
     margin: -0.2rem 0 0 0.2rem;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius);
-    background: none;
-    color: var(--pencil);
-    cursor: pointer;
-  }
-
-  .close:hover {
-    background: var(--ground);
-    color: var(--ink);
   }
 </style>

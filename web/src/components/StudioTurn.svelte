@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { Check, Image } from 'lucide';
   import { markdown, type FileLink } from '../lib/markdown';
   import StudioQuestions from './StudioQuestions.svelte';
   import { locale, t } from '../lib/i18n.svelte';
@@ -205,7 +207,7 @@
       {:else if input.type === 'text'}
         <p class="said">{#each segments(input) as part, j (j)}{#if part.chip}<span class="chip">{part.text}</span>{:else}{part.text}{/if}{/each}</p>
       {:else if input.type === 'localImage'}
-        <span class="attachment">🖼 {base(input.path)}</span>
+        <span class="attachment"><Icon icon={Image} size={16} /> {base(input.path)}</span>
       {:else if input.type === 'mention' && !content.some((c) => c.type === 'text' && c.text.includes(input.name))}
         <span class="attachment">@{input.name}</span>
       {/if}
@@ -218,9 +220,9 @@
     {@const command = item as Command}
     <details class="tool" class:failed={failed(command)} ontoggle={toggle(item.id)}>
       <summary>
-        <span class="dot" class:running={command.status === 'inProgress'} aria-hidden="true"></span>
+        <span class="dot" class:live-dot={command.status === 'inProgress'} aria-hidden="true"></span>
         <span class="what">{describe(command)}</span>
-        {#if failed(command)}<span class="badge">{command.status === 'declined' ? t("declined") : t("failed")}</span>{/if}
+        {#if failed(command)}<span class="badge chip-danger">{command.status === 'declined' ? t("declined") : t("failed")}</span>{/if}
       </summary>
       {#if shown[item.id]}
         <div class="output"><pre><code>$ {inner(command.command)}{command.aggregatedOutput ? '\n' + outputTail(command.aggregatedOutput) : ''}</code></pre></div>
@@ -230,7 +232,7 @@
     {@const change = item as Changes}
     <details class="tool" class:failed={itemFailed(change)} ontoggle={toggle(item.id)}>
       <summary>
-        <span class="dot" class:running={change.status === 'inProgress'} aria-hidden="true"></span>
+        <span class="dot" class:live-dot={change.status === 'inProgress'} aria-hidden="true"></span>
         <span class="what">{changeSummary(change)}</span>
       </summary>
       {#if shown[item.id]}
@@ -241,13 +243,13 @@
       {/if}
     </details>
   {:else}
-    <p class="tool line" class:failed={itemFailed(item)}><span class="dot" class:running={running(item)} aria-hidden="true"></span><span class="what">{toolLabel(item)}</span></p>
+    <p class="tool line" class:failed={itemFailed(item)}><span class="dot" class:live-dot={running(item)} aria-hidden="true"></span><span class="what">{toolLabel(item)}</span></p>
   {/if}
 {/snippet}
 
 {#snippet message(item: Extract<StudioItem, { type: 'agentMessage' }>)}
   {#if item.text}
-    <div class="prose said-by-codex" class:commentary={item.phase === 'commentary' && item !== answer} use:markdown={{ passage: false, language: locale.language, text: item.text, onFile: openFile }}></div>
+    <div class="prose said-by-codex" class:commentary={item.phase === 'commentary' && item !== answer} use:markdown={{ passage: false, language: locale.language, text: item.text, streaming: working, onFile: openFile }}></div>
   {/if}
   {#if item.questions?.length}
     <StudioQuestions item={item.id} questions={item.questions} current={last} />
@@ -262,9 +264,9 @@
     <!-- Consecutive tool calls fold into one row; while Codex is still at them, the row names what it is doing now. -->
     <details class="tool group" class:failed={row.items.some(itemFailed)}>
       <summary>
-        <span class="dot" class:running={live && running(current)} aria-hidden="true"></span>
+        <span class="dot" class:live-dot={live && running(current)} aria-hidden="true"></span>
         <span class="what">{live ? toolLabel(current) : groupLabel(row.items)}</span>
-        <span class="count">{row.items.length}</span>
+        <span class="count badge">{row.items.length}</span>
       </summary>
       <div class="calls">
         {#each row.items as item (item.id)}{@render tool(item)}{/each}
@@ -301,13 +303,13 @@
   {#if turn.plan?.length && !folded}
     <ol class="plan" aria-label={t("Codex's plan")}>
       {#each turn.plan as step, i (i)}
-        <li class={step.status}><span class="box" aria-hidden="true">{step.status === 'completed' ? '✓' : step.status === 'inProgress' ? '•' : ''}</span>{step.step}</li>
+        <li class={step.status}><span class="box" aria-hidden="true">{#if step.status === 'completed'}<Icon icon={Check} size={12} />{:else if step.status === 'inProgress'}•{/if}</span>{step.step}</li>
       {/each}
     </ol>
   {/if}
 
   {#if working && last && !answer}
-    <p class="working" role="status"><span class="dot running" aria-hidden="true"></span>{thinking || t("Working…")}</p>
+    <p class="working" role="status"><span class="dot live-dot" aria-hidden="true"></span>{thinking || t("Working…")}</p>
   {/if}
   {#if answer}{@render message(answer)}{/if}
   {#if turn.status === 'interrupted'}
@@ -329,12 +331,12 @@
     justify-self: end;
     display: grid;
     gap: 0.3rem;
-    max-width: 92%;
-    padding: 0.5rem 0.75rem;
-    border-radius: calc(var(--radius) * 2);
+    max-width: 85%;
+    padding: 0.8rem 1rem;
+    border-radius: var(--radius-l);
     background: var(--accent-wash);
     color: var(--ink);
-    font-size: var(--step--1);
+    font-size: var(--step-0);
   }
 
   .said {
@@ -360,7 +362,7 @@
 
   .chip {
     padding: 0.02rem 0.3rem;
-    border-radius: 5px;
+    border-radius: var(--radius-s);
     background: var(--raised);
     color: var(--accent);
     font-family: var(--mono);
@@ -385,8 +387,8 @@
   }
 
   .said-by-codex {
-    animation: enter-fade var(--settle) ease;
-    font-size: var(--step--1);
+    animation: enter-fade var(--settle) var(--ease-out);
+    font-size: 1rem;
     overflow-wrap: anywhere;
   }
 
@@ -395,7 +397,7 @@
   }
 
   .tool {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     min-width: 0;
     font-size: 0.8rem;
     color: var(--pencil);
@@ -430,15 +432,7 @@
     white-space: nowrap;
     text-overflow: ellipsis;
     font-family: var(--mono);
-    transition: color var(--quick) ease;
-  }
-
-  .count {
-    flex: none;
-    padding: 0 0.35rem;
-    border-radius: 999px;
-    background: var(--raised);
-    font-size: 0.7rem;
+    transition: color var(--quick) var(--ease-out);
   }
 
   /* An opened run of tool calls scrolls in a box of its own, so a long run never pushes the answer far away. */
@@ -479,12 +473,11 @@
     background: var(--rule-strong);
     transform: translateY(-0.05rem);
     /* A call that finishes or fails settles into its colour rather than snapping from the pulse. */
-    transition: background-color var(--settle) ease;
+    transition: background-color var(--settle) var(--ease-out);
   }
 
-  .dot.running {
+  .dot.live-dot {
     background: var(--accent);
-    animation: pulse 1.2s ease-in-out infinite;
   }
 
   .failed .dot {
@@ -493,13 +486,6 @@
 
   .badge {
     flex: none;
-    color: var(--danger);
-  }
-
-  @keyframes pulse {
-    50% {
-      opacity: 0.3;
-    }
   }
 
   /* Reversed, so a long output opens at its end, which is what the learner looks for, as in Codex. */
@@ -545,7 +531,7 @@
   }
 
   .compacted {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     margin: 0;
     text-align: center;
     font-size: 0.75rem;
@@ -553,7 +539,7 @@
   }
 
   .plan {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     display: grid;
     gap: 0.2rem;
     margin: 0;
@@ -568,7 +554,7 @@
   .plan li {
     display: flex;
     gap: 0.45rem;
-    transition: color var(--settle) ease;
+    transition: color var(--settle) var(--ease-out);
   }
 
   .plan .completed {
@@ -595,7 +581,7 @@
 
   .working,
   .ended {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     display: flex;
     align-items: baseline;
     gap: 0.45rem;
@@ -609,8 +595,7 @@
   }
 
   .plan-text {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     font-size: var(--step--1);
   }
-
 </style>

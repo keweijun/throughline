@@ -168,7 +168,7 @@ class StudioStore {
   turns = $state<StudioTurn[]>([]);
   activeTurn = $state<string | null>(null);
   pending = $state<StudioRequest[]>([]);
-  /** The course's threads Codex is working in, and what it waits on in any of them, for the top bar. */
+  /** The course's threads Codex is working in, and what it waits on in any of them, for the Studio notice beside the places. */
   working = $state<string[]>([]);
   waiting = $state<StudioRequest[]>([]);
   /** The hand-off the next message comes from, until it is sent or removed. */
@@ -324,7 +324,7 @@ class StudioStore {
     return this.available === true || this.known === 0;
   }
 
-  /** What Codex is doing in the course, for the top bar; cheap, so every page asks when a course opens. */
+  /** What Codex is doing in the course, for the Studio notice; cheap, so every page asks when a course opens. */
   async loadActivity() {
     try {
       const activity = await api.get<Activity>('/api/studio/activity');
@@ -357,7 +357,7 @@ class StudioStore {
     return `${prompt.trim()} `;
   }
 
-  /** The thread to show when the learner follows the top bar's indicator: one Codex waits on, else one it works in. */
+  /** The thread to show when the learner follows the Studio notice: one Codex waits on, else one it works in. */
   get attention() {
     return this.waiting[0]?.params.threadId ?? this.working[0] ?? null;
   }
@@ -437,7 +437,7 @@ class StudioStore {
       this.activeTurn = history.active_turn;
       this.pending = history.pending;
       if (this.scope === 'library' && history.courses_before) this.coursesBefore = history.courses_before;
-      // The host's copy also corrects the top bar for this thread, whose first events may have come before its name.
+      // The host's copy also corrects the Studio notice for this thread, whose first events may have come before its name.
       this.working = [...this.working.filter((t) => t !== id), ...(history.active_turn ? [id] : [])];
       this.waiting = [...this.waiting.filter((p) => p.params.threadId !== id), ...history.pending];
     } catch (e) {
@@ -576,7 +576,7 @@ class StudioStore {
       return;
     }
     const thread = params.threadId ?? params.thread?.id;
-    // The top bar follows every thread of the course, not only the open one.
+    // The Studio notice follows every thread of the course, not only the open one.
     if (method === 'turn/started' && !this.working.includes(thread)) this.working.push(thread);
     if (method === 'turn/completed') {
       this.working = this.working.filter((t) => t !== thread);

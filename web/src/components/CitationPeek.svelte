@@ -76,7 +76,7 @@
 
 {#if open}
   <div
-    class="peek"
+    class="peek popover"
     class:above
     transition:pop={{ from: above ? 'above' : 'below' }}
     style:left="{left}px"
@@ -112,10 +112,6 @@
     gap: 0.5rem;
     width: min(21rem, calc(100vw - 24px));
     padding: 0.8rem 0.9rem;
-    border: 1px solid var(--rule-strong);
-    border-radius: 8px;
-    background: var(--raised);
-    box-shadow: var(--shadow);
     font-size: var(--step--1);
   }
 

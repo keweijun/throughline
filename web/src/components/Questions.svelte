@@ -1,5 +1,7 @@
 <script lang="ts">
   import { CloseIcon, GoIcon, ReturnIcon } from '../lib/menu-icons';
+  import Icon from './Icon.svelte';
+  import { ArrowLeft, Menu, Pause, Play } from 'lucide';
   import { tick } from 'svelte';
   import { markdown } from '../lib/markdown';
   import { locale, t } from '../lib/i18n.svelte';
@@ -215,8 +217,8 @@
   {/snippet}
   {#snippet tools()}
     {#if !thread && app.runningLesson}
-      <button type="button" class="toggle" aria-pressed={pause} onclick={() => (pause = !pause)} title={t("Pause the lesson while I ask")}>
-        <span class="mark" aria-hidden="true">{pause ? '❚❚' : '▶'}</span>{pause ? t("Lesson pauses") : t("Lesson keeps going")}
+      <button type="button" class="toggle btn btn-small" aria-pressed={pause} onclick={() => (pause = !pause)} title={t("Pause the lesson while I ask")}>
+        <Icon icon={pause ? Pause : Play} size={12} />{pause ? t("Lesson pauses") : t("Lesson keeps going")}
       </button>
     {/if}
   {/snippet}
@@ -226,11 +228,11 @@
       <div class="foot-nav">
         {#if canReturn}
           <button type="button" class="btn btn-quiet btn-small btn-flush back" disabled={busy} onclick={() => backToLesson()}>
-            ← {thread.selection && (thread.selected_turn_id || thread.selected_task_id) ? t("Back to the passage") : t("Return to the lesson")}
+            <Icon icon={ArrowLeft} size={16} /> {thread.selection && (thread.selected_turn_id || thread.selected_task_id) ? t("Back to the passage") : t("Return to the lesson")}
           </button>
         {/if}
         <button type="button" class="btn btn-quiet btn-small all" onclick={closeThread}>
-          <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 6h12M4 10h12M4 14h12" /></svg>
+          <Icon icon={Menu} size={16} />
           {t("All questions")}
         </button>
       </div>
@@ -258,34 +260,11 @@
 
 <style>
   /* Whether the lesson keeps being written while the teacher answers: a switch on how the question is sent. */
-  .toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    min-height: 1.9rem;
-    padding: 0.15rem 0.6rem;
-    border: 1px solid var(--rule);
-    border-radius: 999px;
-    background: none;
-    color: var(--pencil);
-    font-size: var(--step--1);
-    cursor: pointer;
-  }
-
-  .toggle:hover {
-    border-color: var(--pencil);
-  }
-
   .toggle[aria-pressed='true'] {
     border-color: var(--caution);
     background: var(--caution-wash);
     color: var(--caution);
     font-weight: 600;
-  }
-
-  .mark {
-    font-size: 0.6rem;
-    letter-spacing: -0.05em;
   }
 
   .foot-nav {

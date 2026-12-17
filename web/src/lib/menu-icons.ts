@@ -1,11 +1,14 @@
 /**
- * The icons of the menus (ADR 0031), one per action, so an action looks the same in every menu. Lucide line icons
- * (ISC), as the shapes `lucide` exports; `ContextMenu` draws them at its size and stroke.
+ * The icons of the menus (ADR 0031), one per action, so an action looks the same in every menu and where the app
+ * already shows it: a section's bookmark is the route's star, a page's the PDF toolbar's bookmark, Ask and removing a
+ * highlight the selection toolbar's. `ContextMenu` draws them with `Icon`.
  */
 export {
   ArrowRight as GoIcon,
   Star as BookmarkIcon,
   StarOff as UnbookmarkIcon,
+  Bookmark as PageBookmarkIcon,
+  BookmarkX as PageUnbookmarkIcon,
   Pencil as NoteIcon,
   BookOpen as LessonIcon,
   Target as DrillIcon,
@@ -17,10 +20,10 @@ export {
   Archive as ArchiveIcon,
   ArchiveArrowUp as UnarchiveIcon,
   Trash as DeleteIcon,
-  CircleQuestionMark as AskIcon,
+  QuestionMark as AskIcon,
   Highlighter as HighlightIcon,
   Copy as CopyIcon,
-  Eraser as EraseIcon,
+  X as EraseIcon,
   CopyPlus as AnotherIcon,
   Clock as LaterIcon,
   SkipForward as SkipIcon,

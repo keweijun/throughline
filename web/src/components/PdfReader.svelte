@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { scrollBehavior } from '../lib/motion';
+  import Icon from './Icon.svelte';
+  import { ChevronLeft, ChevronRight, Minus, MoveHorizontal, Plus, Undo2 } from 'lucide';
   import { t } from '../lib/i18n.svelte';
   import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
   import type { PDFDocumentProxy, PDFPageProxy, PageViewport, RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -132,7 +135,7 @@
         pageInput = String(page);
         return;
       }
-      go(page, landed ? 'smooth' : 'instant');
+      go(page, landed ? scrollBehavior() : 'instant');
       landed = true;
     });
   });
@@ -323,7 +326,28 @@
     if (n !== null) {
       current = n;
       pageInput = String(n);
+      hold(n);
     }
+  }
+
+  // The page a jump landed on stays current until the view moves, even one near the end that cannot reach the top.
+  let held: { page: number; top: number } | null = null;
+
+  function hold(page: number) {
+    if (scroller) held = { page, top: scroller.scrollTop };
+  }
+
+  /** Where in the view the page being read is taken from, as a share of its height: a third of the way down, moving to
+   *  the top edge over the first stretch of the document and to the bottom edge over the last, so that the first and
+   *  last pages, which cannot scroll past that line, still become the current page. */
+  function readingLine(node: HTMLElement) {
+    const end = node.scrollHeight - node.clientHeight;
+    if (end <= 0) return 0;
+    const stretch = Math.min(node.clientHeight, end / 2);
+    const top = node.scrollTop;
+    if (top < stretch) return (top / stretch) / 3;
+    if (end - top < stretch) return 1 - ((end - top) / stretch) * (2 / 3);
+    return 1 / 3;
   }
 
   function onScroll() {
@@ -334,18 +358,23 @@
       settle = setTimeout(land, 150);
       return;
     }
-    const middle = scroller.getBoundingClientRect().top + scroller.clientHeight / 3;
-    for (const [number, element] of elements) {
-      const box = element.getBoundingClientRect();
-      if (box.top <= middle && box.bottom >= middle) {
-        current = number;
-        pageInput = String(number);
-        return;
-      }
+    if (held && Math.abs(scroller.scrollTop - held.top) <= 2) return;
+    held = null;
+    const line = scroller.getBoundingClientRect().top + scroller.clientHeight * readingLine(scroller) - 1;
+    // The last page starting above the line; a gap between pages belongs to the page above it.
+    let reading: number | null = null;
+    for (const number of pages) {
+      const element = elements.get(number);
+      if (!element || element.getBoundingClientRect().top > line) break;
+      reading = number;
+    }
+    if (reading !== null && reading !== current) {
+      current = reading;
+      pageInput = String(reading);
     }
   }
 
-  function go(number: number, behavior: ScrollBehavior = 'smooth') {
+  function go(number: number, behavior: ScrollBehavior = scrollBehavior()) {
     if (!count) return;
     if (!Number.isInteger(number)) {
       pageInput = String(current); // not a page number: show where the reader is again
@@ -356,7 +385,7 @@
     if (!element || !scroller) return;
     current = n;
     pageInput = String(n);
-    if (Math.abs(scroller.scrollTop - (element.offsetTop - 12)) <= 2) return;
+    if (Math.abs(scroller.scrollTop - (element.offsetTop - 12)) <= 2) return hold(n);
     jumping = n;
     scroller.scrollTo({ top: element.offsetTop - 12, behavior });
     clearTimeout(settle);
@@ -373,32 +402,32 @@
   }
 </script>
 
-<div class="reader">
+<div class="reader card">
   <!-- Two clusters: where you are in the document on the left, how it is shown and what you can do with it on the right.
        A narrower panel tightens them, and the narrowest gives the zoom a row of its own. -->
   <div class="toolbar" role="toolbar" aria-label={t("PDF reader")}>
     <div class="group nav">
-      <button class="btn btn-quiet btn-small step" onclick={() => go(current - 1)} disabled={current <= 1} aria-label={t("Previous page")}>‹</button>
+      <button class="btn btn-quiet btn-small btn-round step" onclick={() => go(current - 1)} disabled={current <= 1} aria-label={t("Previous page")}><Icon icon={ChevronLeft} size={16} /></button>
       <form class="page" onsubmit={(e) => (e.preventDefault(), go(/^\s*\d+\s*$/.test(pageInput) ? Number(pageInput) : NaN))}>
         <input type="text" aria-label={t("Page number")} inputmode="numeric" pattern="[0-9]*" bind:value={pageInput} onblur={() => (pageInput = String(current))} />
         <span class="of">{t("of {count}", { count: count || '…' })}</span>
         <span class="of-short" aria-hidden="true">/ {count || '…'}</span>
       </form>
-      <button class="btn btn-quiet btn-small step" onclick={() => go(current + 1)} disabled={current >= count} aria-label={t("Next page")}>›</button>
+      <button class="btn btn-quiet btn-small btn-round step" onclick={() => go(current + 1)} disabled={current >= count} aria-label={t("Next page")}><Icon icon={ChevronRight} size={16} /></button>
       {#if current !== target}
         <!-- Short, so it fits beside the page controls in a narrow panel; the tooltip and its name say what it does. -->
         <button class="btn btn-quiet btn-small cited-jump" onclick={() => go(target)} aria-label={t("Back to cited page")} title={t("Back to cited page")}>
-          <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M8 4.5L4 8.5l4 4M4.5 8.5h7a4.5 4.5 0 010 9H9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          <Icon icon={Undo2} size={16} />
           {t("p. {page}", { page: target })}
         </button>
       {/if}
     </div>
     <div class="group view">
-      <button class="btn btn-quiet btn-small step" onclick={() => setZoom(scale - 0.15)} aria-label={t("Zoom out")}>−</button>
+      <button class="btn btn-quiet btn-small btn-round step" onclick={() => setZoom(scale - 0.15)} aria-label={t("Zoom out")}><Icon icon={Minus} size={16} /></button>
       <span class="zoom">{Math.round(scale * 100)}%</span>
-      <button class="btn btn-quiet btn-small step" onclick={() => setZoom(scale + 0.15)} aria-label={t("Zoom in")}>+</button>
-      <button class="btn btn-quiet btn-small icon fit" aria-pressed={fit} onclick={fitWidth} aria-label={t("Fit width")} title={t("Fit width")}>
-        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M2.5 4v12M17.5 4v12M5.5 10h9M8 7.5L5.5 10 8 12.5M12 7.5l2.5 2.5-2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      <button class="btn btn-quiet btn-small btn-round step" onclick={() => setZoom(scale + 0.15)} aria-label={t("Zoom in")}><Icon icon={Plus} size={16} /></button>
+      <button class="btn btn-quiet btn-small btn-round icon fit" aria-pressed={fit} onclick={fitWidth} aria-label={t("Fit width")} title={t("Fit width")}>
+        <Icon icon={MoveHorizontal} size={16} />
       </button>
     </div>
     {#if tools}<div class="group tools">{@render tools()}</div>{/if}
@@ -409,7 +438,7 @@
   <div class="pages" bind:this={scroller} onscroll={onScroll} onscrollend={() => jumping !== null && land()} data-source-label={label} tabindex="0" role="region" aria-label={label}>
 
     {#if failed}
-      <p class="problem">{t("This PDF could not be displayed here. Open the original instead.")}</p>
+      <p class="problem error-message">{t("This PDF could not be displayed here. Open the original instead.")}</p>
     {:else if images}
       <p class="note">{t("The browser cannot open this PDF itself, usually because it is very large, so its pages are shown as pictures. Their text cannot be selected.")}</p>
     {/if}
@@ -437,8 +466,6 @@
     flex-direction: column;
     flex: 1;
     min-height: 0;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
     overflow: hidden;
     background: color-mix(in srgb, var(--ground) 70%, var(--rule));
     container: pdf-reader / inline-size;
@@ -465,13 +492,6 @@
     margin-left: auto;
   }
 
-  /* The arrows and the zoom steps are single characters: square buttons, so their hover wash is not a wide bar. */
-  .step {
-    min-width: 1.85rem;
-    padding-inline: 0;
-    font-size: var(--step-0);
-  }
-
   .page {
     display: flex;
     align-items: center;
@@ -482,7 +502,7 @@
 
   .page input {
     width: 2.75rem;
-    min-height: 1.85rem;
+    min-height: var(--control-small);
     padding: 0.1rem 0.25rem;
     border-color: var(--rule);
     text-align: center;
@@ -502,10 +522,6 @@
     min-width: 2.75rem;
     text-align: center;
     font-variant-numeric: tabular-nums;
-  }
-
-  .icon {
-    padding: 0.25rem 0.35rem;
   }
 
   .cited-jump {
@@ -534,7 +550,7 @@
     }
 
     .step {
-      min-width: 1.6rem;
+      --control-small: var(--control-mini);
     }
 
     .page {
@@ -627,7 +643,7 @@
     top: -0.7rem;
     right: 0.6rem;
     padding: 0 0.45rem;
-    border-radius: 4px;
+    border-radius: var(--radius-s);
     background: var(--marker);
     color: #2a2208;
     font-size: var(--step--2);
@@ -650,11 +666,6 @@
     :global(:root:not([data-theme='light'])) .layers :global(:is(canvas, img)) {
       filter: brightness(0.88) contrast(1.05);
     }
-  }
-
-  .problem {
-    color: var(--danger);
-    font-size: var(--step-0);
   }
 
   .note {

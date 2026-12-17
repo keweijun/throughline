@@ -13,7 +13,7 @@ test('right-click menus act on a section, a selected passage and a note', async 
   await sectionMenu.getByRole('menuitem', { name: 'Bookmark section' }).click();
   await expect(sectionMenu).toHaveCount(0);
   await expect(page.locator('.head .bookmark')).toHaveAttribute('aria-pressed', 'true');
-  await expect(row).toContainText('★');
+  await expect(row.locator('.star')).toHaveCount(1);
 
   // From the keyboard, the first item has focus and the arrows move through the menu; Escape gives focus back.
   await row.focus();
@@ -67,7 +67,7 @@ test('right-click menus act on a section, a selected passage and a note', async 
   expect(errors).toEqual([]);
 });
 
-test('a Studio chat is renamed in place and archived from its menu, and the cover in Studio has the course menu', async ({ page, course }) => {
+test('a Studio chat is renamed in place and archived from its menu', async ({ page, course }) => {
   const { errors } = await course('studio_browser_fixture');
   await page.locator('#open-course').click();
   const panel = page.locator('#course-studio');
@@ -94,12 +94,6 @@ test('a Studio chat is renamed in place and archived from its menu, and the cove
   await page.getByRole('menu', { name: 'Actions for Exam plan' }).getByRole('menuitem', { name: 'Archive' }).click();
   await expect(chats.locator('.chat')).toHaveCount(1);
   await expect(chats.locator('.chat')).toContainText('second');
-
-  // The course's cover in Studio has the course's menu.
-  await panel.locator('.head > .cover').click({ button: 'right' });
-  await expect(page.getByRole('menu', { name: /^More actions for/ }).getByRole('menuitem')).toHaveText(['Share…', 'Rename']);
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('menu')).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { X } from 'lucide';
   import type { Completion, CompletionContext, CompletionSource } from '@codemirror/autocomplete';
   import type { EditorView } from '@codemirror/view';
   import { insertChip, type ChipRange } from '../lib/editor';
@@ -8,7 +10,7 @@
   import { untrack } from 'svelte';
   import { studio, type StudioMessage, type StudioScope } from '../lib/studio.svelte';
   import { ADD_FILES, COURSE_IDEAS, COURSE_STARTS } from '../lib/starts';
-  import { prefersReducedMotion } from 'svelte/motion';
+  import { duration, easing } from '../lib/motion';
   import type { Snippet } from 'svelte';
   import Composer from './Composer.svelte';
   import StudioTurn from './StudioTurn.svelte';
@@ -225,11 +227,11 @@
     const was = boxWas;
     boxWas = undefined;
     placedBefore = studio.placed;
-    if (!was || !box || prefersReducedMotion.current) return;
+    if (!was || !box || !duration('move')) return;
     const now = box.getBoundingClientRect();
     const [dx, dy] = [was.left - now.left, was.top - now.top];
     if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
-    box.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
+    box.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: duration('move'), easing: easing('out') });
   });
 
   function fill(text: string) {
@@ -328,11 +330,11 @@
   <div class="panel-list transcript" bind:this={list} aria-live="polite" aria-busy={studio.running}>
     {#if studio.available === false}
       <div class="unavailable">
-        <p>{studio.error || t("Studio could not start Codex.")}</p>
+        <p class="error-message">{studio.error || t("Studio could not start Codex.")}</p>
         <CodexLink chat prompt={`$throughline ${course ? t('Open {course}', { course }) : ''}`} class="btn btn-small">{t("Open a Codex chat instead")}</CodexLink>
       </div>
     {:else if studio.available === null && studio.loading && !studio.starting}
-      <p class="panel-empty" role="status">{t("Starting Codex…")}</p>
+      <p class="panel-empty opening-line" aria-busy="true" role="status">{t("Starting Codex…")}</p>
     {:else if !studio.turns.length}
       <div class="welcome">
         {#if library}
@@ -353,7 +355,7 @@
       <StudioRequest {request} focus={active && i === 0} />
     {/each}
     {#if studio.available}<StudioSandbox />{/if}
-    {#if studio.error && studio.available}<p class="error" role="alert">{studio.error}</p>{/if}
+    {#if studio.error && studio.available}<p class="error error-message" role="alert">{studio.error}</p>{/if}
   </div>
 
   {#snippet target()}
@@ -362,7 +364,7 @@
       {#if studio.origin}
         <span class="origin" title={studio.origin.text}>
           <span class="origin-label">{studio.origin.label}</span>
-          <button type="button" onclick={() => (studio.origin = null)} aria-label={t("Remove where this came from")} title={t("Remove where this came from")}>×</button>
+          <button type="button" class="btn btn-mini btn-round btn-quiet" onclick={() => (studio.origin = null)} aria-label={t("Remove where this came from")} title={t("Remove where this came from")}><Icon icon={X} size={16} /></button>
         </span>
       {/if}
     </span>
@@ -379,14 +381,14 @@
   {#snippet actions()}
     <StudioControls part="model" />
     {#if stopping}
-      <button type="button" class="btn btn-small stop" onclick={() => void studio.stop()} title={t("Stop Codex")}>
-        <span class="square" aria-hidden="true"></span>{t("Stop")}
+      <button type="button" class="btn btn-small btn-round" onclick={() => void studio.stop()} aria-label={t("Stop")} title={t("Stop Codex")}>
+        <span class="square" aria-hidden="true"></span>
       </button>
     {/if}
   {/snippet}
   <div class="panel-foot">
     {#each made as item (item.name)}
-      <div class="made" role="status">
+      <div class="made card" role="status">
         <span>{t("Codex made the course {course}.", { course: item.title ?? item.name })}</span>
         <button class="btn btn-primary btn-small" onclick={() => openMade(item.name)}>{t("Open {course}", { course: item.title ?? item.name })}</button>
       </div>
@@ -422,8 +424,8 @@
         <ul class="starts" class:long={!library}>
           {#each examples as example (example.label)}
             <li>
-              <button onclick={() => fill(example.text)}>
-                <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d={example.icon} /></svg>
+              <button class="btn btn-small" onclick={() => fill(example.text)}>
+                <Icon icon={example.icon} size={16} />
                 {example.label}
               </button>
             </li>
@@ -454,7 +456,7 @@
 
   /* An empty chat asks its question in the middle of the frame, as a chat app does, with the ideas under it. */
   .welcome {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     display: grid;
     justify-items: center;
     gap: 0.75rem;
@@ -473,7 +475,6 @@
     gap: 0.5rem 1rem;
     padding: 0.6rem 0.8rem;
     border: 1px solid var(--accent);
-    border-radius: var(--radius);
     background: var(--accent-wash);
     font-weight: 600;
   }
@@ -549,10 +550,6 @@
     content: none;
   }
 
-  .starting .box :global(.composer) {
-    box-shadow: var(--shadow);
-  }
-
   /* The box names its chat and where a request came from; a new chat with neither needs no heading. */
   .starting:not(.from-elsewhere) .box :global(.composer .head) {
     display: none;
@@ -562,15 +559,15 @@
   .starting .welcome,
   .starting .box,
   .starting .starts {
-    animation: enter-rise 320ms var(--ease-out) backwards;
+    animation: enter-rise var(--move) var(--ease-out) backwards;
   }
 
   .starting .box {
-    animation-delay: 50ms;
+    animation-delay: calc(var(--quick) / 2);
   }
 
   .starting .starts {
-    animation-delay: 110ms;
+    animation-delay: var(--quick);
   }
 
   .starts {
@@ -600,20 +597,7 @@
   }
 
   .starts button {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
     padding: 0.35rem 0.8rem 0.35rem 0.65rem;
-    border: 1px solid var(--rule-strong);
-    border-radius: 999px;
-    background: var(--sheet);
-    color: var(--ink);
-    font: inherit;
-    font-size: var(--step--1);
-    font-weight: 500;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: border-color 0.15s ease, background-color 0.15s ease, translate 0.15s ease;
   }
 
   .starts button:hover,
@@ -622,19 +606,9 @@
     background: var(--raised);
   }
 
-  .starts button:active {
-    translate: 0 1px;
+  .starts :global(.lucide) {
+    color: var(--pencil);
   }
-
-  .starts svg {
-    flex: none;
-    fill: none;
-    stroke: var(--pencil);
-    stroke-width: 1.4;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
 
   .unavailable {
     display: grid;
@@ -645,21 +619,12 @@
   }
 
   .error {
-    animation: enter-rise var(--settle) var(--ease-out);
     margin: 0;
-    font-size: var(--step--1);
-    color: var(--danger);
-  }
-
-  .stop {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
   }
 
   .square {
-    width: 0.55rem;
-    height: 0.55rem;
+    width: 0.6rem;
+    height: 0.6rem;
     border-radius: 2px;
     background: currentColor;
   }
@@ -727,7 +692,7 @@
     max-width: 14rem;
     margin-left: 0.4rem;
     padding: 0 0.15rem 0 0.45rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--accent-wash);
     color: var(--accent);
     vertical-align: middle;
@@ -737,14 +702,5 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-  }
-
-  .origin button {
-    padding: 0 0.3rem;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
   }
 </style>

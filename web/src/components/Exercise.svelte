@@ -1,5 +1,7 @@
 <script lang="ts">
   import { AnotherIcon, LaterIcon, SkipIcon } from '../lib/menu-icons';
+  import Icon from './Icon.svelte';
+  import { Ellipsis, Pencil } from 'lucide';
   import { locale, t, diagnostic, type MessageKey } from '../lib/i18n.svelte';
   import { api } from '../lib/api';
   import { app } from '../lib/store.svelte';
@@ -13,6 +15,7 @@
   import Composer from './Composer.svelte';
   import Hint from './Hint.svelte';
   import { contextMenu, menu, type MenuSpec } from '../lib/menu.svelte';
+  import TurnControls from './TurnControls.svelte';
 
   let { task, number, showSection = false }: { task: Task; number?: number; showSection?: boolean } = $props();
 
@@ -52,7 +55,8 @@
 
   const jobs = $derived((app.state?.practice.jobs ?? []).filter((j) => j.task_id === task.id));
   const running = $derived(jobs.find((j) => app.isRunning(j.id)));
-  const working = $derived(!!running);
+  const runningTurn = $derived(app.turn(running?.id));
+  const working = $derived(!!runningTurn);
   // Preferences suggested in feedback on this exercise; one suggested from repeated skips is asked in Practice.
   const suggestions = $derived(app.suggestedBy(jobs.map((j) => j.id)));
   const latestJob = $derived([...jobs].sort((a, b) => (app.turn(a.id)?.started_at ?? 0) - (app.turn(b.id)?.started_at ?? 0)).at(-1));
@@ -184,7 +188,7 @@
   }
 </script>
 
-<article class="exercise" id="exercise-{task.id}" bind:this={article} class:solved use:contextMenu={exerciseMenu} aria-label={task.session_id ? t('Question {number}', { number: number ?? 0 }) : task.origin === 'review' ? (number ? t('Review question {number}', { number }) : t("Review question")) : task.origin === 'chapter_quiz' ? (number ? t('Quiz question {number}', { number }) : t("Quiz question")) : number ? t('Exercise {number}', { number }) : t("Exercise")}>
+<article class="exercise card" id="exercise-{task.id}" bind:this={article} class:solved use:contextMenu={exerciseMenu} aria-label={task.session_id ? t('Question {number}', { number: number ?? 0 }) : task.origin === 'review' ? (number ? t('Review question {number}', { number }) : t("Review question")) : task.origin === 'chapter_quiz' ? (number ? t('Quiz question {number}', { number }) : t("Quiz question")) : number ? t('Exercise {number}', { number }) : t("Exercise")}>
   <header>
     <span class="label">
       {#if task.origin === 'review'}
@@ -207,14 +211,14 @@
     </span>
     {#if noted.length}
       <button class="btn btn-quiet btn-small your-notes" onclick={() => app.showAnnotation(noted[0].id)}>
-        <span aria-hidden="true">✎</span> {noted.length === 1 ? t("1 note") : t("{count} notes", { count: noted.length })}
+        <span aria-hidden="true"><Icon icon={Pencil} size={12} /></span> {noted.length === 1 ? t("1 note") : t("{count} notes", { count: noted.length })}
       </button>
     {/if}
     {#if status}<span class="chip chip-{status.tone}">{status.label}</span>{/if}
     {#if setAside}
       <span class="more">
         <button
-          class="btn btn-quiet btn-small more-button"
+          class="btn btn-quiet btn-small btn-round more-button"
           data-menu-key={menuKey}
           aria-haspopup="menu"
           aria-expanded={menu.isOpen(menuKey)}
@@ -222,7 +226,7 @@
           title={t("More actions")}
           onclick={(event) => menu.toggle(exerciseMenu, event.currentTarget, menuKey, event)}
         >
-          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="4.5" cy="10" r="1.5" fill="currentColor" /><circle cx="10" cy="10" r="1.5" fill="currentColor" /><circle cx="15.5" cy="10" r="1.5" fill="currentColor" /></svg>
+          <Icon icon={Ellipsis} size={16} />
         </button>
       </span>
     {/if}
@@ -326,12 +330,11 @@
 
   {#if working}
     <p class="working">
-      <span class="chip"><span class="live-dot"></span>{t("The teacher is responding")}</span>
-      {#if running}<button class="btn btn-quiet btn-small" disabled={busy} onclick={() => stop(running)}>{t("Stop")}</button>{/if}
+      <TurnControls turn={runningTurn!} label={t("The teacher is responding")} onstop={() => stop(running!)} />
     </p>
   {:else}
     {#if failedJob}
-      <p class="problem">{t("The last request did not finish:")} {diagnostic(failedJob.error ?? latestTurn?.error ?? t("The response was interrupted. Please try again."))}</p>
+      <p class="problem error-message">{t("The last request did not finish:")} {diagnostic(failedJob.error ?? latestTurn?.error ?? t("The response was interrupted. Please try again."))}</p>
     {/if}
     {#if !composing && !asking}
       <div class="solved-row">
@@ -377,7 +380,7 @@
     {/if}
     {/if}
     {#if confirmSolution}
-      <div class="confirm" role="group" aria-label={t("Confirm full solution")}>
+      <div class="confirm confirmation" role="group" aria-label={t("Confirm full solution")}>
         <p>{t("After you see the solution, a correct answer to this exercise counts as solved with help, not on your own.")}</p>
         <div>
           <button class="btn btn-small" onclick={() => act('solution')}>{t("Show the solution")}</button>
@@ -385,7 +388,7 @@
         </div>
       </div>
     {:else if confirmSkip}
-      <div class="confirm" role="group" aria-label={t("Skip this exercise")}>
+      <div class="confirm confirmation" role="group" aria-label={t("Skip this exercise")}>
         <p>{t("A skipped exercise is closed: it is not counted as open and does not come back later. Why skip it?")}</p>
         <div>
           {#each Object.entries(skipReasons) as [reason, label]}
@@ -409,8 +412,6 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 0.85rem;
     padding: 1.25rem 1.35rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
     background: var(--sheet);
   }
 
@@ -478,7 +479,7 @@
   }
 
   .parts {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem 1rem;
@@ -582,24 +583,8 @@
     margin-left: auto;
   }
 
-  .more-button {
-    padding-inline: 0.35rem;
-    color: var(--pencil);
-  }
-
   .solved-row {
     gap: 0.5rem;
-  }
-
-  .confirm {
-    animation: enter-rise var(--settle) var(--ease-out);
-    display: grid;
-    gap: 0.5rem;
-    padding: 0.75rem 0.9rem;
-    border-radius: var(--radius);
-    background: var(--caution-wash);
-    color: var(--ink);
-    font-size: var(--step-0);
   }
 
   .confirm div {
@@ -609,15 +594,9 @@
   }
 
   .note {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     font-size: var(--step--1);
     color: var(--pencil);
-  }
-
-  .problem {
-    animation: enter-rise var(--settle) var(--ease-out);
-    font-size: var(--step-0);
-    color: var(--danger);
   }
 
   .working {

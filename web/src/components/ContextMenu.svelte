@@ -1,8 +1,13 @@
 <script lang="ts">
   import { itemsOf, menu, type MenuItem } from '../lib/menu.svelte';
   import { pop } from '../lib/motion';
+  import Icon from './Icon.svelte';
 
-  /** The one menu on screen (ADR 0031): at the pointer for a right-click, under the button for a … menu. */
+  /**
+   * The one menu on screen (ADR 0031): at the pointer for a right-click, under the button for a … menu. It is the app's
+   * menu (`.popover.action-menu` in app.css: frame, surface, shadow, rows); this adds where it opens, the icon column
+   * and what removes or skips.
+   */
   let list = $state<HTMLElement>();
   let left = $state(0);
   let top = $state(0);
@@ -74,19 +79,13 @@
 
 <!-- Each item's icon, in a column every item keeps, so the labels line up. -->
 {#snippet icon(item: MenuItem)}
-  <span class="icon" aria-hidden="true">
-    {#if item.icon}
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-        {#each item.icon as [tag, attributes], index (index)}<svelte:element this={tag} {...attributes} />{/each}
-      </svg>
-    {/if}
-  </span>
+  <span class="icon">{#if item.icon}<Icon icon={item.icon} size={16} />{/if}</span>
 {/snippet}
 
 {#if open && shown.length}
   <ul
     bind:this={list}
-    class="context-menu"
+    class="context-menu action-menu popover"
     role="menu"
     tabindex="-1"
     aria-label={spec?.label}
@@ -99,7 +98,7 @@
     {#each shown as item, index (index)}
       <li role="none" class:danger={item.danger} class:divided={index > 0 && item.danger && !shown[index - 1].danger}>
         {#if item.href}
-          <a role="menuitem" tabindex="-1" href={item.href} onclick={() => choose(item)}>{@render icon(item)}{item.label}</a>
+          <a class="menu-link" role="menuitem" tabindex="-1" href={item.href} onclick={() => choose(item)}>{@render icon(item)}{item.label}</a>
         {:else}
           <button role="menuitem" tabindex="-1" disabled={item.disabled} onclick={() => choose(item)}>{@render icon(item)}{item.label}</button>
         {/if}
@@ -109,19 +108,12 @@
 {/if}
 
 <style>
+  /* Fixed at the point or under the button, over everything, rather than inside what opened it. */
   .context-menu {
     position: fixed;
+    right: auto;
     z-index: 1000;
-    display: grid;
-    min-width: 11rem;
     max-width: 20rem;
-    margin: 0;
-    padding: 0.3rem;
-    list-style: none;
-    border: 1px solid var(--rule);
-    border-radius: 10px;
-    background: var(--sheet);
-    box-shadow: var(--shadow);
     transform-origin: top left;
   }
 
@@ -129,43 +121,15 @@
     outline: none;
   }
 
-  /* As in the app's other menus, one rule at most: above what removes or skips. */
-  .divided {
-    margin-top: 0.2rem;
-    padding-top: 0.2rem;
-    border-top: 1px solid var(--rule);
-  }
-
-  button,
-  a {
+  /* Rows lay out their icon beside the label; their padding, corners, type and states are the shared menu's. */
+  .context-menu :is(button, a) {
     display: flex;
     align-items: center;
     gap: 0.55rem;
-    width: 100%;
-    padding: 0.4rem 0.6rem;
-    border: 0;
-    border-radius: var(--radius);
-    background: transparent;
-    color: var(--ink);
-    font: inherit;
-    font-size: var(--step--1);
-    font-weight: 500;
-    text-align: left;
-    cursor: pointer;
   }
 
-  button:hover:not(:disabled),
-  button:focus-visible,
-  a:hover,
-  a:focus-visible {
-    background: var(--accent-wash);
+  .context-menu :is(button, a):focus-visible {
     outline: none;
-    text-decoration: none;
-  }
-
-  button:disabled {
-    color: var(--pencil);
-    cursor: default;
   }
 
   .icon {
@@ -177,16 +141,19 @@
     color: var(--pencil);
   }
 
-  .danger button {
+  /* One rule at most, above what removes or skips, as on a course card's menu. */
+  .divided {
+    margin-top: 0.2rem;
+    padding-top: 0.2rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .danger button,
+  .danger .icon {
     color: var(--danger);
   }
 
-  .danger .icon {
-    color: inherit;
-  }
-
-  .danger button:hover:not(:disabled),
-  .danger button:focus-visible {
+  .danger button:enabled:is(:hover, :focus-visible) {
     background: var(--danger-wash);
   }
 </style>

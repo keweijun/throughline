@@ -1,12 +1,14 @@
 <script lang="ts">
-    import { panelCoversLesson } from '../lib/media';
-  import { fold } from '../lib/motion';
+  import { duration, fold, scrollBehavior } from '../lib/motion';
+  import Icon from './Icon.svelte';
+  import { ChevronDown, ChevronRight, Pencil } from 'lucide';
+  import { panelCoversLesson } from '../lib/media';
   import { passage } from '../lib/passage.svelte';
   import { locale, t } from '../lib/i18n.svelte';
 
   import { api } from '../lib/api';
   import { app } from '../lib/store.svelte';
-    import { markdown } from '../lib/markdown';
+  import { markdown } from '../lib/markdown';
   import { lessonStatus, questionTurnIds } from '../lib/format';
   import type { Question, QuestionReply, Turn } from '../lib/types';
   import TurnControls from './TurnControls.svelte';
@@ -40,10 +42,10 @@
     if (app.focusThread !== question.id || !node || !app.panelShown) return;
     open = true;
     // By the next frame the thread may have been drawn again, say for the section the learner went back to.
-    requestAnimationFrame(() => node?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    requestAnimationFrame(() => node?.scrollIntoView({ block: 'center', behavior: scrollBehavior() }));
     flash = true;
     app.focusThread = null;
-    const timer = setTimeout(() => (flash = false), 1600);
+    const timer = setTimeout(() => (flash = false), duration('highlight'));
     return () => clearTimeout(timer);
   });
 
@@ -64,7 +66,7 @@
   });
 
   function backToQuestion() {
-    node?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    node?.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
   }
 
   async function choose(choice: 'accept' | 'decline') {
@@ -85,8 +87,8 @@
   const noted = $derived(mine.filter((a) => a.note));
 
   // A long list stays scannable: each thread shows a one-line summary until it is opened.
-  const summary = $derived.by((): { label: string; tone: string; live?: boolean } => {
-    if (questionTurnIds(question).some((id) => app.isRunning(id))) return { label: t("Answering"), tone: 'accent', live: true };
+  // While a reply is written the header shows it with its Pause instead (`writing`).
+  const summary = $derived.by((): { label: string; tone: string } => {
     if (answer && answer.status !== 'completed') return { label: t(lessonStatus[answer.status].label), tone: lessonStatus[answer.status].tone };
     if (supplement && supplement.status !== 'completed') return { label: t(lessonStatus[supplement.status].label), tone: lessonStatus[supplement.status].tone };
     if (question.from_sender) return { label: t("From the shared course"), tone: 'plain' };
@@ -96,6 +98,8 @@
     return { label: answer ? t("Answered") : t("Not started"), tone: 'plain' };
   });
   const followUps = $derived(question.replies?.length ?? 0);
+  // The reply being written, the answer, a follow-up or the supplement: its Stop sits by the Answering chip.
+  const writing = $derived(questionTurnIds(question).map((id) => app.turn(id)).find((turn) => turn?.status === 'running'));
 </script>
 
 <!-- Every question the learner asks reads the same way, quote first, so a follow-up looks like the question that opened the thread. -->
@@ -103,10 +107,9 @@
   {#if turn.text}
     <div class="prose answer" data-turn-id={turn.id} use:passage={{ section: turn.concept_id, anchor: { turn_id: turn.id } }} use:markdown={{ passage: true, language: locale.language, text: turn.text, refs: turn.source_refs, onSource: (r) => app.openSource(r), streaming: turn.status === 'running' }}></div>
   {/if}
-  {#if turn.status !== 'completed'}
+  {#if turn.status !== 'completed' && turn.status !== 'running'}
     <div class="state">
-      {#if turn.status !== 'running'}<span class="chip chip-{lessonStatus[turn.status].tone}">{t(lessonStatus[turn.status].label)}</span>{/if}
-      <TurnControls {turn} pauseLabel={t("Pause")} regenerateLabel={t("Answer again")} />
+      <TurnControls {turn} chip={false} regenerateLabel={t("Regenerate answer")} />
     </div>
   {/if}
   <SuggestedMemory entries={app.suggestedBy([turn.id])} />
@@ -117,27 +120,31 @@
 <article class="thread" class:flash class:open id="thread-{question.id}" bind:this={node} data-question-id={question.from_sender ? undefined : question.id}>
   <div class="head" bind:this={head}>
     <button
-      class="toggle"
+      class="toggle btn btn-round btn-mini btn-quiet"
       aria-expanded={open}
       aria-controls="thread-body-{question.id}"
       aria-label={open ? t("Collapse question") : t("Expand question")}
       onclick={() => (open = !open)}
-    ><span aria-hidden="true" class="chevron" class:open></span></button>
+    ><Icon icon={open ? ChevronDown : ChevronRight} size={16} /></button>
     <!-- The whole summary opens the thread; the toggle button is the keyboard-accessible control. -->
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div class="summary" onclick={() => (open = true)}>
-      <div class="asked">
+    <div class="summary" onclick={(event) => (event.target as Element).closest('button') || (open = true)}>
+      <div class="asked" class:card={open}>
         {#if open && question.selection}<blockquote class="prose asked-passage" use:markdown={{ passage: false, language: locale.language, text: question.selection }}></blockquote>{/if}
         <div class="prose title" role="heading" aria-level="4" aria-label={question.question} use:markdown={{ passage: false, language: locale.language, text: question.question }}></div>
         {#if open}<AttachedImages images={question.images ?? []} small />{/if}
       </div>
       <p class="meta">
-        <span class="chip chip-{summary.tone}">{#if summary.live}<span class="live-dot"></span>{/if}{summary.label}</span>
+        {#if writing}
+          <TurnControls turn={writing} label={t("Answering")} stopLabel={writing.id === supplement?.id ? t("Stop supplement") : undefined} />
+        {:else}
+          <span class="chip chip-{summary.tone}">{summary.label}</span>
+        {/if}
         {#if !open && question.images?.length}<span>{question.images.length === 1 ? t("1 image") : t("{count} images", { count: question.images.length })}</span>{/if}
         {#if followUps}<span>{followUps === 1 ? t("1 follow-up") : t("{count} follow-ups", { count: followUps })}</span>{/if}
         {#if noted.length}
           <button class="your-notes" onclick={(e) => (e.stopPropagation(), app.showAnnotation(noted[0].id))}>
-            <span aria-hidden="true">✎</span> {noted.length === 1 ? t("1 note") : t("{count} notes", { count: noted.length })}
+            <span aria-hidden="true"><Icon icon={Pencil} size={12} /></span> {noted.length === 1 ? t("1 note") : t("{count} notes", { count: noted.length })}
           </button>
         {/if}
       </p>
@@ -185,21 +192,22 @@
     <section class="supplement" aria-label={t("Foundation supplement")}>
       <p class="supplement-status">
         {t("Foundation:")} {decision?.supplement_goal}
-        {#if supplement.status !== 'running' && supplement.status !== 'completed'}
-          <span class="chip chip-{lessonStatus[supplement.status].tone}">{t(lessonStatus[supplement.status].label)}</span>
-        {/if}
       </p>
       {#if supplement.text}
         <div class="prose" data-turn-id={supplement.id} use:passage={{ section: supplement.concept_id, anchor: { turn_id: supplement.id } }} use:markdown={{ passage: true, language: locale.language, text: supplement.text, refs: supplement.source_refs, onSource: (r) => app.openSource(r), streaming: supplement.status === 'running' }}></div>
       {/if}
-      <TurnControls turn={supplement} pauseLabel={t("Pause supplement")} regenerateLabel={t("Regenerate supplement")} />
+      {#if supplement.status !== 'completed' && supplement.status !== 'running'}
+        <div class="state">
+          <TurnControls turn={supplement} regenerateLabel={t("Regenerate supplement")} />
+        </div>
+      {/if}
     </section>
   {/if}
 
   {#each question.replies ?? [] as item (item.id)}
     {@const turn = app.turn(item.turn_id)}
     <section class="reply">
-      <div class="asked">
+      <div class="asked card">
         {#if item.selection}<blockquote class="prose asked-passage" use:markdown={{ passage: false, language: locale.language, text: item.selection }}></blockquote>{/if}
         <div class="prose title" use:markdown={{ passage: false, language: locale.language, text: item.question }}></div>
         <AttachedImages images={item.images ?? []} small />
@@ -209,7 +217,7 @@
       {:else}
         <div class="state">
           <p class="decision">{t("This reply did not start. Try again.")}</p>
-          <button class="btn btn-small" disabled={busy} onclick={() => retryMissing(item)}>{t("Answer again")}</button>
+          <button class="btn btn-small" disabled={busy} onclick={() => retryMissing(item)}>{t("Regenerate answer")}</button>
         </div>
       {/if}
     </section>
@@ -225,15 +233,6 @@
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0.3rem;
     align-items: start;
-  }
-
-  .toggle {
-    width: 1.4rem;
-    padding: 0.1rem 0;
-    border: 0;
-    background: none;
-    color: var(--pencil);
-    cursor: pointer;
   }
 
   .summary {
@@ -263,6 +262,12 @@
     gap: 0.2rem 0.6rem;
     font-size: var(--step--1);
     color: var(--pencil);
+  }
+
+  /* Stop is no taller than the chip beside it, so the answer does not move up when it goes. */
+  .meta :global(.turn-controls .btn) {
+    min-height: 0;
+    padding-block: 0.1rem;
   }
 
   .body {
@@ -303,7 +308,7 @@
     font-weight: 600;
     text-align: left;
     cursor: pointer;
-    animation: enter-fade var(--quick) ease;
+    animation: enter-fade var(--quick) var(--ease-out);
   }
 
   .pin-title {
@@ -329,25 +334,11 @@
     display: grid;
     gap: 0.4rem;
     padding: 0.55rem 0.75rem 0.6rem;
-    border-radius: var(--radius);
-    background: var(--accent-wash);
   }
 
   /* Follow-ups keep the open thread's inset for the panel's close button, so every question box lines up. */
   .reply .asked {
     margin-right: 2.2rem;
-  }
-
-  .thread.flash {
-    animation: flash 1.6s ease-out;
-  }
-
-  @keyframes flash {
-    0%,
-    30% {
-      background: var(--marker-wash);
-      box-shadow: 0 0 0 0.6rem var(--marker-wash);
-    }
   }
 
   .thread {
@@ -358,7 +349,6 @@
     border-bottom: 1px solid var(--rule);
   }
 
-
   .title {
     font-family: var(--sans);
     font-size: var(--step-0);
@@ -368,7 +358,7 @@
 
   .answer,
   .supplement .prose {
-    font-size: var(--step-0);
+    font-size: 1rem;
     line-height: 1.65;
   }
 
@@ -401,7 +391,7 @@
   }
 
   .later {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -409,7 +399,6 @@
     font-size: var(--step--1);
     color: var(--accent);
   }
-
 
   .suggest {
     animation: enter-rise var(--settle) var(--ease-out);

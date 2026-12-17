@@ -1,8 +1,9 @@
 // Converting a course from the old single-table format to the new tables (notes/data.md section 5).
 //
 //   1. Read every document of `course.sqlite3` (namespace, key, value) and the format from course/schema.
-//   2. Bring an older format to 7 in memory: UPGRADES holds one step per old format. Formats 1-6 are a later lane's job;
-//      until then such a course is refused with a message, unchanged.
+//   2. Bring an older format to 7 in memory (core/convert/upgrades.ts: the six migrations of throughline/migrations.py
+//      as steps over the parsed documents). Verification then compares with the upgraded documents, which is what the
+//      Python app would have stored on opening the course.
 //   3. Write a new file `course.sqlite3.converting` beside the old one: the schema without triggers, every row in one
 //      transaction, then the triggers and `PRAGMA user_version`.
 //   4. Verify: every document of every namespace is rebuilt from the new rows and compared with the original (JSON
@@ -16,11 +17,9 @@ import { join as joinPath } from 'node:path';
 import { Db, type Value } from '../platform/db';
 import { createSchema, triggersSql, FORMAT } from '../db/schema';
 import { MAPPINGS, type Documents, type Mapping, type Writer } from './mappings';
+import { upgrade } from './upgrades';
 
 export const CURRENT_OLD_FORMAT = 7;
-
-/** One step per old format, bringing parsed documents from format N to N + 1 (ports of throughline/migrations.py). */
-export const UPGRADES: Record<number, (documents: Documents) => void> = {};
 
 export class ConversionError extends Error {
   constructor(
@@ -111,13 +110,23 @@ export function convert(folder: string, options: { dryRun?: boolean; log?: (line
     old.close();
     throw new ConversionError('course_too_new', `This course was saved by a newer Throughline (format ${format}); update Throughline to open it`);
   }
-  for (let step = format; step < CURRENT_OLD_FORMAT; step++) {
-    const upgrade = UPGRADES[step];
-    if (!upgrade) {
+  if (format < CURRENT_OLD_FORMAT) {
+    const textual = new Set([...byNamespace].filter(([, m]) => m.raw).map(([ns]) => ns));
+    try {
+      upgrade({ docs: documents, text: raw, textual }, format);
+    } catch (error) {
       old.close();
-      throw new ConversionError('format_unsupported', `Courses of format ${format} cannot be converted yet; open it once in Throughline 0.76 to bring it to format 7`);
+      throw new ConversionError('upgrade_failed', `This course (format ${format}) could not be brought to format 7: ${(error as Error).message}`);
     }
-    upgrade(documents);
+    // What the steps changed is the course now: counts and verification follow the upgraded documents.
+    for (const [namespace, docs] of documents) {
+      if (textual.has(namespace)) continue;
+      const space = raw.get(namespace) ?? new Map<string, string>();
+      for (const key of [...space.keys()]) if (!docs.has(key)) space.delete(key);
+      for (const [key, value] of docs) if (!space.has(key)) space.set(key, JSON.stringify(value));
+      raw.set(namespace, space);
+    }
+    for (const [namespace, docs] of raw) counts[namespace] = docs.size;
   }
 
   // 3. Write.

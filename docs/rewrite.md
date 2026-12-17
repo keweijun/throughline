@@ -50,6 +50,13 @@ converted when served: the old file is kept as `backups/course-format-7.sqlite3`
 replies (`tests/fixtures/lesson-replies.json`) instead of calling Codex. Without `--model`, the teacher model, effort and
 tier come from the Python app's per-user `settings.json`, as today.
 
+Every old format converts: a course of format 1–6 is first brought to format 7 in memory by
+`core/convert/upgrades.ts`, the six migrations of `throughline/migrations.py` as steps over the parsed documents, and
+the converter then verifies against those upgraded documents. `tests/upgrades.test.ts` converts every fixture in
+`tests/fixtures/courses/` and compares each document, key order included, with what the Python app's `upgrade` makes
+of the same fixture. Review sets made from format-5 reviews are named by the local calendar day
+(`migrated-review:<date>`, Python's `datetime.fromtimestamp`), so the test gives Python the same time zone as Bun.
+
 Converting alone: `bun local/main.ts convert <folder> [--dry-run]` (a dry run writes `course.sqlite3.converting` and
 verifies it, leaving the course as it was).
 
@@ -348,8 +355,6 @@ unfinished lesson, one).
   1–5 KB gzipped and arrives in 2–17 ms). Typeset only the lessons in view (an IntersectionObserver with a placeholder
   of the right height), and keep the last few sections' rendered lessons alive instead of tearing them down, so opening
   one again costs nothing.
-- **Old formats 1–6** are refused with a message (`UPGRADES` in `convert.ts` is where each step goes); lane D ports
-  `throughline/migrations.py` as in-memory steps and adds a test per fixture.
 - **Conversion on open of a library** is not wired: `serve` converts the folders it is given. Lane D owns the library,
   its listing and the conversion progress on the library card.
 - **The turn engine covers lessons only**: mainline turns and prepared steps, their completion hooks for the step plan,

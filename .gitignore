@@ -17,3 +17,4 @@ dist/
 .playwright-mcp/
 .claude/
 test-results/
+.browser-tests/

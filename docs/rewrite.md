@@ -16,8 +16,8 @@ app/
   core/              everything both deployments run
     platform/        the only modules that may use Bun-only APIs: db.ts (bun:sqlite), spawn.ts (child processes),
                      pdf.ts (PDFium as WebAssembly); images and passwords join them when a lane needs them
-    ops/             operation modules by their stable names: registry.ts (execute, read/write transaction, `pdf`
-                     operations), modules.ts (registers every module), sources.ts (sources and readings), ...
+    ops/             operation modules by their stable names: registry.ts (registering, stubs, execute/executeOn),
+                     modules.ts (the one list of modules), stubs.ts, sources.ts (sources and readings), ...
     db/              schema.sql (format 1000), schema.ts (live tables, triggers), record.ts (document <-> row codec)
     convert/         the converter from the old single-table format: convert.ts (steps), mappings.ts (per namespace)
     live/            copy.ts: the first load, changed rows since a seq, the data_version watcher
@@ -53,8 +53,76 @@ tier come from the Python app's per-user `settings.json`, as today.
 Converting alone: `bun local/main.ts convert <folder> [--dry-run]` (a dry run writes `course.sqlite3.converting` and
 verifies it, leaving the course as it was).
 
-Checks: `bun run check` (tsc, svelte-check) and `bun test`. The prompt comparison test runs the Python app, so it needs
+Checks: `bun run check` (tsc, svelte-check) and `bun test`. CI runs both on every pull request into `rewrite` (the
+`bun` job; required before merging), and the browser specs below (the `bun-browser` job, reported but not required
+yet). Nothing releases from `rewrite`: the release job runs only on pushes to `main`. The prompt comparison test runs the Python app, so it needs
 the repository's `.venv` (`python -m venv .venv && .venv/bin/pip install -e ".[pdf,dev]"`); without it, that test is skipped.
+
+## Operations and the command
+
+**How an operation is written.** One module per Python operation module, `core/ops/<module>.ts` (the Python name:
+`practice.ts`, `curriculum.ts`), exporting `OPERATIONS: Operations`, each entry `{ run(ctx, request), read?, pdf? }`:
+
+- `run({ records, plan, folder }, request)` is synchronous and returns the Python operation's result, same fields,
+  same key order, same error codes (`throw new OperationError(code, message)`). `records` reads and writes the old
+  JSON shapes through the converter's mappings; `plan` is the course plan as the transaction began; `folder` is the
+  course folder, for files (snapshots, rendered pages, answer images).
+- `read: true` for the operations in Python's `api.READS`: they run in a read transaction, beside a writer.
+- `pdf: true` when it needs PDFium: the entry points load it (asynchronously, once) before the transaction.
+
+**How it is registered.** Add one import and one `register(...)` line to `core/ops/modules.ts`, the only list of
+modules. Registering a name twice throws, so two lanes cannot silently both own an operation.
+
+**How to stub one.** When your work needs an operation another lane has not ported, add a narrow stand-in to `STUBS`
+in `core/ops/stubs.ts` with a comment saying what it leaves out and whose it is; `modules.ts` registers stubs last
+with `stub()`, which never replaces a real registration, so the real module wins whenever it lands and the stub can
+be deleted then. `stubbed()` lists what is still stubbed (now: `curriculum.save`, lane B's).
+
+**How it runs** (`core/ops/registry.ts`, lane D's). Both entrances end in one function, `runIn`, which keeps what
+`throughline/api.py` did: a read in a read transaction, a write in `BEGIN IMMEDIATE`; a deployment's guard under the
+write lock (locally `writeGuard`, `local/library/moving.ts`: `.moving` refuses writes with `course_moved`, a leftover
+marker is cleared); `course_not_initialized` before `course.init`; replay by `request_id` for `position.save`
+(`mainline.enter` keeps its own receipt).
+
+- `executeOn(course, request)`: the server and the teacher, on a course held open; writes go through `course.write`,
+  so the live copy flushes before the answer.
+- `execute(folder, request, { guard })`: the command and scripts; opens the folder, converting a course still in the
+  old format first (backup kept), creating an empty one for `course.init`. A server holding that course open sees the
+  change through `PRAGMA data_version`.
+
+Both are async only for PDFium; nothing awaits inside the transaction.
+
+**The command.** `throughline --workspace <folder> | --course <name> [--request <file>]` is `bun local/cli.ts ...` in a
+checkout (the compiled binary later). Output is Python's: `{"ok": true, "result": ...}` /
+`{"ok": false, "error": {code, message}}`, ASCII-escaped with `", "` and `": "` separators, exit 1 on error,
+`internal_error` for a bug. `core/ops/lesson-skeleton.ts` registers what the skeleton ported (`stream.*`, `lesson.*`,
+`mainline.enter`, `session.resume`, `interaction.record`, `curriculum.context`, `deferred.list`); lane A moves those
+into its own modules. `tests/operations.test.ts` checks the entry point, the stub rules, and which of the 50 promised
+operations (`tests/test_stable_operations.py`) are registered.
+
+## Browser tests
+
+The Python app's Playwright specs in `web/tests/` run unchanged against the new app:
+
+```
+bun scripts/browser-tests.ts --list            which specs are ready, and which fixture hosts each still waits for
+bun scripts/browser-tests.ts                   every ready spec (all its hosts ported)
+bun scripts/browser-tests.ts steps reader      named specs; add `-- <playwright flags>` (e.g. `-- --grep "check"`)
+```
+
+It builds the page, copies the specs into `.browser-tests/tests/` (ignored) beside a `fixture.ts` that re-exports
+`app/tests/browser/fixture.ts`, and runs Playwright under Node with the Python app's settings. The new fixture is the
+old one with three changes: `course('<module>')` starts `bun app/tests/browser/hosts/<module>.ts`, `courseOperation`
+runs `bun local/cli.ts --workspace`, and `samplePdf` is written in TypeScript.
+
+**Porting a fixture host**: each `tests/<module>.py` becomes `app/tests/browser/hosts/<module>.ts`, line for line:
+`execute(root, {...})` stays (from `tests/browser/host.ts`), the `Runner` class becomes `fakeModel(async (prompt,
+turn) => ...)` with `turn.emit` and `await turn.cancel.wait(seconds)`, and `serve(...)` prints the port. The lane whose
+area a spec covers ports its hosts; a spec runs once all the hosts it names exist. Ported so far:
+`steps_browser_fixture`, `prepared_steps_browser_fixture` (`steps.spec.ts`: 4 of 9 pass; the rest wait for lane A's
+page: starting a lesson before any section is entered, Regenerate, and the confirmation when moving during a step).
+Hosts that use the library, the launcher, Codex checks or Studio wait for those servers (lane D's library, lane B's
+Studio).
 
 ## Measuring
 
@@ -75,8 +143,9 @@ Re-run these on the real course after any change that touches the first load, a 
 
 ## Conventions
 
-**An operation** is a synchronous function of `(records, plan, request)` in `core/course` or `core/teach`, ported from
-the Python operation of the same name with the same error codes. It is run through `course.write(op)`, which wraps it in
+**An operation** is a synchronous function ported from the Python operation of the same name with the same error codes
+(registered as in "Operations and the command"; helpers shared by several live in `core/course` or `core/teach`). The
+server runs it through `course.write(op)`, which wraps it in
 one `BEGIN IMMEDIATE` transaction and then flushes the live copy, so the page sees the change before the POST answers.
 Nothing awaits inside a write; a model turn's work happens outside, and each of its writes is a write of its own.
 Operations still read and write records in the old JSON shapes (`Records.put('lessons', id, doc)`), through the
@@ -109,10 +178,8 @@ one learner's machine; a host with many accounts supplies its own and builds its
 
 ## Sources and the reader (lane B)
 
-**Operations** live in `core/ops/<module>.ts`, each exporting `OPERATIONS` (name → `{run, read?, pdf?}`), registered in
-`core/ops/modules.ts`, and run with `execute(course, request)` (`core/ops/registry.ts`): a write transaction, or a read
-one for the operations Python listed in `api.READS`. `pdf: true` loads PDFium first (it loads asynchronously once; the
-operation itself stays synchronous). Lane D's command entry point calls `execute` too. `sources.ts` holds `source.*` and
+**Operations** follow "Operations and the command" above; the server runs them with `executeOn(course, request)`.
+`sources.ts` holds `source.*` and
 the readings operations; `core/server/sources.ts` the reader's routes (`/sources/:source/:revision/:unit[?format=image|pdf]`,
 `/figures/:id[?format=image]`, `/search/sources?q=`). The PDF route answers single byte ranges, as Starlette's
 FileResponse does.
@@ -300,4 +367,6 @@ unfinished lesson, one).
 - **The `changes` table is never trimmed** yet. Trim rows older than the oldest connected page's seq or a day; a page
   whose `after` is older than the oldest row gets `reset`.
 - **No compiled single binary yet** (lane D): the page is served from `app/dist/web`.
-- **Python's CI is untouched** and does not run `bun test`; add a Bun job when the branch gets one.
+- **Starting a lesson with no position**: the Python host enters the first route section when a course has no
+  position yet (`host.start_lesson`); the page and `Teacher.startLesson` do not, so a new course shows "No learning
+  route yet" until a section is entered. Lane A's (steps.spec's prepared-step test shows it).

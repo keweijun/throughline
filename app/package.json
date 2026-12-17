@@ -12,6 +12,8 @@
     "convert": "bun local/main.ts convert"
   },
   "dependencies": {
+    "@embedpdf/pdfium": "2.15.1",
+    "fast-png": "8.0.0",
     "hono": "5.0.3"
   },
   "devDependencies": {

@@ -1,0 +1,32 @@
+{
+  "name": "throughline",
+  "private": true,
+  "version": "1.0.0-dev",
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit -p tsconfig.json && svelte-check --tsconfig ./web/tsconfig.json --threshold error",
+    "test": "bun test",
+    "build:web": "vite build --config web/vite.config.ts",
+    "serve": "bun local/main.ts serve",
+    "start": "bun run build:web && bun local/main.ts serve",
+    "convert": "bun local/main.ts convert"
+  },
+  "dependencies": {
+    "hono": "5.0.3"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@types/bun": "1.4.5",
+    "svelte": "5.61.1",
+    "svelte-check": "4.8.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.4",
+    "katex": "0.19.1",
+    "marked": "18.4.2",
+    "dompurify": "3.5.1",
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource-variable/source-serif-4": "5.3.1",
+    "lucide": "1.84.0",
+    "playwright": "1.64.1"
+  }
+}

@@ -1,0 +1,88 @@
+// Bodies: what the page fetches when it opens a section or a turn (notes/data.md 4.2). Section bodies are the texts of
+// the section's lesson turns, its check questions and its overview; a turn body is one turn's text and citations.
+
+import type { Doc } from '../db/record';
+import type { Records } from '../course/records';
+import { OperationError } from '../course/records';
+import { context, language, type Plan } from '../course/operations';
+import { STEP_BLOCK } from '../teach/prompts';
+
+/** What the learner sees of a reply: without the host's blocks (lesson-step, memory note, course change, key points). */
+export function shown(text: string): string {
+  return text.replace(STEP_BLOCK, '').replace(/\s*<(course-memory|course-change|key-points|teaching-decision)>[\s\S]*?(<\/\1>|$)/g, '');
+}
+
+export function turnBody(r: Records, id: string): { id: string; text: string; source_refs: unknown[] } {
+  const row = r.db.get<{ text: string; source_refs: string | null }>('SELECT text, source_refs FROM turn_texts WHERE turn_id = ?', id);
+  if (!row) throw new OperationError('unknown_turn', id);
+  return { id, text: shown(row.text), source_refs: row.source_refs ? JSON.parse(row.source_refs) : [] };
+}
+
+const OVERVIEW_FALLBACK = {
+  en: {
+    builds_on: 'Builds on {}',
+    separator: ', ',
+    continues: 'Continues from {}',
+    start: 'Start with the fundamental questions of this course',
+    core_problem: 'How can we understand {} and what problem does it solve?',
+    steps: ['Develop an intuitive picture of {}', 'Identify key relationships, notation, and conditions', 'Check understanding with an example, then try exercises'],
+    prepares: 'Prepares for {}',
+    review: 'Review this section and apply the concepts to combined problems',
+    target_ability: 'Explain {} and apply it to related problems',
+  },
+  'zh-CN': {
+    builds_on: '建立在{}之上',
+    separator: '、',
+    continues: '承接{}',
+    start: '从本课程最基本的问题开始',
+    core_problem: '如何理解{}？它解决什么问题？',
+    steps: ['建立对{}的直观理解', '弄清关键关系、记号和适用条件', '用例题检验理解，然后做练习'],
+    prepares: '为{}做准备',
+    review: '复习本小节，并把这些概念用于综合问题',
+    target_ability: '能够解释{}并用它解决相关问题',
+  },
+};
+const fill = (template: string, value: string) => template.replace('{}', value);
+
+/** The section's overview as Navigation.preview builds it. */
+function overview(r: Records, plan: Plan, ctx: Doc): Doc {
+  const concept = ctx.concept as Doc;
+  const index = plan.route.indexOf(concept.id as string);
+  const previous = index > 0 ? plan.concepts.find((c) => c.id === plan.route[index - 1]) : undefined;
+  const following = plan.concepts.find((c) => c.id === ctx.next_concept_id);
+  const given = typeof concept.overview === 'object' && concept.overview !== null && !Array.isArray(concept.overview) ? (concept.overview as Doc) : {};
+  const text = OVERVIEW_FALLBACK[language(r) === 'zh-CN' ? 'zh-CN' : 'en'];
+  const title = concept.title as string;
+  const prerequisites = ctx.prerequisites as Doc[];
+  const prior = prerequisites.length
+    ? fill(text.builds_on, prerequisites.map((c) => c.title).join(text.separator))
+    : previous
+      ? fill(text.continues, previous.title as string)
+      : text.start;
+  return {
+    core_problem: given.core_problem || concept.core_question || fill(text.core_problem, title),
+    steps: given.steps || text.steps.map((s) => fill(s, title)),
+    prior: given.prior || prior,
+    next: given.next || (following ? fill(text.prepares, following.title as string) : text.review),
+    target_ability: given.target_ability || concept.objective || concept.goal || fill(text.target_ability, title),
+    origin: Object.keys(given).length ? 'teacher' : 'route_summary',
+  };
+}
+
+export function sectionBodies(r: Records, plan: Plan, sectionId: string): Doc {
+  if (!plan.concepts.some((c) => c.id === sectionId)) throw new OperationError('unknown_concept', sectionId);
+  const turns: Record<string, string> = {};
+  for (const row of r.db.all<{ id: string; text: string }>(
+    "SELECT t.id, x.text FROM turns t JOIN turn_texts x ON x.turn_id = t.id WHERE t.section_id = ? AND t.channel = 'mainline'",
+    sectionId,
+  ))
+    turns[row.id] = shown(row.text);
+  const checks: Record<string, unknown> = {};
+  for (const row of r.db.all<{ lesson_id: string; position: number; check_q: string }>(
+    'SELECT c.lesson_id, c.position, c.check_q FROM lesson_step_checks c JOIN lessons l ON l.id = c.lesson_id WHERE l.section_id = ?',
+    sectionId,
+  ))
+    checks[`${row.lesson_id}/${row.position}`] = JSON.parse(row.check_q);
+  const ctx = context(r, plan, sectionId);
+  return { section_id: sectionId, turns, checks, overview: overview(r, plan, ctx) };
+}

@@ -9,6 +9,7 @@ import type { ModelAccess } from '../core/model/runner';
 import { codexModels, localSeams } from './seams';
 import type { Studio } from '../core/studio/studio';
 import { LibraryCourses, libraryRoutes } from './library/routes';
+import { packageRoutes } from './library/package-routes';
 import { settingsRoutes, TeacherSettings } from './settings';
 import { guard, hostRoutes, type SignIn } from './host';
 
@@ -51,6 +52,7 @@ export function startServer(options: ServerOptions): Started {
     app.route('/', server.app);
   }
   libraryRoutes(app, courses, server);
+  packageRoutes(app, courses);
   settingsRoutes(app, { settings: options.settings, models: options.models ? async () => [] : undefined });
   // The built page, with index.html for every other path (the page routes itself).
   app.get('*', async (c) => {

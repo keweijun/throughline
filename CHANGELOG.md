@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.76.1
+
+- **Large courses respond quickly again.** In a course with hundreds of lessons, buttons such as Continue, Start lesson and the bookmark used to pause for a second or two before anything happened, and the page could stall while a lesson was written. The app now rebuilds only what changed and looks things up without scanning the whole course, so these respond right away.
+
 ## 0.76.0
 
 - **Switch courses without moving the lesson.** Clicking the course name now opens your courses in a list just under it, with the open course ticked and a box to find one by name, instead of widening the sidebar. The lesson stays where it was. Arrow keys and Enter pick a course, and Escape closes the list.

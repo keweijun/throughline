@@ -110,6 +110,9 @@ class Host:
         self.events = CourseEvents(events or EventBus(), self.course_key)
         self._lease = library.acquire_lease(self.workspace)
         self._held = hold(self.workspace)
+        self._version_lock = threading.Lock()
+        from .state import Cache
+        self.state_cache = Cache()
         self.operation({'op': 'stream.recover'})
         self.navigation = Navigation(self)
         self.questions = Questions(self)
@@ -151,6 +154,22 @@ class Host:
 
     def _execute(self, request):
         return execute(self.workspace, request, announce=False)
+
+    def data_version(self):
+        """A number that changes whenever any connection or process commits to the course database, read from the idle
+        connection this host holds (SQLite's `data_version`, which also moves on a checkpoint); None if it cannot be
+        read. Buffered stream events are stored first, so the version covers every published delta."""
+        if self._pending:
+            try:
+                self._persist()
+            except Exception:
+                log.exception('Could not store streamed text before reading the database version')
+                return None
+        try:
+            with self._version_lock:
+                return self._held.execute('PRAGMA data_version').fetchone()[0]
+        except Exception:
+            return None
 
     def _outside_token(self):
         try:

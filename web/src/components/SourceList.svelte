@@ -24,14 +24,27 @@
 
   const route = $derived(app.state?.curriculum.route ?? []);
   const coverage = $derived(app.state?.curriculum.coverage ?? []);
+  // The sections that link to each document directly, read once rather than per document and section.
+  const linkedSections = $derived.by(() => {
+    const index = new Map<string, Set<string>>();
+    for (const concept of app.state?.curriculum.concepts ?? []) {
+      for (const ref of [...(concept.links ?? []), ...(concept.exercises ?? [])]) {
+        const set = index.get(ref.source_id) ?? new Set<string>();
+        set.add(concept.id);
+        index.set(ref.source_id, set);
+      }
+    }
+    return index;
+  });
 
   // Every registered document, opened where the section being read uses it, otherwise at its beginning.
   const entries = $derived.by((): Entry[] =>
     (app.state?.sources ?? []).map((source) => {
       const units = coverage.filter((c) => c.source_id === source.id && c.revision === source.revision);
       // A section uses a document if the coverage ledger maps it there or the section links to it directly.
-      const linked = (id: string) => [...(app.concept(id)?.links ?? []), ...(app.concept(id)?.exercises ?? [])].some((r) => r.source_id === source.id);
-      const sections = route.filter((id) => units.some((u) => u.concept_ids?.includes(id)) || linked(id));
+      const using = new Set(linkedSections.get(source.id));
+      for (const unit of units) for (const id of unit.concept_ids ?? []) using.add(id);
+      const sections = route.filter((id) => using.has(id));
       const name = source.path.split(/[\\/]/).pop() ?? source.path;
       const original = source.converted_from?.path.split(/[\\/]/).pop();
       const kind = name.toLowerCase().endsWith('.pdf') ? 'PDF' : name.includes('.') ? name.split('.').pop()!.toUpperCase() : 'TEXT';

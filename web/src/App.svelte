@@ -207,9 +207,14 @@
     app.stageNarrow = room - (docked ? app.panelWidth : 0) < 68.5 * rem;
   });
 
+  // Apart from the title, which reads the whole state: setting `lang`, even to the same value, restyles the whole page.
   $effect(() => {
     document.documentElement.lang = locale.language;
-    document.title = app.state && !app.libraryOpen ? `${app.state.course.title} · ${t('Throughline')}` : t('Throughline');
+  });
+
+  const pageTitle = $derived(app.state && !app.libraryOpen ? `${app.state.course.title} · ${t('Throughline')}` : t('Throughline'));
+  $effect(() => {
+    document.title = pageTitle;
   });
 
   function step(offset: number) {

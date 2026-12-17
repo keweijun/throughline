@@ -5,6 +5,7 @@ text no view shows, so the state stays small on large courses.
 """
 import hashlib
 import json
+import threading
 
 from ..streaming import PREPARED_STEP
 from .. import practice as practice_ops
@@ -121,6 +122,11 @@ PARTS = {
 }
 # Parts a `changed` event may reload without the rest of the state.
 ALONE = ('preparation', 'settings', 'builds', 'memory', 'key_points')
+# Parts that read something besides the course database, so a cached copy cannot tell when they change: the teacher
+# settings file. Practice also carries review warm-ups, which come due as time passes on the review clock, so it is
+# built again once that clock has moved on a minute.
+UNCACHED = ('settings',)
+CLOCKED = ('practice',)
 
 
 def build(host, parts=None):
@@ -128,3 +134,42 @@ def build(host, parts=None):
     for name in parts or PARTS:
         state.update(PARTS[name](host))
     return state
+
+
+def _fragment(part):
+    """A part's keys as the inside of a JSON object, so cached parts join into the state without encoding them again."""
+    return json.dumps(part, ensure_ascii=False, separators=(',', ':'))[1:-1]
+
+
+class Cache:
+    """The state as JSON, each part built again only once the course database has changed (`Host.data_version`).
+
+    A large course's state takes a few hundred milliseconds to build and is several megabytes, and the interface loads it
+    after every action and every turn that starts or ends, so most loads would build the same state again. Reading the
+    database version and building happen under one lock: two loads at once share one build."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.version = None
+        self.cached = {}  # part -> (its JSON fragment, the review clock's minute it was built in), as built at `version`
+
+    def json(self, host, parts=None):
+        with self.lock:
+            version = host.data_version()
+            if version is None or version != self.version:
+                self.cached, self.version = {}, version
+            minute = int(host.review.clock() // 60)
+            fragments = []
+            for name in parts or PARTS:
+                fragment, built = self.cached.get(name, (None, None))
+                if fragment is None or (name in CLOCKED and built != minute):
+                    fragment = _fragment(PARTS[name](host))
+                    if name not in UNCACHED and version is not None:
+                        self.cached[name] = (fragment, minute)
+                if fragment:
+                    fragments.append(fragment)
+            # A part built just now may have stored something (practice records a job a crash left unrecorded); the
+            # next load builds the parts again, and this one is still accurate.
+            if host.data_version() != version:
+                self.cached, self.version = {}, None
+        return ('{' + ','.join(fragments) + '}').encode()

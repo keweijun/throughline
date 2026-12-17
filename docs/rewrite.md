@@ -173,6 +173,30 @@ figure crops and problem pages with `source.render` and passes them to the runne
 prompts and the image files (by name) with Python's on a course whose next section links a read page with a figure and
 a problem. Preparation turns (lane A) can call the same two functions.
 
+## Studio (lane B)
+
+**The seam.** Studio's model access is the model seam's second half: `Seams.studio(who)` returns that person's
+`Studio` (core/studio/studio.ts) or null (Studio unavailable). A `Studio` talks to a `StudioAgent` (core/studio/agent.ts),
+an agent harness that speaks Codex's App Server thread/turn/item protocol: `start(scope, onMessage, onExit)` gives an
+`AgentSession` with `call`, `notify`, `respond`, `refuse`, `close`. Locally the agent is `CodexAgent`
+(core/studio/codex-agent.ts, the second App Server client), and `localStudio(library)` builds one Studio over the
+library with studio.json beside settings.json. A host with many accounts builds one Studio per account over its own
+agent (say Codex in a sandbox) and `StudioHost` (its folders, teacher settings, where studio.json lives); the routes
+and the page don't change.
+
+**Routes** (core/studio/routes.ts) are today's `/api/studio/...`, naming the course by `?course=<key>` (or
+`?scope=library`) instead of the one-open-course host. Studio's notifications have their own SSE stream,
+`/api/studio/events` (event `studio`, data `{method, params}`), separate from a course's live copy. Attached images:
+`/api/images` (shared with lane A's answers). Files Codex links to: `/api/studio/files/open` (core/studio/files.ts).
+`GET /api/models` is a stopgap in local/main.ts (Settings and models are lane D's).
+
+**Tests**: `tests/fake-studio.ts` is tests/fake_studio_server.py ported to Bun; `tests/studio.test.ts` ports
+tests/test_studio.py's cases over HTTP (19 tests). `serve --fake-studio` runs Studio on the fake.
+
+**Changed from Python**: studio.json's cross-process lock is a `studio.json.lock.d` directory (re-entrant within the
+process), not an OS file lock: Bun has no flock. Python's `studio.json.lock` file is not taken, so the old app and the
+new one should not run Studio at the same time (they never do: one replaces the other).
+
 ## Measurements (18 December 2026, the owner's largest course)
 
 Machine: the owner's WSL2 laptop, Chromium headless through Playwright, 1440 × 900. The course is format 7, 180.7 MB,

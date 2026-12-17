@@ -9,10 +9,16 @@
   import ConceptPage from './components/ConceptPage.svelte';
   import AppSidebar from './components/AppSidebar.svelte';
   import ErrorToast from './components/ErrorToast.svelte';
+  import SidePanel from './components/SidePanel.svelte';
+  import PanelRail from './components/PanelRail.svelte';
+  import CitationPeek from './components/CitationPeek.svelte';
+  import { reader } from './lib/reader.svelte';
+  import { panelCoversLesson } from './lib/media';
 
   // Today's shell (web/src/App.svelte): the app sidebar, the top bar, the route rail and the reading column, with the
   // section in view. The page opens the course with one GET /live and then follows its event stream (lib/live).
   onMount(() => {
+    reader.onError = (message) => (app.error = message);
     void app.open();
   });
 
@@ -59,8 +65,11 @@
   });
   $effect(() => {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    app.stageNarrow = room < 68.5 * rem;
+    // A docked side panel counts at its full width while it slides in or out (today's App.svelte).
+    const docked = live.loaded && reader.panelShown && !panelCoversLesson();
+    app.stageNarrow = room - (docked ? reader.panelWidth : 0) < 68.5 * rem;
   });
+
 
   function step(offset: number) {
     const next = app.route[app.routeIndex(app.viewingId) + offset];
@@ -70,6 +79,7 @@
   function onKey(event: KeyboardEvent) {
     if (event.key === 'Escape') {
       if (app.routeOpen) app.routeOpen = false;
+      else if (reader.panelShown && panelCoversLesson()) reader.panelOpen = false;
       else if (expanded && (event.target as HTMLElement).closest('#app-sidebar')) sidebar.close();
       return;
     }
@@ -80,6 +90,7 @@
     else if (event.key === ']') step(1);
     else if (event.key === 'r') app.toggleRoute();
     else if (event.key === 'c') (document.getElementById('continue-step') as HTMLButtonElement | null)?.click();
+    else if (event.key === 's') reader.panelShown && reader.panelTab === 'source' ? (reader.panelOpen = false) : reader.openPanel('source');
   }
 </script>
 
@@ -87,7 +98,7 @@
 
 <div class="shell">
 <AppSidebar bind:this={sidebar} bind:expanded />
-<div class="main-col" style:--topbar={live.loaded ? undefined : '0px'}>
+<div class="main-col" style:--topbar={live.loaded ? undefined : '0px'} style:--panel="{reader.panelWidth}px">
 <TopBar />
 
 <!-- The stage scrolls on its own. -->
@@ -114,11 +125,16 @@
   {/if}
 </div>
 </div>
+{#if live.loaded}
+  <SidePanel />
+  <PanelRail />
+{/if}
 </div>
 </div>
 </div>
 
 <ErrorToast />
+<CitationPeek />
 
 <style>
   .shell {

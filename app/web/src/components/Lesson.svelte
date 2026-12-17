@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { typesetTurn, course as app, type Turn } from '../lib/course.svelte';
   import { markdown } from '../lib/markdown';
+  import { reader } from '../lib/reader.svelte';
   import { fold } from '../lib/motion';
   import { scrollStage, stageHeight, stageOffset, stageScroll } from '../lib/stage';
   import { scrollBehavior } from '../lib/motion';
@@ -104,7 +105,7 @@
   {#if text}
     <div
       class="prose lesson-body"
-      use:markdown={{ passage: true, language: locale.language, text, streaming: turn.status === 'running' }}
+      use:markdown={{ passage: true, language: locale.language, text, refs: app.refs.get(turn.id) ?? [], onSource: (ref) => reader.openSource(ref), streaming: turn.status === 'running' }}
     ></div>
   {:else if turn.status === 'running'}
     <p class="waiting">{t("The teacher is reading the goal and sources. Text appears here as it is written.")}</p>

@@ -65,7 +65,7 @@
     place-items: center;
     padding: 0.6rem 0;
     border: 0;
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius);
     background: transparent;
     color: var(--ink-soft);
     width: var(--tool-size);
@@ -87,7 +87,7 @@
     bottom: 0.5rem;
     left: calc(-1 * var(--inset));
     width: 3px;
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius);
     background: var(--accent);
   }
 

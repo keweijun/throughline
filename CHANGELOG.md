@@ -2,6 +2,15 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.76.0
+
+- **Switch courses without moving the lesson.** Clicking the course name now opens your courses in a list just under it, with the open course ticked and a box to find one by name, instead of widening the sidebar. The lesson stays where it was. Arrow keys and Enter pick a course, and Escape closes the list.
+- **One shape for buttons.** Buttons, icon buttons, switches and the Studio · Learn · Review tabs now share the same softly rounded corners, the same as the rest of the app, instead of capsules and circles.
+- **Tips and exercise help line up.** A one-time tip now sits on the same edges as the answer box, with its text and Got it centred together. The Stuck? row under an exercise sits closer to the box it belongs to.
+- **Studio's questions show formulas.** When Codex asks you something in Studio, maths in the question and its choices is typeset. The box for your own answer appears once you pick Other, rather than sitting under every question.
+- **Review counts only what you have studied.** A course someone shared with you brings their key points along; Review no longer treats those sections as studied before you have had a lesson in them.
+- **Smaller fixes.** Words in table cells no longer break mid-word. Panels, menus and lists animate at their intended speed again. The Activity calendar no longer squeezes a month's name into a partial first week. Asking a side question before starting the section's lesson now says to start the lesson first.
+
 ## 0.75.0
 
 - **Right-click for what you can do with something.** Right-click a section in the route to open it, bookmark it, add a note, start a new lesson, drill it or ask Studio about it, without going to it first. A chapter offers its page, building it, a drill and Studio. A course card, a Studio chat (which you can now rename and archive), an exercise, a note, a question, a key point, a mistake, a sheet's heading and a page of a PDF each have their own menu too.

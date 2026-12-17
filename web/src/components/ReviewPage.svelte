@@ -213,7 +213,7 @@
           </svg>
         </div>
         <header class="home-head">
-          <h2 class="question" id="drill-title">{t("What shall we")} <mark class="swipe">{t("go over?")}</mark></h2>
+          <h2 class="question" id="drill-title">{t("What shall we")}{locale.language === 'zh-CN' ? '' : ' '}<mark class="swipe">{t("go over?")}</mark></h2>
         </header>
         <Composer
           id="review-request"

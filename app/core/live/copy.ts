@@ -86,6 +86,17 @@ export class LiveCopy {
     });
   }
 
+  /** Deletes changes no page can still need: those at or below `below` (the oldest seq a connected page has reached,
+   * or the latest when none is connected) and older than `keepSeconds`. A page whose seq is older than what is left
+   * gets `reset` and loads again (changesSince). The newest change is always kept, so seqs never restart. Returns how
+   * many were deleted. */
+  trim(below: number, keepSeconds = 86_400): number {
+    const latest = this.latestSeq();
+    const limit = Math.min(below, latest - 1);
+    if (limit <= 0) return 0;
+    return this.db.write(() => this.db.run('DELETE FROM changes WHERE seq <= ? AND at < unixepoch(\'subsec\') - ?', limit, keepSeconds).changes);
+  }
+
   private trimmedAfter(seq: number): boolean {
     return !this.db.get('SELECT 1 FROM changes WHERE seq = ?', seq + 1);
   }

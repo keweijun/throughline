@@ -76,7 +76,7 @@
   --nav-selected: #34498f;
   --tooltip-background: var(--ink);
   --tooltip-text: var(--ground);
-  --sidebar: 4rem;
+  --sidebar: 3.75rem;
   --side-rail: 3.75rem;
   --topbar: 3.875rem;
   --rail: 19rem;
@@ -286,7 +286,7 @@ a {
   min-height: var(--control);
   padding: 0.4rem 0.9rem;
   border: var(--field-border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius);
   background: var(--raised);
   color: var(--ink);
   font-size: var(--step-0);
@@ -372,9 +372,9 @@ a {
   font-size: var(--step--1);
 }
 
-/* A button that holds only an icon is a circle; it carries its name in aria-label and title. */
+/* A button that holds only an icon has equal sides; it carries its name in aria-label and title. */
 .btn-round {
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius);
   flex: none;
   width: var(--control);
   height: var(--control);
@@ -531,7 +531,7 @@ summary:focus-visible {
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--rule);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius);
   background: var(--raised);
   font-size: var(--step--1);
 }
@@ -541,7 +541,7 @@ summary:focus-visible {
   background: transparent;
   position: relative;
   padding: 0.2rem 0.8rem;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius);
   color: var(--pencil);
   white-space: nowrap;
   cursor: pointer;
@@ -1020,6 +1020,8 @@ dialog::backdrop {
 
 .prose th,
 .prose td {
+  overflow-wrap: normal;
+  word-break: normal;
   padding: 0.45rem 0.9rem;
   border-bottom: 1px solid var(--rule);
   text-align: left;
@@ -1051,7 +1053,7 @@ dialog::backdrop {
 /* Callouts: > [!NOTE] and the like (ADR 0013). */
 .prose blockquote.callout {
   --callout: var(--accent);
-  padding: 0.6em 0.9em;
+  padding: .75rem 1rem;
   /* A faint border on every side lets the coloured bar follow the rounded corners. */
   border: 1px solid color-mix(in srgb, var(--callout) 22%, transparent);
   border-left: 3px solid var(--callout);

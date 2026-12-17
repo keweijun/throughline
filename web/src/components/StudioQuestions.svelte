@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { questionText } from '../lib/markdown';
 
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/store.svelte';
@@ -40,24 +41,32 @@
 <form class="questions card" class:open aria-label={t('Codex has a question')} onsubmit={reply}>
   {#each questions as question, i (i)}
     <fieldset disabled={!open || given[i] !== undefined}>
-      <legend>{question.title}</legend>
+      <legend use:questionText={question.title}></legend>
       {#if given[i] !== undefined}
-        <p class="given">{given[i]}</p>
+        <p class="given" use:questionText={given[i] ?? ''}></p>
       {:else if open}
         {#each question.options ?? [] as option (option)}
           <label class="option">
             <input type="radio" name={`q-${item}-${i}`} value={option} bind:group={chosen[i]} />
-            <span>{option}</span>
+            <span use:questionText={option}></span>
           </label>
         {/each}
-        <input
-          class="answer"
-          type="text"
-          aria-label={question.title}
-          placeholder={question.options?.length ? t('Something else') : t('Your answer')}
-          bind:value={other[i]}
-          oninput={() => other[i]?.trim() && (chosen[i] = '__other')}
-        />
+        {#if question.options?.length}
+          <label class="option">
+            <input type="radio" name={`q-${item}-${i}`} value="__other" bind:group={chosen[i]} />
+            <span>{t('Other')}</span>
+          </label>
+        {/if}
+        {#if !question.options?.length || chosen[i] === '__other'}
+          <input
+            class="answer"
+            type="text"
+            aria-label={question.title}
+            placeholder={question.options?.length ? t('Something else') : t('Your answer')}
+            bind:value={other[i]}
+            oninput={() => other[i]?.trim() && (chosen[i] = '__other')}
+          />
+        {/if}
       {:else}
         <p class="given">{t('Not answered')}</p>
       {/if}

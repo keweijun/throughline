@@ -107,6 +107,35 @@ function unquoted(tex: string, text: string, offset: number) {
   return tex.replace(marker, '\n');
 }
 
+function formula(item: { tex: string; display: boolean }) {
+  const span = document.createElement('span');
+  span.dataset.tex = item.tex;
+  try {
+    // A chemistry formula shows as TeX until mhchem has loaded, rather than as an error.
+    if (chemistryReady(item.tex)) katex.render(item.tex, span, { displayMode: item.display, throwOnError: false, trust: false, maxExpand: 1000, maxSize: 20 });
+    else span.textContent = item.tex;
+  } catch {
+    span.textContent = item.tex;
+  }
+  return span;
+}
+
+/** Studio's short question labels are plain text except for formulas. Never put Markdown links inside a radio label. */
+export function questionText(node: HTMLElement, value: string) {
+  function update(text: string) {
+    node.replaceChildren();
+    let start = 0;
+    for (const m of text.matchAll(MATH)) {
+      if (m[1] !== undefined) continue;
+      node.append(text.slice(start, m.index), formula({ tex: m[3] ?? m[4] ?? m[5] ?? m[6], display: false }));
+      start = m.index + m[0].length;
+    }
+    node.append(text.slice(start));
+  }
+  update(value);
+  return { update };
+}
+
 function parse(text: string, breaks = false): DocumentFragment {
   const math: { tex: string; display: boolean }[] = [];
   const token = 'MATH' + crypto.randomUUID().replaceAll('-', '');
@@ -125,16 +154,7 @@ function parse(text: string, breaks = false): DocumentFragment {
   });
   replaceText(fragment, new RegExp(token + '(\\d+)END', 'g'), (match) => {
     const item = math[Number(match[1])];
-    const span = document.createElement('span');
-    span.dataset.tex = item.tex;
-    try {
-      // A chemistry formula shows as TeX until mhchem has loaded, rather than as an error.
-      if (chemistryReady(item.tex)) katex.render(item.tex, span, { displayMode: item.display, throwOnError: false, trust: false, maxExpand: 1000, maxSize: 20 });
-      else span.textContent = item.tex;
-    } catch {
-      span.textContent = item.tex;
-    }
-    return span;
+    return formula(item);
   });
   drawWidgets(fragment, endsInFence(text), {
     diagram: t("Couldn't draw this diagram"), plot: t("Couldn't draw this plot"), figure: t("Couldn't show this figure"),

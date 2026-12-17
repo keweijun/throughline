@@ -1,7 +1,7 @@
 // The local command: `convert` a course folder, or `serve` course folders on loopback with the built page.
 //
 //   bun local/main.ts convert <folder> [--dry-run]
-//   bun local/main.ts serve <folder>... [--port 8641] [--library <folder>] [--model <id>] [--tier <id>] [--fake-model]
+//   bun local/main.ts serve <folder>... [--port 8641] [--library <folder>] [--model <id>] [--tier <id>] [--fake-model] [--fake-studio]
 //   bun local/main.ts serve --copy-of <course folder> --into <new folder> [...]
 //
 // `serve` converts any folder still in the old format first (backing up the old file), then serves it. `--copy-of`
@@ -12,7 +12,10 @@ import { copyFileSync, cpSync, existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { convert, needsConversion } from '../core/convert/convert';
 import { CourseServer } from '../core/server/server';
-import { FolderCourses, codexModels, localSeams } from './seams';
+import { settingsRoutes, TeacherSettings } from './settings';
+import { codexModels, localSeams, localStudio } from './seams';
+import { LibraryCourses, libraryRoutes } from './library/routes';
+import { CodexAgent } from '../core/studio/codex-agent';
 import type { ModelAccess } from '../core/model/runner';
 
 const PAGE = resolve(import.meta.dir, '../dist/web');
@@ -66,8 +69,17 @@ async function main() {
       const { Scripted } = await import('../tests/scripted');
       models = new Scripted();
     }
-    const server = new CourseServer(localSeams(new FolderCourses(folders, library), models));
+    // Studio over Codex's App Server, or with --fake-studio a scripted one (tests/fake-studio.ts) and its own studio.json.
+    const fakeStudio = args.includes('--fake-studio');
+    const studio = fakeStudio
+      ? localStudio(library ?? null, new CodexAgent(['bun', resolve(import.meta.dir, '../tests/fake-studio.ts'), join(folders[0] ?? '.', '.fake-studio.log')]), join(folders[0] ?? '.', '.fake-studio.json'))
+      : localStudio(library ?? null);
+    const courses = new LibraryCourses(folders, library);
+    const server = new CourseServer(localSeams(courses, models, studio));
     const app = server.app;
+    libraryRoutes(app, courses, server);
+    // Settings, the model list and dismissed tips, per user (local/settings.ts).
+    settingsRoutes(app, { settings: new TeacherSettings(undefined, { model, service_tier: tier }), models: fakeStudio ? async () => [] : undefined });
     // The built page, with index.html for every other path (the page routes itself).
     app.get('*', async (c) => {
       const path = c.req.path === '/' ? '/index.html' : c.req.path;

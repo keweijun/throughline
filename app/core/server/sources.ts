@@ -7,16 +7,21 @@
 //   GET /api/courses/:c/sources/:source/:revision/:unit?format=pdf    the stored PDF (Range requests)
 //   GET /api/courses/:c/figures/:id[?format=image]                 a figure's caption and page, or its crop as PNG
 //   GET /api/courses/:c/search/sources?q=                          source.search (top 50)
+//   GET /api/courses/:c/sources                                    which sections use each source, and where
 
 import { closeSync, openSync, readSync, statSync } from 'node:fs';
-import { basename, extname } from 'node:path';
+import { extname } from 'node:path';
 import type { Hono } from 'hono';
 import type { Doc } from '../db/record';
 import type { Course } from '../course/course';
-import { OperationError } from '../course/records';
-import { execute } from '../ops/registry';
+import { OperationError, type Records } from '../course/records';
+import type { Plan } from '../course/operations';
+import { executeOn } from '../ops/registry';
 import { loadPdfium } from '../platform/pdf';
 import { renderPage, snapshotPath } from '../ops/sources';
+
+/** A stored path's file name, whichever system wrote it: a course built on Windows keeps backslashed paths. */
+const basename = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
 const FIGURE_SIZE = 1400; // pixels on the long side of a figure drawn in a lesson
 
@@ -36,7 +41,7 @@ function coverage(course: Course): Doc[] {
 export async function sourceView(course: Course, key: string, sourceId: string, revision: string, unitId: string): Promise<Doc> {
   const ref = { source_id: sourceId, revision, unit_id: unitId };
   if (!/^src-[0-9a-f]{24}$/.test(sourceId) || !/^[0-9a-f]{64}$/.test(revision)) throw new OperationError('invalid_reference', 'Choose a registered source revision');
-  const snapshot = (await execute(course, { op: 'source.read', ...ref })) as Doc;
+  const snapshot = (await executeOn(course, { op: 'source.read', ...ref })) as Doc;
   const units = snapshot.units as Doc[];
   const unit = units.find((u) => u.id === unitId);
   if (!unit) throw new OperationError('invalid_reference', 'Unknown source location');
@@ -102,6 +107,36 @@ function fileResponse(path: string, type: string, range: string | undefined): Re
 
 type Open = { course: Course; entry: { key: string } };
 
+/** For each source: the route's sections that use it (its coverage at the current revision maps them there, or they
+ * link to it or place exercises in it at any revision), where each opens it (a coverage unit at the current revision
+ * mapped to the section, else the section's link at that revision), and where it opens otherwise (its first coverage
+ * unit). As SourceList.svelte computed it from the whole state. */
+export function sourceUses(r: Records, plan: Plan): { sources: Record<string, { sections: string[]; at: Record<string, string>; first: string | null }> } {
+  const out: Record<string, { sections: string[]; at: Record<string, string>; first: string | null }> = {};
+  const linked = new Map<string, Set<string>>();
+  for (const concept of plan.concepts)
+    for (const ref of [...((concept.links as Doc[] | undefined) ?? []), ...((concept.exercises as Doc[] | undefined) ?? [])]) {
+      const set = linked.get(ref.source_id as string) ?? new Set<string>();
+      set.add(concept.id as string);
+      linked.set(ref.source_id as string, set);
+    }
+  for (const source of r.db.all<{ id: string; revision: string | null }>('SELECT id, revision FROM sources')) {
+    const units = plan.coverage.filter((c) => c.source_id === source.id && c.revision === source.revision);
+    const using = new Set(linked.get(source.id));
+    for (const unit of units) for (const id of (unit.concept_ids as string[] | undefined) ?? []) using.add(id);
+    const at: Record<string, string> = {};
+    for (const concept of plan.concepts) {
+      const id = concept.id as string;
+      const unit = units.find((u) => ((u.concept_ids as string[] | undefined) ?? []).includes(id));
+      const link = ((concept.links as Doc[] | undefined) ?? []).find((l) => l.source_id === source.id && l.revision === source.revision);
+      const target = (unit ?? link)?.unit_id;
+      if (typeof target === 'string') at[id] = target;
+    }
+    out[source.id] = { sections: plan.route.filter((id) => using.has(id)), at, first: (units[0]?.unit_id as string | undefined) ?? null };
+  }
+  return { sources: out };
+}
+
 /** Adds the reader's routes. The server's course middleware has set `open` to the course a request names. */
 export function sourceRoutes<E extends { Variables: { open: Open } }>(app: Hono<E>): void {
   app.get('/api/courses/:course/sources/:source/:revision/:unit', async (c) => {
@@ -127,7 +162,7 @@ export function sourceRoutes<E extends { Variables: { open: Open } }>(app: Hono<
   app.get('/api/courses/:course/figures/:id', async (c) => {
     const { course, entry } = c.get('open');
     const format = c.req.query('format');
-    const found = ((await execute(course, { op: 'source.figure', id: c.req.param('id') })) as Doc).figure as Doc;
+    const found = ((await executeOn(course, { op: 'source.figure', id: c.req.param('id') })) as Doc).figure as Doc;
     const ref = { source_id: found.source_id as string, revision: found.revision as string, unit_id: found.unit_id as string };
     if (format === 'image') {
       const path = snapshotPath(course.folder, ref.source_id, ref.revision);
@@ -135,7 +170,7 @@ export function sourceRoutes<E extends { Variables: { open: Open } }>(app: Hono<
       return new Response(renderPage(path, found.page, found.box as number[], FIGURE_SIZE) as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'image/png' } });
     }
     if (format) throw new OperationError('invalid_reference', 'Unknown figure format');
-    const snapshot = (await execute(course, { op: 'source.read', source_id: ref.source_id, revision: ref.revision })) as Doc;
+    const snapshot = (await executeOn(course, { op: 'source.read', source_id: ref.source_id, revision: ref.revision })) as Doc;
     return c.json({
       id: found.id,
       label: found.label,
@@ -148,6 +183,11 @@ export function sourceRoutes<E extends { Variables: { open: Open } }>(app: Hono<
     });
   });
 
+  // The source list (SourceList.svelte) groups documents by the sections that use them and opens each where the section
+  // being read uses it. That needs the coverage ledger and the sections' links, which are bodies, not part of the live
+  // copy; the page asks for this index again when the plan or the sources change.
+  app.get('/api/courses/:course/sources', (c) => c.json(c.get('open').course.read((r: Records, plan: Plan) => sourceUses(r, plan))));
+
   // Search covers the course in the browser, from the live copy; source text is not part of it, so it is searched here.
-  app.get('/api/courses/:course/search/sources', async (c) => c.json(await execute(c.get('open').course, { op: 'source.search', query: c.req.query('q') ?? '' })));
+  app.get('/api/courses/:course/search/sources', async (c) => c.json(await executeOn(c.get('open').course, { op: 'source.search', query: c.req.query('q') ?? '' })));
 }

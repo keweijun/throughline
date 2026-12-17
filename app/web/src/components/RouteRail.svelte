@@ -5,9 +5,11 @@
   import { t, diagnostic } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
   import FoldedRoute from './FoldedRoute.svelte';
+  import { contextMenu } from '../lib/menu.svelte';
+  import { chapterMenu, sectionMenu } from '../lib/menus';
 
-  // Today's route rail over the live copy: chapters and their sections in route order, the position marked. Exercise
-  // counts, saved questions, bookmarks and prepared lessons come with their lanes.
+  // Today's route rail over the live copy: chapters and their sections in route order, the position marked; a chapter's
+  // name opens its page. Exercise counts, saved questions, bookmarks and prepared lessons come with their lanes.
   const route = $derived(app.route);
   const currentIndex = $derived(app.routeIndex(app.currentId));
 
@@ -91,7 +93,7 @@
     });
   }
   $effect(() => {
-    void [app.viewingId, app.currentId, app.folded, app.routeOpen, nav, full];
+    void [app.viewingId, app.viewingChapter, app.pageOpen, app.currentId, app.folded, app.routeOpen, nav, full];
     reveal();
     const settled = setTimeout(reveal, duration('move'));
     return () => clearTimeout(settled);
@@ -104,10 +106,10 @@
   {@const status = stateOf(id, index)}
   {@const unstudied = app.notStudied(id)}
   {@const step = status === 'current' ? app.stepProgress(id) : null}
-  {@const viewing = id === app.viewingId}
+  {@const viewing = id === app.viewingId && !app.viewingChapter && !app.pageOpen}
   <li class={status} class:passed={index < currentIndex} class:arriving={id === arriving}>
     <span class="node" aria-hidden="true"><span class="route-dot {status}" class:viewing class:unstudied></span></span>
-    <button class="entry" class:viewing aria-current={viewing ? 'page' : undefined} data-section-id={id} data-has-lesson={app.hasLesson(id) ? 1 : 0} onclick={() => app.openFromRoute(id)}>
+    <button class="entry" class:viewing aria-current={viewing ? 'page' : undefined} data-section-id={id} data-has-lesson={app.hasLesson(id) ? 1 : 0} onclick={() => app.openFromRoute(id)} use:contextMenu={() => sectionMenu(id)}>
       <span class="name">{concept?.title ?? id}</span>
       {#if status === 'current' || unstudied}
         <span class="meta">
@@ -166,16 +168,19 @@
                 disabled={!total}
                 onclick={() => app.toggleChapter(chapter.id)}
               ><span aria-hidden="true">{number + 1}</span></button>
-              <!-- Chapter pages come with their lane: the name opens and closes the chapter, as its badge does. -->
               <button
                 class="entry chapter-name"
-                aria-expanded={total ? open : undefined}
-                onclick={() => total && app.toggleChapter(chapter.id)}
+                class:viewing={app.viewingChapter === chapter.id && !app.pageOpen}
+                aria-current={app.viewingChapter === chapter.id && !app.pageOpen ? 'page' : undefined}
+                onclick={() => app.viewChapter(chapter.id)}
+                use:contextMenu={() => chapterMenu(chapter, number)}
               >
                 <span class="name">{app.chapterName(chapter, number)}</span>
                 <span class="meta">
                   {#if total}
                     <span>{t("{studied}/{total} sections studied", { studied: done, total })}</span>
+                  {:else if ['queued', 'building'].includes(app.buildOf(chapter.id)?.status ?? '')}
+                    <span class="building"><span class="live-dot" aria-hidden="true"></span>{t("Building…")}</span>
                   {:else}
                     <span>{t("Not built yet")}</span>
                   {/if}

@@ -4,7 +4,8 @@
 //
 // - `offer.learn` false is read-only: the page hides every control that changes the course (the server refuses them
 //   anyway) and mounts nothing that would start a turn.
-// - `offer.library` false hides the library and the local course switcher; `slots.courses` replaces them.
+// - `offer.library` false hides the library and the local course switcher.
+// - `offer.studio` false hides Studio's place, hand-offs to it and its introduction.
 // - Slots are mounted where named: `rail` inside the app sidebar in place of the course list, `barStart` and `barEnd` in
 //   the course bar, `banner` above the reading sheet, `turnFailure` in place of a failed turn's error (it receives the
 //   turn and decides whether to show itself; it returns nothing when the error is not one it knows).
@@ -12,7 +13,7 @@
 //   courses by address.
 import type { Component } from 'svelte';
 
-export type Offer = { library: boolean; learn: boolean };
+export type Offer = { library: boolean; learn: boolean; studio?: boolean };
 
 export type Slots = {
   rail?: Component<{ expanded: boolean; expand: () => void }>;
@@ -23,7 +24,7 @@ export type Slots = {
 };
 
 class Host {
-  offer = $state<Offer>({ library: true, learn: true });
+  offer = $state<Offer>({ library: true, learn: true, studio: true });
   /** The product's name in the sidebar's brand and its label; the app's own when empty. */
   name = $state('');
   slots = $state.raw<Slots>({});

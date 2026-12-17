@@ -83,7 +83,7 @@ describe('chapter builds', () => {
     await executeOn(course, { op: 'curriculum.outline', chapters: [...(plan.chapters as Doc[]).map((c) => ({ id: c.id })), { id: 'later', title: 'Interference' }] });
     const asked = await call(`${base}/chapters/later/build`, { method: 'POST' });
     expect(asked.status).toBe(200);
-    expect(((await asked.json()) as Doc).result.build.status).toBe('queued');
+    expect(((await asked.json()) as { result: { build: Doc } }).result.build.status).toBe('queued');
 
     // The first reply reuses an existing id: rejected, queued again with the error; the second is saved.
     const good = JSON.stringify({
@@ -97,7 +97,7 @@ describe('chapter builds', () => {
     await Bun.sleep(50);
     let state = ((await executeOn(course, { op: 'chapter_build.list' })) as Doc).builds as Doc[];
     expect(state[0].status).toBe('queued');
-    expect(state[0].retry.error).toContain('already exists');
+    expect((state[0].retry as Doc).error).toContain('already exists');
     expect((await builds.schedule()).started).toBe(true);
     await teacher.idle();
     await Bun.sleep(50);

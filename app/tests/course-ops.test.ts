@@ -2,7 +2,7 @@
 // requests on the same old-format course give the same results, error codes and messages (times normalised).
 import { describe, expect, test } from 'bun:test';
 import { Course } from '../core/course/course';
-import { execute } from '../core/ops/registry';
+import { executeOn } from '../core/ops/registry';
 import { recordResult } from '../core/ops/handoffs';
 import { fixtureCourse } from './fixtures';
 import { compare, hasPython, normalise, ref, runPort, runPython } from './ops';
@@ -237,7 +237,7 @@ describe('ported operations run in the transaction Python used', () => {
     await runPort(folder, []);
     const course = new Course('test', folder);
     try {
-      expect(await execute(course, { op: 'cover.list' })).toHaveProperty('patterns');
+      expect(await executeOn(course, { op: 'cover.list' })).toHaveProperty('patterns');
     } finally {
       course.close();
     }

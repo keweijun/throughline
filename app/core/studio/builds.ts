@@ -16,7 +16,9 @@ const UNIT_OVERHEAD = 60; // what one unit's JSON framing costs, counted against
 const INTERVAL = 2000; // between checks when nothing wakes the loop
 const START_DELAY = 500;
 
-const basename = (path: string) => path.split(/[\\/]/).pop() ?? path;
+/** pathlib's Path(path).name on this platform: Windows splits on both separators, others only on '/'. A course built on
+ * Windows and opened elsewhere keeps its stored Windows paths, and the prompt names them as the Python app would. */
+const basename = (path: string) => (process.platform === 'win32' ? path.split(/[\\/]/) : path.split('/')).pop() ?? path;
 
 /** prompts.chapter_build */
 export function chapterBuildPrompt(data: Doc, language: string, truncated: boolean, retry?: Doc | null): string {
@@ -40,6 +42,7 @@ export function chapterBuildPrompt(data: Doc, language: string, truncated: boole
 export class ChapterBuilds {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
+  private started = false;
   private busy = false;
 
   constructor(private teacher: Teacher) {
@@ -51,6 +54,7 @@ export class ChapterBuilds {
   }
 
   start(): void {
+    this.started = true;
     void this.recover().finally(() => {
       this.timer = setTimeout(() => this.wake(), START_DELAY);
     });
@@ -64,7 +68,7 @@ export class ChapterBuilds {
 
   /** Checks for a queued build now, and every INTERVAL after. */
   wake(): void {
-    if (this.stopped) return;
+    if (this.stopped || !this.started) return;
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => this.wake(), INTERVAL);
     if (this.busy) return;

@@ -1,20 +1,38 @@
 <script lang="ts">
   import CourseSwitcher from './CourseSwitcher.svelte';
-  import { BookOpen, Menu } from 'lucide';
+  import { BookOpen, Menu, Sparkles } from 'lucide';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
   import { live } from '../lib/live.svelte';
+  import { studio } from '../lib/studio.svelte';
+  import { showStudio, studioShown } from '../lib/places.svelte';
 
-  // Today's top bar: the course switcher, the course's places (Learn only for now: Studio and Review come with their
-  // lanes) and the connection notice.
+  // Today's top bar: the course switcher, the course's places (Studio and Learn; Review comes with its lane), the
+  // connection notice and what Codex is doing in Studio.
   const studying = $derived(live.loaded);
+  // Whether Codex is already busy in this course's Studio, say in a chat left running before a reload; asking does not
+  // start Codex. Events keep it current from then on.
+  let activityAsked = false;
+  $effect(() => {
+    if (studying && !activityAsked) {
+      activityAsked = true;
+      void studio.loadActivity();
+    }
+  });
+
+  const suggested = $derived([...live.rows('memory_entries').values()].filter((e) => e.status === 'suggested').length);
+
+  // Studio or Learn: the reading column shows one of them.
+  const place = $derived(app.courseOpen ? 'studio' : 'study');
 </script>
 
 <header class="topbar" class:studying>
   <div class="start">
     {#if studying}
       <CourseSwitcher />
+    {/if}
+    {#if studying && place === 'study'}
       <button
         class="btn btn-round btn-quiet menu"
         aria-label={t("Course contents")}
@@ -28,8 +46,18 @@
   </div>
 
   {#if studying}
-    <div class="places learn" role="group" aria-label={t("This course")}>
-      <button id="open-study" class="place" aria-label={t("Learn")} aria-current="page">
+    <!-- The places of one course, centred in the bar; the one you are in is always marked, so the way back is always the same. -->
+    <div class="places" class:learn={place === 'study'} role="group" aria-label={t("This course")}>
+      <button
+        id="open-course"
+        class="place" aria-label={t("Studio")}
+        aria-current={place === 'studio' ? 'page' : undefined}
+        title={t("Codex working on this course: changes, files, sheets and mock exams (d)")}
+        onclick={() => showStudio()}
+      >
+        <span class="narrow-only"><Icon icon={Sparkles} size={16} /></span><span class="wide-only">{t("Studio")}</span>{#if suggested}<span class="dot" aria-label={t("A preference to confirm")}></span>{/if}
+      </button>
+      <button id="open-study" class="place" aria-label={t("Learn")} aria-current={place === 'study' ? 'page' : undefined} onclick={() => app.showLearn()}>
         <span class="narrow-only"><Icon icon={BookOpen} size={16} /></span><span class="wide-only">{t("Learn")}</span>
       </button>
     </div>
@@ -40,6 +68,19 @@
       <span class="chip chip-caution" role="status">
         {live.connection === 'connecting' ? t("Connecting…") : t("Reconnecting · your work is saved")}
       </span>
+    {/if}
+    {#if studying && !studioShown() && (studio.waiting.length || studio.working.length)}
+      <!-- What Codex is doing in Studio, on every page; the question itself stays in Studio's transcript. -->
+      <button
+        aria-label={studio.waiting.length ? t("Studio needs you") : t("Studio working…")}
+        class="btn btn-small studio-status"
+        class:needs={studio.waiting.length > 0}
+        onclick={() => showStudio({ thread: studio.attention })}
+        title={studio.waiting.length ? t("Codex is waiting for your answer in Studio") : t("Codex is working on your course in Studio")}
+      >
+        <span class="live-dot" aria-hidden="true"></span>
+        <span class="notice-label">{studio.waiting.length ? t("Studio needs you") : t("Studio working…")}</span>
+      </button>
     {/if}
   </div>
 </header>
@@ -97,6 +138,10 @@
     transition: transform var(--move) var(--ease-in-out);
   }
 
+  .places.learn::before {
+    transform: translateX(calc(100% + var(--gap)));
+  }
+
   .place {
     display: inline-flex;
     justify-content: center;
@@ -123,6 +168,14 @@
     font-weight: 700;
   }
 
+  .dot {
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--marker);
+  }
+
   .actions {
     position: relative;
     grid-column: 3;
@@ -131,6 +184,45 @@
     display: flex;
     align-items: center;
     gap: 0.25rem;
+  }
+
+  /* In a course the bar also carries the places in its middle; below a wide window the notice keeps only its dot, so it
+     never runs into them (its title and name still say what it is). */
+  @container course-bar (max-width: 76rem) {
+    .topbar.studying .actions > [role='status'] {
+      overflow: hidden;
+      white-space: normal;
+      font-size: var(--step--2);
+    }
+
+    .topbar.studying .studio-status {
+      width: var(--control-small);
+      padding: 0;
+    }
+
+    .topbar.studying .notice-label {
+      display: none;
+    }
+  }
+
+  .studio-status {
+    animation: enter-fade var(--settle) var(--ease-out);
+    gap: 0.4rem;
+    border-color: var(--rule);
+    background: var(--raised);
+    color: var(--ink-soft);
+  }
+
+  .studio-status.needs {
+    border-color: var(--caution);
+    background: var(--caution-wash);
+    color: var(--caution);
+    font-weight: 600;
+  }
+
+  .needs .live-dot {
+    background: currentColor;
+    animation: none;
   }
 
   .narrow-only {
@@ -166,6 +258,11 @@
     .place {
       min-height: var(--control);
       padding: 0;
+    }
+
+    .dot {
+      position: absolute;
+      margin: -1.45rem 0 0 1.45rem;
     }
 
   }

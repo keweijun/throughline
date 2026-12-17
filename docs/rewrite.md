@@ -50,6 +50,13 @@ converted when served: the old file is kept as `backups/course-format-7.sqlite3`
 replies (`tests/fixtures/lesson-replies.json`) instead of calling Codex. Without `--model`, the teacher model, effort and
 tier come from the Python app's per-user `settings.json`, as today.
 
+Every old format converts: a course of format 1–6 is first brought to format 7 in memory by
+`core/convert/upgrades.ts`, the six migrations of `throughline/migrations.py` as steps over the parsed documents, and
+the converter then verifies against those upgraded documents. `tests/upgrades.test.ts` converts every fixture in
+`tests/fixtures/courses/` and compares each document, key order included, with what the Python app's `upgrade` makes
+of the same fixture. Review sets made from format-5 reviews are named by the local calendar day
+(`migrated-review:<date>`, Python's `datetime.fromtimestamp`), so the test gives Python the same time zone as Bun.
+
 Converting alone: `bun local/main.ts convert <folder> [--dry-run]` (a dry run writes `course.sqlite3.converting` and
 verifies it, leaving the course as it was).
 
@@ -99,6 +106,17 @@ checkout (the compiled binary later). Output is Python's: `{"ok": true, "result"
 `mainline.enter`, `session.resume`, `interaction.record`, `curriculum.context`, `deferred.list`); lane A moves those
 into its own modules. `tests/operations.test.ts` checks the entry point, the stub rules, and which of the 50 promised
 operations (`tests/test_stable_operations.py`) are registered.
+
+## Per-user files and settings (lane D)
+
+Settings, dismissed tips and Studio's record live in the per-user folder (`configDir()`: `%APPDATA%\throughline` or
+`$XDG_CONFIG_HOME/throughline`, `THROUGHLINE_CONFIG` for the settings file). Write them only with `writeJson` from
+`local/userfiles.ts`: it merges onto what is on disk, so keys another version saved are kept (docs/stability.md), and
+replaces the file atomically under `<file>.lock`, the same `flock` lock the Python app takes, so the two can run side
+by side. A change that reads the file first holds `locked(path, ...)` around both. `local/settings.ts` holds
+`TeacherSettings` (settings.json; command-line overrides for one run), `Seen` (seen.json) and the routes
+`GET/PUT /api/settings`, `GET /api/models` (502 when Codex cannot list) and `GET/POST /api/seen`, mounted by both
+local servers. `codexModels` in `local/seams.ts` reads the settings again for every turn.
 
 ## Browser tests
 
@@ -368,8 +386,6 @@ unfinished lesson, one).
   is removing the previous section's typeset lessons (`{#key app.viewingId}` in `App.svelte` tears the page down).
   Keeping the last few sections' pages alive, hidden, instead of tearing them down would remove it and make opening one
   again free; not done yet. At normal CPU speed every open is under the target.
-- **Old formats 1–6** are refused with a message (`UPGRADES` in `convert.ts` is where each step goes); lane D ports
-  `throughline/migrations.py` as in-memory steps and adds a test per fixture.
 - **Conversion on open of a library** is not wired: `serve` converts the folders it is given. Lane D owns the library,
   its listing and the conversion progress on the library card.
 - **The turn engine covers lessons only**: mainline turns and prepared steps, their completion hooks for the step plan,

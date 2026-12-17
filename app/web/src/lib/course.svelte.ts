@@ -17,6 +17,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { live, Edit, type Row } from './live.svelte';
 import { locale, t, type Language } from './i18n.svelte';
 import type { Ref } from './reader.svelte';
+import { scrollStage } from './stage';
 
 export type TurnStatus = 'running' | 'completed' | 'paused' | 'interrupted' | 'failed';
 export type Section = {
@@ -73,6 +74,26 @@ export type Position = { concept_id?: string; goal?: string; next_step?: string;
 export type CheckQuestion = { idea?: string; question: string; options: { text: string; explanation: string }[]; correct: number };
 export type Overview = { core_problem: string; steps: string[]; prior: string; next: string; target_ability: string; origin: 'teacher' | 'route_summary' };
 export type LessonKind = 'pass' | 'new';
+export type ChapterBuild = {
+  chapter_id: string;
+  status: 'queued' | 'building' | 'failed' | 'interrupted' | 'done';
+  trigger: 'learner' | 'auto';
+  attempt: number;
+  /** Not in the live copy yet (it is in the row's `data`): a failed build's message. */
+  error?: string;
+  discarded?: number | null;
+};
+/** A request handed to Studio (issue #229), and what Studio made for it once it says so. */
+export type Handoff = {
+  id: string;
+  place: { kind: 'drill' | 'review' | 'chapter' | 'source' | 'section' | 'intro'; [key: string]: string };
+  label: string;
+  request: string;
+  thread_id: string;
+  created_at: number;
+  result?: { kind: 'session' | 'sheet' | 'exercises'; id?: string; title?: string; concept_id?: string; task_ids?: string[]; at: number } | null;
+};
+export type CourseChange = { id: string; section_id: string | null; request: string; status: string; created_at: number | null; updated_at: number | null };
 type SectionBody = { section_id: string; turns: Record<string, string>; refs?: Record<string, Ref[]>; checks: Record<string, CheckQuestion>; overview: Overview };
 type TurnBody = { id: string; text: string; source_refs?: Ref[]; unstored: { attempt: number; sequence: number; text: string }[] };
 
@@ -93,7 +114,7 @@ const byKey = <T>(rows: Iterable<Row>) => [...rows] as unknown as T[];
 
 class ApiError extends Error {}
 
-async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+async function request<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {
@@ -114,6 +135,10 @@ class Course {
   courses = $state<{ key: string; title: string }[]>([]);
   /** The section the reading column shows; null shows the current one. */
   viewing = $state<string | null>(null);
+  /** Chapter whose page replaces the section in the reading column. */
+  viewingChapter = $state<string | null>(null);
+  /** The course's Studio place replaces the reading column (ADR 0017). */
+  courseOpen = $state(false);
   error = $state<string | null>(null);
   openError = $state<string | null>(null);
 
@@ -232,8 +257,14 @@ class Course {
     return this.wholeCourse ? t('All sections') : t('Chapter {number}', { number: index + 1 }) + ' · ' + chapter.title;
   }
 
+  /** The chapter of what the reading column shows: a chapter page, else the section in view. */
   get chapterInView(): string | null {
-    return this.chapterOf(this.viewingId)?.id ?? null;
+    return this.viewingChapter ?? this.chapterOf(this.viewingId)?.id ?? null;
+  }
+
+  /** The Studio place is in the reading column instead of a section or chapter. */
+  get pageOpen() {
+    return this.courseOpen;
   }
 
   /** As today: the chapter in view shows its sections, unless the learner opened or closed chapters since. */
@@ -264,8 +295,107 @@ class Course {
   }
 
   view(id: string) {
+    const elsewhere = this.viewingChapter !== null || this.courseOpen;
+    this.viewingChapter = null;
+    this.courseOpen = false;
     this.viewing = id === this.currentId ? null : id;
     this.routeOpen = false;
+    if (elsewhere) {
+      this.#chapterToggles = { at: null, open: {} };
+      scrollStage(0);
+    }
+  }
+
+  viewChapter(chapterId: string) {
+    this.viewingChapter = chapterId;
+    this.courseOpen = false;
+    this.routeOpen = false;
+    this.#chapterToggles = { at: null, open: {} };
+    scrollStage(0);
+  }
+
+  /** Opens the course's Studio place. */
+  showCourse() {
+    this.courseOpen = true;
+    this.routeOpen = false;
+    scrollStage(0);
+  }
+
+  /** Back to Learn, on whatever it showed. */
+  showLearn() {
+    this.courseOpen = false;
+  }
+
+  // ---- chapter builds, hand-offs and course changes ----
+
+  #builds = $derived(byKey<ChapterBuild>(live.rows('chapter_builds').values()));
+
+  buildOf(chapterId: string | null | undefined): ChapterBuild | undefined {
+    return this.#builds.find((b) => b.chapter_id === chapterId);
+  }
+
+  /** The chapter the app is building or about to build; only one builds at a time. */
+  get activeBuild(): ChapterBuild | undefined {
+    return this.#builds.find((b) => b.status === 'queued' || b.status === 'building');
+  }
+
+  /** Whether any section of the chapter has a completed lesson. */
+  chapterStudied(chapterId: string | null | undefined) {
+    const ids = this.#chapters.find((c) => c.id === chapterId)?.section_ids ?? [];
+    return ids.some((id) => this.lessons(id).some((t) => t.status === 'completed'));
+  }
+
+  buildChapter(chapterId: string) {
+    return this.#act(`/chapters/${encodeURIComponent(chapterId)}/build`, {}, new Edit(live));
+  }
+
+  /** Skipping moves the position, landing on the next chapter unless the learner has gone elsewhere meanwhile. */
+  async skipChapter(chapterId: string) {
+    const before = [this.viewing, this.viewingChapter, this.courseOpen];
+    const result = await this.#act(`/chapters/${encodeURIComponent(chapterId)}/skip`, { request_id: crypto.randomUUID() }, new Edit(live));
+    if (result === null) return null;
+    const after = [this.viewing, this.viewingChapter, this.courseOpen];
+    if (after.some((value, i) => value !== before[i])) return result;
+    this.viewing = this.viewingChapter = null;
+    this.courseOpen = false;
+    scrollStage(0);
+    return result;
+  }
+
+  get handoffs(): Handoff[] {
+    return byKey<Handoff>(live.rows('handoffs').values());
+  }
+
+  /** A hand-off sent to Studio (issue #229), once it has been. */
+  handoff(id: string) {
+    return live.get('handoffs', id) as Handoff | undefined;
+  }
+
+  /** The latest hand-off of this request from this place: a card without a fixed id finds what it sent after a reload. */
+  handoffFor(place: Handoff['place'], request: string) {
+    const key = JSON.stringify(place);
+    return this.handoffs
+      .filter((h) => h.request === request && JSON.stringify(h.place) === key)
+      .sort((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0))[0];
+  }
+
+  /** Records a hand-off Studio took, so the card that sent it can follow its chat. Throws when it could not. */
+  async recordHandoff(value: Omit<Handoff, 'created_at'>) {
+    const answer = await request<{ result: unknown; seq: number }>('POST', this.#api('/handoffs'), value);
+    await live.waitFor(answer.seq);
+  }
+
+  /** A course change the teacher suggested in this reply, while it waits for the learner. */
+  changeBy(turnId: string): CourseChange | null {
+    const change = live.get('course_changes', turnId) as CourseChange | undefined;
+    return change && change.status === 'suggested' ? change : null;
+  }
+
+  /** The learner opened a suggested course change in Studio or dismissed it; either way it is no longer shown. */
+  resolveChange(id: string, status: 'opened' | 'dismissed') {
+    const edit = new Edit(live);
+    edit.update('course_changes', live.get('course_changes', id), { status });
+    return this.#act(`/course-changes/${encodeURIComponent(id)}`, { status }, edit, 'PUT');
   }
 
   // ---- turns and lessons ----
@@ -369,6 +499,16 @@ class Course {
   notStudied(sectionId: string | null | undefined) {
     const index = this.routeIndex(sectionId);
     return index >= 0 && index < this.routeIndex(this.currentId) && !this.hasLesson(sectionId ?? null);
+  }
+
+  /** What moving the position would stop: the lesson step being written in the current section, which the move pauses.
+   * Said beside the move's button before it happens; null when nothing is being written. */
+  get moveStops(): string | null {
+    const turn = this.runningLesson;
+    if (!turn) return null;
+    return t("A lesson in {section} is still being written. Moving on stops it; you can regenerate it when you come back.", {
+      section: this.section(turn.section_id)?.title ?? '',
+    });
   }
 
   stepProgress(sectionId: string | null) {
@@ -486,9 +626,9 @@ class Course {
   // ---- actions ----
 
   /** Sends an action; the optimistic `edit` is confirmed by the change the answer names, or undone on an error. */
-  async #act<T>(path: string, body: unknown, edit: Edit): Promise<T | null> {
+  async #act<T>(path: string, body: unknown, edit: Edit, method: 'POST' | 'PUT' = 'POST'): Promise<T | null> {
     try {
-      const answer = await request<{ result: T; seq: number }>('POST', this.#api(path), body);
+      const answer = await request<{ result: T; seq: number }>(method, this.#api(path), body);
       await live.waitFor(answer.seq);
       edit.settle();
       return answer.result;

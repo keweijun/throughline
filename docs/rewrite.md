@@ -226,11 +226,13 @@ one learner's machine; a host with many accounts supplies its own and builds its
   its root. Every request goes through `site()` (`web/src/lib/base.ts`). A host mounts `App` with `course` (the key to open) and sets `host`
   (`web/src/lib/host.svelte.ts`) first: `offer` arrives with the session (`learn` false hides every control that
   changes the course and opens no context menu; `library` false hides the course switcher; `studio` false hides
-  Studio's place, hand-offs and introduction), `name` replaces the product's name in the sidebar's brand, `keepsLanguage` keeps the person's interface language across courses, `slots` are its own components mounted in the rail,
+  Studio's place, hand-offs and introduction), `name` replaces the product's name in the sidebar's brand, `keepsLanguage` keeps the person's interface language across courses, `startAt` chooses where the page opens (a
+  section, a chapter or Studio, given the route and the learner's latest lesson), `slots` are its own components mounted in the rail,
   the course bar, above the sheet and in place of a failed turn's error, `events.screen` hears each place shown, and
   `openCourse` replaces switching by address. `App`'s `sidebar` false leaves the app sidebar to a host that draws it beside
   its own pages and the course alike. Locally nothing is set and the page is as before. A lane adding a
-  writing control hides it when `host.offer.learn` is false.
+  writing control hides it when `host.offer.learn` is false. Background work a lane starts on its own (not after a learner's action) should
+  wait while only readers have the course open, as the Python host's hold did: a host opens a learner's course to read it.
 
 ## Sources and the reader (lane B)
 

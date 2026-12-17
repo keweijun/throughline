@@ -107,6 +107,17 @@ checkout (the compiled binary later). Output is Python's: `{"ok": true, "result"
 into its own modules. `tests/operations.test.ts` checks the entry point, the stub rules, and which of the 50 promised
 operations (`tests/test_stable_operations.py`) are registered.
 
+## Per-user files and settings (lane D)
+
+Settings, dismissed tips and Studio's record live in the per-user folder (`configDir()`: `%APPDATA%\throughline` or
+`$XDG_CONFIG_HOME/throughline`, `THROUGHLINE_CONFIG` for the settings file). Write them only with `writeJson` from
+`local/userfiles.ts`: it merges onto what is on disk, so keys another version saved are kept (docs/stability.md), and
+replaces the file atomically under `<file>.lock`, the same `flock` lock the Python app takes, so the two can run side
+by side. A change that reads the file first holds `locked(path, ...)` around both. `local/settings.ts` holds
+`TeacherSettings` (settings.json; command-line overrides for one run), `Seen` (seen.json) and the routes
+`GET/PUT /api/settings`, `GET /api/models` (502 when Codex cannot list) and `GET/POST /api/seen`, mounted by both
+local servers. `codexModels` in `local/seams.ts` reads the settings again for every turn.
+
 ## Browser tests
 
 The Python app's Playwright specs in `web/tests/` run unchanged against the new app:

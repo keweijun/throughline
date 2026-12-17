@@ -7,6 +7,7 @@ import { CodexRunner, settingsPath } from '../core/model/codex';
 import type { ModelAccess, ModelChoice } from '../core/model/runner';
 import type { CourseEntry, Courses, Identity, Offers, People, Seams } from '../core/server/seams';
 import { Db } from '../core/platform/db';
+import { TeacherSettings, smallModel, type Teacher } from './settings';
 import { Studio } from '../core/studio/studio';
 import type { StudioAgent } from '../core/studio/agent';
 import { CodexAgent } from '../core/studio/codex-agent';
@@ -61,29 +62,18 @@ export class FolderCourses implements Courses {
   }
 }
 
-/** The teacher settings the Python app saves (settings.json in the per-user folder), read the same way. */
-function teacherSettings(): Record<string, string> {
-  try {
-    const data = JSON.parse(readFileSync(settingsPath(), 'utf8'));
-    return typeof data === 'object' && data ? data : {};
-  } catch {
-    return {};
-  }
-}
-
-const DEFAULT_SMALL_MODEL = 'gpt-6.1-terra';
-
-export function codexModels(override: { model?: string; serviceTier?: string; effort?: string } = {}): ModelAccess {
+/** Runners from the learner's teacher settings (local/settings.ts), read again for every turn, as
+ * TeacherSettings.runner does: the small model for background work at its own effort; Review's fast teacher at low
+ * effort unless the small effort is set; the service tier for teacher turns only. */
+export function codexModels(override: { model?: string; serviceTier?: string; effort?: string } = {}, settings?: TeacherSettings): ModelAccess {
+  const source = settings ?? new TeacherSettings(undefined, { model: override.model, service_tier: override.serviceTier, effort: override.effort });
   return {
     runner(choice: ModelChoice) {
-      const saved = teacherSettings();
-      const model = override.model ?? (saved.model || undefined);
-      const effort = override.effort ?? (saved.effort || 'medium');
-      if (choice.small) {
-        const small = saved.small_model === 'teacher' ? model : saved.small_model || DEFAULT_SMALL_MODEL;
-        return new CodexRunner({ model: small, effort: saved.small_effort || effort });
-      }
-      return new CodexRunner({ model, effort: choice.fast ? 'low' : effort, serviceTier: override.serviceTier ?? (saved.service_tier || undefined) });
+      const current = source.current();
+      const model = choice.small ? smallModel(current) : current.model;
+      const effort = (choice.small && current.small_effort) || (choice.fast ? 'low' : current.effort);
+      const tier = choice.small ? undefined : current.service_tier || undefined;
+      return new CodexRunner({ model: model || undefined, effort, serviceTier: tier });
     },
   };
 }
@@ -102,9 +92,13 @@ export function localStudio(library: string | null, agent: StudioAgent = new Cod
     configPath,
     windows: process.platform === 'win32',
     teacher() {
-      const saved = teacherSettings();
-      const small = saved.small_model === 'teacher' ? saved.model || null : saved.small_model || DEFAULT_SMALL_MODEL;
-      return { model: saved.model || '', effort: saved.effort || 'medium', service_tier: saved.service_tier || '', small_model: small };
+      let saved: Teacher;
+      try {
+        saved = new TeacherSettings().current();
+      } catch {
+        saved = { model: '', small_model: '', effort: 'medium', small_effort: '', service_tier: '' };
+      }
+      return { model: saved.model, effort: saved.effort, service_tier: saved.service_tier, small_model: smallModel(saved) };
     },
     routed(name) {
       const db = new Db(join(library!, name, 'course.sqlite3'), { readonly: true });

@@ -108,6 +108,34 @@ jobs:
       - run: bun run check
       - run: bun test
 
+  # The Python app's browser specs (web/tests, unchanged) against the new app, for every spec whose fixture hosts are
+  # ported (app/tests/browser/hosts). Reported, not required, until each lane's page catches up with its specs.
+  bun-browser:
+    name: Bun browser tests
+    if: github.base_ref == 'rewrite' || github.ref == 'refs/heads/rewrite' || startsWith(github.head_ref, 'rewrite')
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+      - run: npx playwright install --with-deps chromium
+      - run: bun scripts/browser-tests.ts
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: bun-playwright-results
+          path: app/test-results/browser
+          retention-days: 7
+
   version:
     name: Version and changelog
     if: github.event_name == 'pull_request'

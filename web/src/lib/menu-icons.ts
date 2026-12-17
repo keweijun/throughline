@@ -1,7 +1,8 @@
 /**
  * The icons of the menus (ADR 0031), one per action, so an action looks the same in every menu and where the app
- * already shows it: a section's bookmark is the route's star, a page's the PDF toolbar's bookmark, Ask and removing a
- * highlight the selection toolbar's. `ContextMenu` draws them with `Icon`.
+ * already shows it: a section's bookmark is the route's star, a page's the PDF toolbar's bookmark, removing a highlight
+ * the selection toolbar's ×. Ask is the circled question mark, the line form of the toolbar's ? mark. `ContextMenu`
+ * draws them with `Icon`.
  */
 export {
   ArrowRight as GoIcon,
@@ -20,7 +21,7 @@ export {
   Archive as ArchiveIcon,
   ArchiveArrowUp as UnarchiveIcon,
   Trash as DeleteIcon,
-  QuestionMark as AskIcon,
+  CircleQuestionMark as AskIcon,
   Highlighter as HighlightIcon,
   Copy as CopyIcon,
   X as EraseIcon,

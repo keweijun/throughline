@@ -1,12 +1,18 @@
 <script lang="ts">
   import { t, locale, diagnostic } from './lib/i18n.svelte';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { course as app, courseLanguage } from './lib/course.svelte';
   import { live } from './lib/live.svelte';
   import { scrollStageByKey } from './lib/stage';
   import TopBar from './components/TopBar.svelte';
   import RouteRail from './components/RouteRail.svelte';
   import ConceptPage from './components/ConceptPage.svelte';
+  import ChapterPage from './components/ChapterPage.svelte';
+  import StudioPage from './components/StudioPage.svelte';
+  import ContextMenu from './components/ContextMenu.svelte';
+  import { drafts } from './lib/drafts.svelte';
+  import { seen } from './lib/seen.svelte';
+  import { connectReader, showStudio, studioShown } from './lib/places.svelte';
   import AppSidebar from './components/AppSidebar.svelte';
   import ErrorToast from './components/ErrorToast.svelte';
   import SidePanel from './components/SidePanel.svelte';
@@ -16,10 +22,39 @@
   import { panelCoversLesson } from './lib/media';
 
   // Today's shell (web/src/App.svelte): the app sidebar, the top bar, the route rail and the reading column, with the
-  // section in view. The page opens the course with one GET /live and then follows its event stream (lib/live).
+  // section in view, a chapter page, or the course's Studio place. The page opens the course with one GET /live and
+  // then follows its event stream (lib/live).
   onMount(() => {
     reader.onError = (message) => (app.error = message);
+    connectReader();
+    seen.load();
     void app.open();
+  });
+  // Drafts are kept per course.
+  $effect(() => {
+    drafts.open(live.key);
+  });
+
+  // Going to Studio and back returns Learn to where the learner was on it: the stage is one scroller for every place.
+  const place = $derived(app.courseOpen ? 'studio' : `learn:${app.viewingChapter ?? app.viewing ?? app.currentId}`);
+  let scrolled = { place: '', top: 0 };
+  let left: { place: string; top: number } | null = null;
+  let shown = '';
+  $effect(() => {
+    if (!stage) return;
+    const node = stage;
+    const keep = () => (scrolled = { place: untrack(() => place), top: node.scrollTop });
+    node.addEventListener('scroll', keep, { passive: true });
+    return () => node.removeEventListener('scroll', keep);
+  });
+  $effect(() => {
+    const now = place;
+    untrack(() => {
+      const before = shown;
+      shown = now;
+      if (now === 'studio' && before) left = { place: before, top: scrolled.place === before ? scrolled.top : 0 };
+      else if (before === 'studio' && left?.place === now) stage?.scrollTo({ top: left.top, behavior: 'instant' });
+    });
   });
 
   // Measurement hooks: ready once the first load is drawn, and the position the copy holds.
@@ -91,6 +126,7 @@
     else if (event.key === 'r') app.toggleRoute();
     else if (event.key === 'c') (document.getElementById('continue-step') as HTMLButtonElement | null)?.click();
     else if (event.key === 's') reader.panelShown && reader.panelTab === 'source' ? (reader.panelOpen = false) : reader.openPanel('source');
+    else if (event.key === 'd') studioShown() ? (app.courseOpen = false) : showStudio({ focus: true });
   }
 </script>
 
@@ -104,14 +140,23 @@
 <!-- The stage scrolls on its own. -->
 <div class="workspace">
 <div id="stage" class="stage" bind:this={stage}>
-<div class="layout" class:folded={app.folded}>
+<div class="layout" class:folded={app.folded} class:own-width={app.courseOpen}>
   {#if live.loaded}
     <div class="scrim" class:visible={app.routeOpen} onclick={() => (app.routeOpen = false)} aria-hidden="true"></div>
-    <RouteRail />
+    <!-- Studio shows the whole route in its chapter strip, so the rail steps aside for it. -->
+    {#if !app.courseOpen}<RouteRail />{/if}
     <main id="main">
-      {#key app.viewingId}
-        <ConceptPage conceptId={app.viewingId} />
-      {/key}
+      {#if app.courseOpen}
+        <StudioPage />
+      {:else if app.viewingChapter}
+        {#key app.viewingChapter}
+          <ChapterPage chapterId={app.viewingChapter} />
+        {/key}
+      {:else}
+        {#key app.viewingId}
+          <ConceptPage conceptId={app.viewingId} />
+        {/key}
+      {/if}
     </main>
   {:else if app.openError}
     <main id="main" class="loading" role="alert">
@@ -135,6 +180,7 @@
 
 <ErrorToast />
 <CitationPeek />
+<ContextMenu />
 
 <style>
   .shell {
@@ -187,22 +233,30 @@
     grid-template-columns: var(--rail-folded) minmax(0, 1fr);
   }
 
+  .layout.own-width {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
   main {
     min-width: 0;
+    padding: 2.5rem clamp(1rem, 4vw, 3.5rem) 6rem;
   }
 
-  .layout main {
+  .layout:not(.own-width) main {
     padding: 1.35rem clamp(0.75rem, 2vw, 2rem) 4rem;
   }
 
-  .layout main > :global(.page) {
+  .layout:not(.own-width) main > :global(.page) {
     max-width: calc(var(--measure) + 8rem);
     margin-inline: auto;
     padding: 2.5rem clamp(2.5rem, 4vw, 4rem) 5rem;
     background: var(--sheet);
     border-radius: var(--radius-l);
     box-shadow: 0 0 0 1px var(--shadow-near), var(--shadow);
+  }
+
+  main:has(> :global(.page.filling)) {
+    padding: 0;
   }
 
 
@@ -233,11 +287,11 @@
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .layout main {
+    .layout:not(.own-width) main {
       padding: 0;
     }
 
-    .layout main > :global(.page) {
+    .layout:not(.own-width) main > :global(.page) {
       padding: 1.5rem 1rem 4rem 2rem;
       border-radius: 0;
     }

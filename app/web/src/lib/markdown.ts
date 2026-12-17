@@ -8,8 +8,7 @@ import { marked } from 'marked';
 import { chemistryReady, drawWidgets, endsInFence, subscribe } from './widgets';
 import { scrollStage, stageScroll } from './stage';
 
-/** A cited source location. */
-export type Ref = { source_id: string; unit_id: string; revision?: number };
+import type { Ref } from './reader.svelte';
 
 const MATH = /(```[\s\S]*?```|`[^`\n]*`)|(\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$([^$\n]+?)\$)/g;
 const CITATION = /\[(?:Source|来源)\s+([^\s/\]]+)\s*\/\s*([^\]\s]+)\]/g;
@@ -160,7 +159,7 @@ function parse(text: string, breaks = false): DocumentFragment {
     const item = math[Number(match[1])];
     return formula(item);
   });
-  drawWidgets(fragment, endsInFence(text), { plot: t("Couldn't draw this plot") });
+  drawWidgets(fragment, endsInFence(text), { plot: t("Couldn't draw this plot"), figure: t("Couldn't show this figure"), page: (number) => t('p. {number}', { number }) });
   markCallouts(fragment);
   // Web links open in a new tab. A link to a file keeps its path for a view that can open it (`onFile`); any other link
   // (an in-page anchor, whose ids are stripped, or mail) has nowhere to go, so it reads as the plain text it is.
@@ -251,17 +250,26 @@ function linkFiles(fragment: DocumentFragment, onFile?: (file: FileLink, button:
   }
 }
 
+/** A source figure's page opens in the reader; where nothing can open it, the page stays a plain label. */
+function linkFigures(fragment: DocumentFragment, onSource?: (ref: Ref) => void) {
+  for (const button of fragment.querySelectorAll<HTMLButtonElement>('.widget-figure button.citation')) {
+    const ref = JSON.parse(button.dataset.ref!) as Ref;
+    if (!onSource) {
+      const label = document.createElement('span');
+      label.className = 'figure-page';
+      label.textContent = button.textContent;
+      button.replaceWith(label);
+      continue;
+    }
+    button.setAttribute('aria-label', t('View source {location}', { location: labelFor(ref) }));
+    button.addEventListener('click', () => onSource(ref));
+  }
+}
+
 function linkCitations(fragment: DocumentFragment, refs: Ref[], onSource?: (ref: Ref) => void) {
   replaceText(fragment, CITATION, (match) => {
     const ref = refs.find((r) => r.source_id === match[1] && r.unit_id === match[2]);
-    // Opening sources is a later lane: until then a citation reads as its page label, unverified or not.
-    if (!onSource) {
-      const label = document.createElement('span');
-      label.className = 'citation';
-      label.textContent = labelFor(ref ?? { source_id: match[1], unit_id: match[2] });
-      return label;
-    }
-    if (!ref) {
+    if (!ref || !onSource) {
       const pending = document.createElement('span');
       pending.className = 'citation citation-missing';
       pending.title = t('This citation does not match a registered source location');
@@ -321,6 +329,7 @@ export function render(node: HTMLElement, { text, breaks = false, refs = [], onS
   if (node.dataset.key === key) return;
   const fragment = parse(shownText(text), breaks);
   linkCitations(fragment, refs, onSource);
+  linkFigures(fragment, onSource);
   linkFiles(fragment, onFile);
   // Patching blocks in place can move the reading column; the first render into an empty node patches nothing, and
   // reading the scroll position after it would force a layout of the whole page (most of a long lesson's cost on a

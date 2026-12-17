@@ -250,6 +250,7 @@ const sourceRevisions: Mapping = {
   },
   read(db) {
     const units = grouped(db, "SELECT *, source_id || ':' || revision AS k FROM source_units ORDER BY source_id, revision, position", 'k');
+    // readRevision below rebuilds one revision the same way.
     const out = new Map<string, unknown>();
     for (const row of db.all<Row>('SELECT * FROM source_revisions')) {
       const k = `${row.source_id}:${row.revision}`;
@@ -259,6 +260,26 @@ const sourceRevisions: Mapping = {
     return out;
   },
 };
+
+/** One source revision as the old format stored it (its snapshot with units), or null. */
+export function readRevision(db: Db, sourceId: string, revision: string): Doc | null {
+  const row = db.get<Row>('SELECT * FROM source_revisions WHERE source_id = ? AND revision = ?', sourceId, revision);
+  if (!row) return null;
+  const units = db
+    .all<Row>('SELECT * FROM source_units WHERE source_id = ? AND revision = ? ORDER BY position', sourceId, revision)
+    .map((u) => unwrap(join(String(u.unit_id).startsWith('~') ? { ...u, unit_id: null } : u, UNIT)));
+  return join(row, REVISION, { units }, { source_id: sourceId, revision });
+}
+
+/** A sources row as the old format stored the source. */
+export function readSource(row: Row): Doc {
+  return join(row, [derived('id'), ...SOURCE], {}, { id: row.id });
+}
+
+/** A figures row as the old format stored the figure. */
+export function readFigure(row: Row): Doc {
+  return join(row, FIGURE, {}, { id: row.id });
+}
 
 const FIGURE: FieldSpec[] = [
   text('label'),
@@ -734,6 +755,7 @@ export const MAPPINGS: Mapping[] = [
     text('passage'),
     int('occurrence'),
     text('note'),
+    json('source'),
     real('created_at'),
     real('updated_at'),
   ]),

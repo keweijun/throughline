@@ -11,6 +11,7 @@
 //   POST /api/courses/:c/lessons/:id/steps   Continue
 //   POST /api/courses/:c/lessons/:id/steps/:turn/check   answer a step's check question
 //   POST /api/courses/:c/turns/:id/pause
+//   The reader's routes (sources, figures, search) are in sources.ts; Studio's in core/studio/routes.ts.
 // Actions answer with {result, seq}: the seq of the last change the server had sent when the action finished. The page
 // counts the action confirmed once its copy has reached that seq (a row changed again later is sent once, at its later
 // seq, so the exact seq may never arrive).
@@ -22,6 +23,10 @@ import { Course, type CourseEvent } from '../course/course';
 import { OperationError } from '../course/records';
 import { Teacher } from '../teach/teacher';
 import { sectionBodies, turnBody } from './bodies';
+import { sourceRoutes } from './sources';
+import { studioRoutes } from '../studio/routes';
+import { StudioError } from '../studio/studio';
+import '../ops/modules';
 import type { CourseEntry, Identity, Seams } from './seams';
 
 type Open = { entry: CourseEntry; course: Course; teacher: Teacher };
@@ -47,7 +52,8 @@ export class CourseServer {
     const app = this.app;
     app.use('*', compress());
     app.onError((error, c) => {
-      if (error instanceof OperationError) return c.json({ error: { code: error.code, message: error.message } }, error.code.startsWith('unknown_') ? 404 : 409);
+      if (error instanceof OperationError || error instanceof StudioError)
+        return c.json({ error: { code: error.code, message: error.message } }, error.code.startsWith('unknown_') ? 404 : 409);
       console.error(error);
       return c.json({ error: { code: 'internal', message: String((error as Error).message ?? error) } }, 500);
     });
@@ -100,6 +106,14 @@ export class CourseServer {
       act(c, ({ teacher }, body) => teacher.answerCheck(c.req.param('id')!, c.req.param('turn')!, body.choice as number | 'unsure')),
     );
     app.post('/api/courses/:course/turns/:id/pause', (c) => act(c, ({ teacher }) => teacher.pause(c.req.param('id')!)));
+
+    sourceRoutes(app);
+    studioRoutes(app as never, seams, {
+      open: async (who, key) => {
+        const entry = await seams.courses.find(who, key);
+        return entry ? this.course(entry, who) : null;
+      },
+    });
   }
 
   private course(entry: CourseEntry, who: Identity): Open {

@@ -189,7 +189,7 @@ test('Studio is as tall as the window beside the course column, and writing move
   await expect(paper).toHaveCSS('opacity', '0');
 });
 
-test('the course is named once in the bar and once on its cover, and the switcher marks the open course and offers a new one', async ({ page, course }) => {
+test('the course bar and the Studio cover name the course without repeating its title below the cover', async ({ page, course }) => {
   const { base, errors } = await course('studio_browser_fixture');
   const waves = `${(await (await page.request.get(base + '/api/library')).json()).root}/waves`;
   await page.locator('#open-course').click();
@@ -205,22 +205,10 @@ test('the course is named once in the bar and once on its cover, and the switche
   await expect(column.locator('.cover .name')).toHaveText('Waves');
   await expect(title).toHaveClass(/visually-hidden/);
   await expect(page.getByRole('heading', { level: 1, name: 'Waves' })).toBeAttached();
-  // The course's own actions are on the cover's corner.
-  await column.locator('.cover').getByRole('button', { name: 'More actions for Waves' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
-  await page.keyboard.press('Escape');
-
-  // The switcher: each course by its title, the open one marked, then the ways out. No cover patterns here: they are
-  // decoration for a cover, not marks to tell courses apart by.
-  await page.locator('#course-switcher').click();
-  const menu = page.getByRole('menu', { name: 'Switch course' });
-  const open = menu.getByRole('menuitem', { name: /Waves/ });
-  await expect(open).toHaveAttribute('aria-current', 'true');
-  await expect(menu.locator('svg.pattern, .cover')).toHaveCount(0);
-  await expect(menu.getByRole('menuitem', { name: 'All courses' })).toBeVisible();
-  await menu.getByRole('menuitem', { name: 'New course' }).click();
-  await expect(page.locator('.studio-part').getByRole('heading', { name: 'What would you like to learn?' })).toBeVisible();
-  await expect(page.locator('#studio-input')).toBeFocused();
+  // The course bar shows the full title. Course management stays on the card in the library.
+  await expect(column.getByRole('button', { name: 'More actions for Waves' })).toHaveCount(0);
+  await expect(page.locator('#switch-course')).toHaveAccessibleName(/Waves/);
+  await expect(page.locator('.sidebar').locator('svg.pattern, .cover')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -256,9 +244,11 @@ test('a long list of how the learner is taught scrolls beside Studio rather than
   await page.locator('#open-course').click();
   const aside = page.locator('#course-studio .studio-aside');
   await expect(aside.locator('#course-preferences li')).toHaveCount(20);
-  const frame = (await page.locator('#course-studio .frame').boundingBox())!;
+  // The column fills the workspace. Only the chat has an inset around its sheet.
+  const stage = (await page.locator('#stage').boundingBox())!;
   const box = (await aside.boundingBox())!;
-  expect(box.y + box.height).toBeLessThanOrEqual(frame.y + frame.height + 1);
+  expect(box.y).toBeCloseTo(stage.y, 0);
+  expect(box.y + box.height).toBeCloseTo(stage.y + stage.height, 0);
   expect(await aside.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
   expect(await page.locator('#stage').evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThan(2);
 });
@@ -506,8 +496,10 @@ test('opening Studio on the course page leaves the page at its top and names the
 test("the library page has its own Studio for new courses; a course card's actions go to that course's Studio", async ({ page, course }) => {
   const { base, errors } = await course('studio_browser_fixture');
   await page.locator('#open-courses').click();
-  // On All courses the breadcrumb is just that: the open course is offered by the library itself.
-  await expect(page.locator('#course-switcher')).toHaveCount(0);
+  // The open course is marked only after leaving the library.
+  await page.locator('#toggle-sidebar').click();
+  await expect(page.locator('.course-list')).toBeVisible();
+  await expect(page.locator('.course-list [aria-current="page"]')).toHaveCount(0);
   // The list is the page; New course opens the library's Studio across it.
   const library = page.locator('.studio-part');
   await expect(library).toHaveCount(0);
@@ -522,7 +514,7 @@ test("the library page has its own Studio for new courses; a course card's actio
   await expect(page.locator('#course-studio')).toBeVisible();
   await expect(box).toBeFocused();
   await expect(box).toContainText('$throughline add these files to the course waves:');
-  await expect(page.locator('#course-switcher')).toBeVisible();
+  await expect(page.locator('.course-list [aria-current="page"]')).toHaveCount(1);
 
   // New course starts a fresh chat in the library; what is sent there is the library's, not the open course's.
   await page.locator('#open-courses').click();
@@ -578,7 +570,7 @@ test("the library page has its own Studio for new courses; a course card's actio
   const optics = `${root}/optics`;
   courseOperation(optics, { op: 'course.init', title: 'Optics' });
   courseOperation(optics, { op: 'curriculum.save', concepts: [{ id: 'lens', title: 'Thin lenses' }], route: ['lens'], coverage: [] });
-  await expect(page.locator('#course-switcher')).toContainText('Optics', { timeout: 15_000 });
+  await expect(page.locator('#switch-course')).toHaveAccessibleName(/Optics/, { timeout: 15_000 });
   await expect(page.locator('#course-studio')).toBeVisible();
   await expect(page.locator('#course-studio .said-by-codex')).toHaveText('done');
   expect((await (await page.request.get(base + '/api/studio')).json()).threads.map((t: { id: string }) => t.id)).toEqual([thread]);
@@ -609,7 +601,7 @@ test('a library chat reloaded while it makes a course still moves into that cour
   // Once the turn ends, the chat moves into the course it made and the course opens at its Studio.
   await box.pressSequentially('go on');
   await page.keyboard.press('Control+Enter');
-  await expect(page.locator('#course-switcher')).toContainText('Optics', { timeout: 15_000 });
+  await expect(page.locator('#switch-course')).toHaveAccessibleName(/Optics/, { timeout: 15_000 });
   await expect(page.locator('#course-studio')).toBeVisible();
   expect((await (await page.request.get(base + '/api/studio?scope=library')).json()).threads).toHaveLength(0);
   expect(errors).toEqual([]);
@@ -699,8 +691,9 @@ test('chats are listed beside Studio on a wide page, and pinned above the transc
   await chats.locator('.chat').filter({ hasText: 'first' }).click();
   await expect(panel.locator('.user')).toHaveText('first');
 
-  // Narrow, the chats are Studio's own bar: one row that stays at the frame's top as the transcript scrolls.
-  await page.setViewportSize({ width: 860, height: 700 });
+  // Narrow, the chats are Studio's own bar: one row that stays at the frame's top as the transcript scrolls. (The
+  // window is 860px of page plus the two sidebars.)
+  await page.setViewportSize({ width: 968, height: 700 });
   await expect(chats).toBeHidden();
   const picker = panel.getByRole('combobox', { name: 'Studio chats' });
   const fresh = panel.getByRole('button', { name: 'New chat' });
@@ -754,29 +747,22 @@ test('on Windows without Codex sandbox, Studio asks before working with Full acc
   expect(errors).toEqual([]);
 });
 
-test("the course's ⋯ beside its title in Studio shares and renames it, as its card in the library does", async ({ page, course }) => {
+test('the course list filters by subject and clears when folded', async ({ page, course }) => {
   const { errors } = await course('studio_browser_fixture');
-  await page.locator('#open-course').click();
-  const more = page.locator('#course-studio').getByRole('button', { name: 'More actions for Waves' });
-
-  // Share… opens the share levels over Studio, from the ⋯; Escape closes them.
-  await more.click();
-  await page.getByRole('menuitem', { name: 'Share…' }).click();
-  const share = page.getByRole('group', { name: 'Share “Waves”' });
-  await expect(share.getByRole('link', { name: 'Download the file' })).toHaveAttribute('href', '/api/library/courses/waves/package/lessons');
-  await expect(share).toBeInViewport();
-  await page.keyboard.press('Escape');
-  await expect(share).toHaveCount(0);
-
-  // Rename edits the title in place; the top bar follows, and Escape would have kept the old one.
-  await more.click();
-  await page.getByRole('menuitem', { name: 'Rename' }).click();
-  const field = page.getByRole('textbox', { name: 'Course title' });
-  await expect(field).toBeFocused();
-  await field.fill('Waves and interference');
-  await field.press('Enter');
-  await expect(page.locator('#course-title')).toHaveText('Waves and interference');
-  await expect(page.locator('#course-switcher')).toContainText('Waves and interference');
+  await page.locator('#toggle-sidebar').click();
+  const search = page.getByRole('searchbox', { name: 'Find a course' });
+  const waves = page.locator('.course-list').getByRole('button', { name: 'Waves' });
+  await search.fill('oceanography');
+  await expect(waves).toHaveCount(0);
+  await expect(page.getByText('No matching courses')).toBeVisible();
+  await search.fill('WAV');
+  await expect(waves).toBeVisible();
+  await search.fill('oceanography');
+  await page.locator('#toggle-sidebar').click();
+  await expect(waves).toHaveCount(0);
+  await page.locator('#toggle-sidebar').click();
+  await expect(search).toHaveValue('');
+  await expect(waves).toBeVisible();
   expect(errors).toEqual([]);
 });
 

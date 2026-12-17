@@ -26,7 +26,7 @@
 </script>
 
 {#snippet item(entry: Mistake)}
-  <li class="mistake" class:right={!!entry.right_at}>
+  <li class="mistake card" class:right={!!entry.right_at}>
     <p class="meta">
       <span class="kind">{t(kinds[entry.kind])}</span>
       <span>{sections(entry)}</span>
@@ -109,10 +109,7 @@
     display: grid;
     gap: 0.5rem;
     padding: 0.85rem 1.1rem;
-    border: 1px solid var(--rule);
     border-left: 3px solid var(--accent);
-    border-radius: var(--radius);
-    background: var(--raised);
   }
 
   .mistake.right {

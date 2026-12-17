@@ -38,7 +38,7 @@
       <h2 id="drill-title">{t("Drill this chapter")}</h2>
       <p class="note">{t("A few of this chapter's earlier exercises asked again, with new questions that span it. Answer from memory: each answer counts for the sections it tests. It opens in Review.")}</p>
     </div>
-    <button class="btn" disabled={busy} onclick={drill}>{t("Start a drill")}</button>
+    <button class="btn" aria-busy={busy} disabled={busy} onclick={drill}>{t("Start a drill")}</button>
   </div>
 
   {#if quizzes.length}

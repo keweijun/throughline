@@ -58,9 +58,9 @@
   }
 </script>
 
-<section class="import" aria-labelledby="import-title" aria-busy={!waiting}>
+<section class="import card" aria-labelledby="import-title" aria-busy={!waiting}>
   {#if !waiting}
-    <p class="muted">{t('Reading {file}…', { file: file.name })}</p>
+    <p class="muted opening-line" aria-busy="true">{t('Reading {file}…', { file: file.name })}</p>
   {:else}
     <h2 id="import-title">{t('Import {course}', { course: waiting.title })}</h2>
     <p class="facts">
@@ -92,7 +92,7 @@
       <input type="text" bind:value={name} spellcheck="false" pattern="[a-z0-9][a-z0-9\-]{'{0,63}'}" />
     </label>
     <div class="actions">
-      <button class="btn btn-primary btn-small" disabled={busy || !name.trim()} onclick={take}>{busy ? t('Importing…') : t('Import')}</button>
+      <button class="btn btn-primary btn-small" aria-busy={busy} disabled={busy || !name.trim()} onclick={take}>{busy ? t('Importing…') : t('Import')}</button>
       <button class="btn btn-small" disabled={busy} onclick={cancel}>{t('Cancel')}</button>
     </div>
   {/if}
@@ -102,8 +102,6 @@
   .import {
     margin: 0 0 1.4rem;
     padding: 1rem 1.1rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
     background: var(--sheet);
   }
 

@@ -36,7 +36,7 @@
 
 <style>
   .prep {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     display: flex;
     flex-wrap: wrap;
     align-items: center;

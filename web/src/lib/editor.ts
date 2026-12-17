@@ -241,7 +241,7 @@ const look = EditorView.theme({
   '&.cm-focused': { outline: 'none' },
   // It grows with the text, then scrolls, like the text areas it replaced.
   '.cm-scroller': { maxHeight: '18rem', overflowY: 'auto', fontFamily: 'var(--sans)', lineHeight: 'inherit' },
-  '.cm-content': { padding: '0.6rem 0.8rem 0.3rem', caretColor: 'var(--ink)' },
+  '.cm-content': { padding: '0.9rem', caretColor: 'var(--ink)' },
   '.cm-line': { padding: '0' },
   '.cm-placeholder': { color: 'var(--pencil)', opacity: '0.75' },
 

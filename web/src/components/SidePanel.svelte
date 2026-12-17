@@ -1,11 +1,13 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import { X } from 'lucide';
   import { t } from '../lib/i18n.svelte';
   import { app, type PanelTab } from '../lib/store.svelte';
   import Questions from './Questions.svelte';
   import SourceViewer from './SourceViewer.svelte';
   import Notes from './Notes.svelte';
 
-  // The top bar's toggles are the panel's only navigation; each view keeps its own scroll position between visits.
+  // The rail's toggles are the panel's only navigation; each view keeps its own scroll position between visits.
   const scroll: Record<string, number> = {};
   let body: HTMLElement | undefined = $state();
   let panel: HTMLElement | undefined = $state();
@@ -25,7 +27,7 @@
   });
 
   // Opening the panel moves focus into it, unless something there already took it (such as the question box);
-  // closing it returns focus to the top-bar toggle when focus was inside, so keyboard users are not dropped on the page.
+  // closing it returns focus to the rail's toggle when focus was inside, so keyboard users are not dropped on the page.
   let wasOpen = app.panelShown;
   $effect.pre(() => {
     const open = app.panelShown;
@@ -44,7 +46,8 @@
   function startResize(event: PointerEvent) {
     const handle = event.currentTarget as HTMLElement;
     handle.setPointerCapture(event.pointerId);
-    const move = (e: PointerEvent) => app.resizePanel(window.innerWidth - e.clientX, true, false);
+    const rail = document.getElementById('panel-rail')?.offsetWidth ?? 0;
+    const move = (e: PointerEvent) => app.resizePanel(window.innerWidth - rail - e.clientX, true, false);
     // A drag can end without pointerup: the pointer is cancelled (a touch turned into a scroll) or capture is lost.
     const stop = () => {
       handle.removeEventListener('pointermove', move);
@@ -81,8 +84,8 @@
     onpointerdown={startResize}
     onkeydown={resizeByKey}
   ></div>
-  <button id="close-aux" class="btn btn-quiet close" onclick={() => (app.panelOpen = false)} aria-label={t("Close panel")} title={t("Close panel")}>
-    <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+  <button id="close-aux" class="btn btn-quiet btn-round close" onclick={() => (app.panelOpen = false)} aria-label={t("Close panel")} title={t("Close panel")}>
+    <Icon icon={X} size={16} />
   </button>
   <div class="body" class:fill={app.panelTab === 'source'} bind:this={body}>
     <div class="view docked" id="panel-questions" hidden={app.panelTab !== 'questions'}><Questions /></div>
@@ -149,14 +152,13 @@
     top: 0.7rem;
     right: 0.6rem;
     z-index: 2;
-    padding-inline: 0.45rem;
     background: var(--sheet);
     color: var(--pencil);
   }
 
   /* A view that comes into view fades in rather than replacing the last one in a blink. */
   .view:not([hidden]) {
-    animation: enter-fade var(--quick) ease;
+    animation: enter-fade var(--quick) var(--ease-out);
   }
 
   /* The views carry the vertical padding, so a sticky header or composer inside one sits flush with the panel's edge. */
@@ -206,30 +208,30 @@
     .panel {
       position: fixed;
       top: var(--topbar);
-      right: 0;
+      right: var(--side-rail);
       bottom: 0;
       z-index: 30;
-      width: min(var(--panel), 100vw);
+      width: min(var(--panel), 100vw - var(--side-rail));
       height: auto;
       box-shadow: var(--shadow);
     }
 
     .panel[hidden] {
       margin-right: 0;
-      translate: 102% 0;
+      translate: calc(102% + var(--side-rail)) 0;
     }
 
     @starting-style {
       .panel {
         margin-right: 0;
-        translate: 102% 0;
+        translate: calc(102% + var(--side-rail)) 0;
       }
     }
   }
 
   @media (max-width: 40rem) {
     .panel {
-      width: 100vw;
+      width: calc(100vw - var(--side-rail));
       border-left: 0;
     }
 

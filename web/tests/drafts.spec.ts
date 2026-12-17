@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 async function openCourse(page: Page, title: string) {
   await page.locator('#open-courses').click();
   await page.locator('.courses > li').filter({ hasText: title }).getByRole('heading').getByRole('button').click();
-  await expect(page.locator('.topbar .course')).toHaveText(title);
+  await expect(page.locator('#switch-course')).toHaveAccessibleName(title);
 }
 
 /** The side question box of the open course, with the Questions view open. */
@@ -27,14 +27,14 @@ test('an unsent side question stays with its course and survives a reload and a 
   await expect.poll(async () => editorText(await questionBox(page))).toBe('Why are eigenvectors special?');
 
   await page.reload();
-  await expect(page.locator('.topbar .course')).toHaveText('Linear Algebra');
+  await expect(page.locator('#switch-course')).toHaveAccessibleName('Linear Algebra');
   await expect.poll(async () => editorText(await questionBox(page))).toBe('Why are eigenvectors special?');
 
   // Not kept with the tab: a new one, as after closing the browser, has it too.
   const other = await page.context().newPage();
   await other.route('**/api/models', (route) => route.fulfill({ json: { models: [] } }));
   await other.goto(base);
-  await expect(other.locator('.topbar .course')).toHaveText('Linear Algebra');
+  await expect(other.locator('#switch-course')).toHaveAccessibleName('Linear Algebra');
   await expect.poll(async () => editorText(await questionBox(other))).toBe('Why are eigenvectors special?');
   expect(errors).toEqual([]);
 });

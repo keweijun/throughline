@@ -37,7 +37,7 @@
   }
 </script>
 
-<form class="questions" class:open aria-label={t('Codex has a question')} onsubmit={reply}>
+<form class="questions card" class:open aria-label={t('Codex has a question')} onsubmit={reply}>
   {#each questions as question, i (i)}
     <fieldset disabled={!open || given[i] !== undefined}>
       <legend>{question.title}</legend>
@@ -64,7 +64,7 @@
     </fieldset>
   {/each}
   {#if open}
-    <div class="actions"><button class="btn btn-small btn-primary" disabled={busy || !ready}>{t('Answer')}</button></div>
+    <div class="actions"><button class="btn btn-small btn-primary" aria-busy={busy} disabled={busy || !ready}>{t('Answer')}</button></div>
   {/if}
 </form>
 
@@ -74,12 +74,10 @@
     display: grid;
     gap: 0.6rem;
     padding: 0.7rem 0.8rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-l);
     font-size: var(--step--1);
     transition:
-      border-color var(--settle) ease,
-      background-color var(--settle) ease;
+      border-color var(--settle) var(--ease-out),
+      background-color var(--settle) var(--ease-out);
   }
 
   /* Waiting for the learner: raised paper with an accent edge, noticed without the colour of a warning. */
@@ -87,7 +85,7 @@
     border-color: var(--rule);
     border-left: 3px solid var(--accent);
     background: var(--raised);
-    box-shadow: var(--shadow);
+    box-shadow: var(--shadow-card);
   }
 
   fieldset {
@@ -113,7 +111,7 @@
   }
 
   .given {
-    animation: enter-fade var(--settle) ease;
+    animation: enter-fade var(--settle) var(--ease-out);
     margin: 0;
     color: var(--ink-soft);
   }

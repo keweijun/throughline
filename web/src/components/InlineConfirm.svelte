@@ -40,24 +40,16 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="inline-confirm" class:compact role="group" aria-label={message} onkeydown={keydown}>
+<div class="inline-confirm confirmation" class:compact role="group" aria-label={message} onkeydown={keydown}>
   <p>{message}</p>
   <div class="buttons">
-    <button bind:this={action} class="btn btn-small" class:danger disabled={busy} onclick={onconfirm}>{confirmLabel}</button>
+    <button bind:this={action} class="btn btn-small" class:btn-danger={danger} aria-busy={busy} disabled={busy} onclick={onconfirm}>{confirmLabel}</button>
     <button class="btn btn-quiet btn-small" disabled={busy} onclick={oncancel}>{cancelLabel ?? t('Cancel')}</button>
   </div>
 </div>
 
 <style>
   .inline-confirm {
-    animation: enter-rise var(--settle) var(--ease-out);
-    display: grid;
-    gap: 0.5rem;
-    padding: 0.7rem 0.9rem;
-    border-radius: var(--radius);
-    background: var(--caution-wash);
-    color: var(--ink);
-    font-size: var(--step--1);
     text-align: left;
   }
 
@@ -79,15 +71,5 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
-  }
-
-  .danger {
-    border-color: var(--danger);
-    color: var(--danger);
-  }
-
-  .danger:hover {
-    background: var(--danger-wash);
-    border-color: var(--danger);
   }
 </style>

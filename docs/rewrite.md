@@ -450,6 +450,11 @@ course (two scenarios, six prompts, in `bun test`) and on a copy of the real cou
 with a missed check and two Continues, four prompts of ~100 KB; first lesson of the next section, two; Continue of the
 unfinished lesson, one).
 
+**Re-measured by lane D** (18 December 2026, same machine, after the library, conversion of formats 1–6, the
+operation registry and trimming `changes` landed): conversion 2.2 s, every document verified; first load 848 KB (229 KB
+gzipped), built in 9 ms; clicks (5 runs, fake model), event median / max: open a section 16 / 32 ms, Study from here
+16 / 32, start a lesson 16 / 32, Continue 16 / 16, answer a check 16 / 16; marks medians 45–46 ms. Targets met.
+
 ## Changed from the notes, and why
 
 - **`data` columns everywhere**, and a codec (`core/db/record.ts`) that splits a document into columns and `data` and

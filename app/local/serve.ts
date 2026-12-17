@@ -2,12 +2,15 @@
 // (`serve`, `open`) and by the browser-test fixture hosts.
 
 import { existsSync } from 'node:fs';
+import { Hono } from 'hono';
 import { join, resolve } from 'node:path';
 import { CourseServer } from '../core/server/server';
 import type { ModelAccess } from '../core/model/runner';
 import { codexModels, localSeams } from './seams';
+import type { Studio } from '../core/studio/studio';
 import { LibraryCourses, libraryRoutes } from './library/routes';
 import { settingsRoutes, TeacherSettings } from './settings';
+import { guard, hostRoutes, type SignIn } from './host';
 
 /** Where the built page is: beside the sources in a checkout (app/dist/web). */
 export const PAGE = resolve(import.meta.dir, '../dist/web');
@@ -19,12 +22,34 @@ export interface Started {
   stop(): Promise<void>;
 }
 
-export function startServer(options: { folders: string[]; library?: string; models?: ModelAccess; port?: number; page?: string; settings?: TeacherSettings }): Started {
+export interface ServerOptions {
+  folders: string[];
+  library?: string;
+  models?: ModelAccess;
+  port?: number;
+  page?: string;
+  settings?: TeacherSettings;
+  /** Studio over Codex (localStudio), or null for none (tests). */
+  studio?: Studio | null;
+  /** The learner's host (`throughline open`): requests pass the loopback guard and, with `signIn`, need the host key or
+   * the sign-in cookie; `/api/shutdown` calls `onStop`. Without it (tests, the developer `serve`), nothing is guarded. */
+  host?: { signIn: SignIn | null; onStop: (() => void) | null };
+}
+
+export function startServer(options: ServerOptions): Started {
   const page = options.page ?? PAGE;
   if (!existsSync(join(page, 'index.html'))) throw new Error(`The page is not built: run \`bun run build:web\` in app/ (looked in ${page})`);
   const courses = new LibraryCourses(options.folders, options.library);
-  const server = new CourseServer(localSeams(courses, options.models ?? codexModels()));
-  const app = server.app;
+  const server = new CourseServer(localSeams(courses, options.models ?? codexModels(), options.studio ?? null));
+  let listeningPort = 0;
+  // The guard must run before every route, so it sits on an outer app that mounts the server's (Hono applies middleware
+  // only to routes added after it).
+  const app: Hono<any> = options.host ? new Hono() : (server.app as unknown as Hono<any>);
+  if (options.host) {
+    app.use('*', guard(() => listeningPort, options.host.signIn));
+    hostRoutes(app, { port: () => listeningPort, signIn: options.host.signIn, stop: options.host.onStop });
+    app.route('/', server.app);
+  }
   libraryRoutes(app, courses, server);
   settingsRoutes(app, { settings: options.settings, models: options.models ? async () => [] : undefined });
   // The built page, with index.html for every other path (the page routes itself).
@@ -40,6 +65,7 @@ export function startServer(options: { folders: string[]; library?: string; mode
   });
   const listening = Bun.serve({ port: options.port ?? 0, hostname: '127.0.0.1', fetch: app.fetch, idleTimeout: 0 });
   const port = listening.port!;
+  listeningPort = port;
   return {
     port,
     url: `http://127.0.0.1:${port}`,

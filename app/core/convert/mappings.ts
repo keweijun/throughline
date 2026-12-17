@@ -806,7 +806,7 @@ export const MAPPINGS: Mapping[] = [
   simple(
     'chapter_builds',
     'chapter_builds',
-    [text('status'), text('trigger'), text('turn_id'), int('attempt'), real('requested_at'), real('started_at'), real('finished_at'), bool('discarded')],
+    [text('status'), text('trigger'), text('turn_id'), int('attempt'), real('requested_at'), real('started_at'), real('finished_at'), bool('discarded'), text('error')],
     'chapter_id',
     'chapter_id',
   ),

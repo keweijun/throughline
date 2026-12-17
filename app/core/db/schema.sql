@@ -464,6 +464,7 @@ CREATE TABLE course_changes (            -- live; id = the turn that suggested i
 CREATE TABLE chapter_builds (            -- live
   chapter_id TEXT PRIMARY KEY, status TEXT, trigger TEXT, turn_id TEXT, attempt INTEGER,
   requested_at REAL, started_at REAL, finished_at REAL, discarded INTEGER,
+  error TEXT,                                -- why a build failed, which the chapter page shows
   data TEXT CHECK (json_valid(data))
 ) STRICT;
 

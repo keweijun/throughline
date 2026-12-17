@@ -72,11 +72,15 @@ function overview(r: Records, plan: Plan, ctx: Doc): Doc {
 export function sectionBodies(r: Records, plan: Plan, sectionId: string): Doc {
   if (!plan.concepts.some((c) => c.id === sectionId)) throw new OperationError('unknown_concept', sectionId);
   const turns: Record<string, string> = {};
-  for (const row of r.db.all<{ id: string; text: string }>(
-    "SELECT t.id, x.text FROM turns t JOIN turn_texts x ON x.turn_id = t.id WHERE t.section_id = ? AND t.channel = 'mainline'",
+  // Each lesson's cited source locations, which its citations open in the reader.
+  const refs: Record<string, unknown[]> = {};
+  for (const row of r.db.all<{ id: string; text: string; source_refs: string | null }>(
+    "SELECT t.id, x.text, x.source_refs FROM turns t JOIN turn_texts x ON x.turn_id = t.id WHERE t.section_id = ? AND t.channel = 'mainline'",
     sectionId,
-  ))
+  )) {
     turns[row.id] = shown(row.text);
+    if (row.source_refs) refs[row.id] = JSON.parse(row.source_refs);
+  }
   const checks: Record<string, unknown> = {};
   for (const row of r.db.all<{ lesson_id: string; position: number; check_q: string }>(
     'SELECT c.lesson_id, c.position, c.check_q FROM lesson_step_checks c JOIN lessons l ON l.id = c.lesson_id WHERE l.section_id = ?',
@@ -84,5 +88,5 @@ export function sectionBodies(r: Records, plan: Plan, sectionId: string): Doc {
   ))
     checks[`${row.lesson_id}/${row.position}`] = JSON.parse(row.check_q);
   const ctx = context(r, plan, sectionId);
-  return { section_id: sectionId, turns, checks, overview: overview(r, plan, ctx) };
+  return { section_id: sectionId, turns, refs, checks, overview: overview(r, plan, ctx) };
 }

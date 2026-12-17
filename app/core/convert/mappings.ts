@@ -755,6 +755,7 @@ export const MAPPINGS: Mapping[] = [
     text('passage'),
     int('occurrence'),
     text('note'),
+    json('source'),
     real('created_at'),
     real('updated_at'),
   ]),

@@ -357,6 +357,7 @@ CREATE TABLE annotations (               -- live
   passage    TEXT,
   occurrence INTEGER,
   note       TEXT,
+  source     TEXT CHECK (json_valid(source)),  -- {source_id, revision, unit_id, label?, page?}: a bookmark or highlight in a source
   created_at REAL,
   updated_at REAL,
   data       TEXT CHECK (json_valid(data))

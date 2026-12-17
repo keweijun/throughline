@@ -6,6 +6,8 @@ The course folder holds an old-format course (it is changed: use a copy). Scenar
   new-lesson   a New lesson in the current section: step 1, its reply with a plan and a check, the prepared step 2, a
                wrong check answer (step 2 prepared again with a repair), Continue, the prepared step 3, Continue.
   first-lesson enter the section after the current one and start its first lesson.
+  continue     Continue the unfinished lesson at the position, after dropping any prepared step, so the step is written
+               now (only lesson prompts are compared: practice is not ported yet).
 Replies come from app/tests/fixtures/lesson-replies.json, by the step number the prompt asks for. The port runs the
 same scenario (app/tests/lesson-prompts.test.ts, app/scripts/compare-prompts.ts) and must send identical prompts.
 """
@@ -31,12 +33,12 @@ class Scripted:
 
     def run(self, prompt, cwd, emit, cancel, images=()):
         text = str(prompt)
-        if not text.startswith(TEACHER):
-            return  # background work (a memory consolidation): no reply, the turn fails quietly
+        if not text.startswith(TEACHER) or 'Practice service request' in text:
+            return  # background work, practice: not ported yet; no reply, the turn fails quietly
         self.prompts.append(text)
         step = re.search(r'This reply teaches step (\d+)', text)
         number = step.group(1) if step else '1'
-        reply = REPLIES['first'] if 'first lesson for this section' in text or 'first lesson of the chapter' in text else REPLIES[number]
+        reply = REPLIES['first'] if 'first lesson for this section' in text or 'first lesson of the chapter' in text else REPLIES.get(number, REPLIES['3'])
         emit({'kind': 'delta', 'text': reply[:20]})
         emit({'kind': 'delta', 'text': reply[20:]})
         emit({'kind': 'final', 'text': reply})
@@ -81,6 +83,13 @@ def main(folder, scenario):
             host.practice.enter(following, 'enter-1')
             settle(host)
             host.start_lesson({'id': 'lesson-first'})
+            settle(host)
+        elif scenario == 'continue':
+            position = host.operation({'op': 'course.status'})['position']['concept_id']
+            lesson = next(l for l in host.operation({'op': 'lesson.list', 'concept_id': position})['lessons']
+                          if not l.get('replaced_by') and any(not s.get('turn_id') for s in l['steps']))
+            host.navigation.discard_prepared()
+            host.navigation.continue_lesson(lesson['id'], {'id': 'continue-1'})
             settle(host)
         else:
             raise SystemExit(f'unknown scenario {scenario}')

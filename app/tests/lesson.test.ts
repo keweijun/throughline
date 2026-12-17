@@ -7,7 +7,7 @@ import { Course } from '../core/course/course';
 import { Teacher } from '../core/teach/teacher';
 import type { Doc } from '../core/db/record';
 import { REPO, fixtureCourse, tempDir } from './fixtures';
-import { Scripted, normalise } from './scripted';
+import { Scripted, normalise, runScenario } from './scripted';
 
 function open(folder: string) {
   convert(folder);
@@ -17,26 +17,12 @@ function open(folder: string) {
   return { course, model, teacher };
 }
 
-async function newLessonScenario(teacher: Teacher, course: Course) {
-  teacher.startLesson({ id: 'lesson-new', kind: 'new' });
-  await teacher.idle();
-  const lesson = course.records.lesson('lesson-new')!;
-  const check = (lesson.steps as Doc[])[0].check as Doc;
-  const wrong = [...(check.options as Doc[]).keys()].find((i) => i !== check.correct)!;
-  teacher.answerCheck('lesson-new', 'lesson-new', wrong);
-  await teacher.idle();
-  teacher.continueLesson('lesson-new', { id: 'continue-1' });
-  await teacher.idle();
-  teacher.continueLesson('lesson-new', { id: 'continue-2' });
-  await teacher.idle();
-}
-
 describe('a stepped lesson with a fake model', () => {
   test('starts, records the plan and check, prepares the next step, repairs a missed check and continues', async () => {
     const { course, model, teacher } = open(fixtureCourse(7));
     const events: string[] = [];
     course.subscribe((e) => events.push(e.type));
-    await newLessonScenario(teacher, course);
+    await runScenario('new-lesson', teacher, course);
     const lesson = course.records.lesson('lesson-new')!;
     const steps = lesson.steps as Doc[];
     expect(steps.map((s) => s.title)).toEqual(['Global phase', 'Relative phase', 'Measurement probabilities']);
@@ -67,15 +53,7 @@ describe('a stepped lesson with a fake model', () => {
       const expected = normalise(JSON.parse(run.stdout) as string[]);
 
       const { course, model, teacher } = open(original);
-      if (scenario === 'new-lesson') await newLessonScenario(teacher, course);
-      else {
-        const position = course.records.setting<Doc>('position')!.concept_id as string;
-        const plan = course.plan();
-        teacher.enterSection(plan.route[plan.route.indexOf(position) + 1], 'enter-1');
-        await teacher.idle();
-        teacher.startLesson({ id: 'lesson-first' });
-        await teacher.idle();
-      }
+      await runScenario(scenario, teacher, course);
       const actual = normalise(model.prompts.map((p) => p.text()));
       expect(actual.length).toBe(expected.length);
       for (let i = 0; i < expected.length; i++) expect([scenario, i, actual[i]]).toEqual([scenario, i, expected[i]]);

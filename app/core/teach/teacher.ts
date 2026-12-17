@@ -11,7 +11,7 @@ import { OperationError } from '../course/records';
 import * as ops from '../course/operations';
 import type { ModelAccess, ModelEvent, Prompt } from '../model/runner';
 import { buildPrompt, missedCheck, preparationUsed, sectionGoal, sendsImages, sourceImages, stepOf } from './prompts';
-import { execute } from '../ops/registry';
+import { executeOn } from '../ops/registry';
 import '../ops/modules';
 import * as W from './wording';
 
@@ -387,7 +387,7 @@ export class Teacher {
     if (!this.course.read((r) => sendsImages(r, turn))) return [];
     const paths: string[] = [];
     for (const [, request] of sourceImages(turn)) {
-      const result = (await execute(this.course, { op: 'source.render', ...request })) as { images: { path: string }[] };
+      const result = (await executeOn(this.course, { op: 'source.render', ...request })) as { images: { path: string }[] };
       paths.push(result.images[0].path);
     }
     return paths;

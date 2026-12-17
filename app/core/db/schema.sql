@@ -505,7 +505,8 @@ CREATE TABLE changes (
   seq  INTEGER PRIMARY KEY AUTOINCREMENT,
   tbl  TEXT NOT NULL,
   pk   TEXT NOT NULL,                       -- the row's key as a JSON array
-  op   TEXT NOT NULL CHECK (op IN ('insert', 'update', 'delete'))
+  op   TEXT NOT NULL CHECK (op IN ('insert', 'update', 'delete')),
+  at   REAL NOT NULL DEFAULT (unixepoch('subsec'))  -- when it was recorded, for trimming (core/live/copy.ts `trim`)
 ) STRICT;
 
 -- An old Python Throughline opening a converted course finds format 1000 and asks the learner to update.

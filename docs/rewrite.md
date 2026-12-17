@@ -232,6 +232,11 @@ kept from the old format that no column holds) never goes to the page, so a fiel
 text belongs in a body table keyed by its owner; code that changes a body also changes its owner's live row (a
 `sequence`, `updated_at` or count), which tells a page holding the body to fetch it again.
 
+**Trimming `changes`.** Each change row records when it was made (`changes.at`). Every ten minutes an open course
+deletes changes older than a day that no connected page still needs (`Course.trim`, `LiveCopy.trim`): each event
+stream reports the seq it has sent (`Course.reached`), and rows above the oldest of those are kept. The newest change
+is always kept, so seqs never restart. A page whose `after` is older than what is left gets `reset` and loads again.
+
 **The page reads its copy**: one `GET /api/courses/:c/live` (every live table as columns and rows, with the `seq` it
 was read at), then one `EventSource` on `/events?after=seq`, which sends `rows` (each changed row, or null when deleted,
 in seq order), `delta` (streamed text of a running turn) and `reset` (load again). Views are `$derived` from the
@@ -499,8 +504,6 @@ unfinished lesson, one).
   Citations show as plain labels; chapter names fold their chapter instead of opening a chapter page; the lesson request
   box is a textarea (CodeMirror is not a dependency yet); practice, key points, side questions, notes, Studio, Review,
   settings and the library are the lanes'.
-- **The `changes` table is never trimmed** yet. Trim rows older than the oldest connected page's seq or a day; a page
-  whose `after` is older than the oldest row gets `reset`.
 - **No compiled single binary yet** (lane D): the page is served from `app/dist/web`.
 - **Starting a lesson with no position**: the Python host enters the first route section when a course has no
   position yet (`host.start_lesson`); the page and `Teacher.startLesson` do not, so a new course shows "No learning

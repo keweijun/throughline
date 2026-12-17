@@ -58,3 +58,38 @@ describe('the live copy', () => {
     course.close();
   });
 });
+
+describe('trimming the changes table', () => {
+  test('changes older than a day that no connected page needs are deleted; a page left behind loads again', () => {
+    const folder = fixtureCourse(7);
+    convert(folder);
+    const course = new Course('test', folder);
+    try {
+      const turn = course.db.get<{ id: string }>('SELECT id FROM turns LIMIT 1')!.id;
+      for (let i = 0; i < 5; i++) course.db.run('UPDATE turns SET title = ? WHERE id = ?', `t${i}`, turn);
+      course.flush();
+      expect(course.live.latestSeq()).toBe(5);
+      // Recent changes are kept whatever pages have reached.
+      expect(course.trim()).toBe(0);
+      // Make the first four a day and a minute old.
+      course.db.run('UPDATE changes SET at = at - 86460 WHERE seq <= 4');
+      // A page still at seq 2 keeps changes after 2.
+      const page = {};
+      course.reached(page, 2);
+      expect(course.trim()).toBe(2);
+      expect(course.db.all<{ seq: number }>('SELECT seq FROM changes ORDER BY seq').map((r) => r.seq)).toEqual([3, 4, 5]);
+      expect(course.live.changesSince(2)).not.toBeNull();
+      // Once it leaves, everything old goes but the newest change, so seqs never restart.
+      course.reached(page, null);
+      expect(course.trim()).toBe(2);
+      expect(course.db.all<{ seq: number }>('SELECT seq FROM changes').map((r) => r.seq)).toEqual([5]);
+      // A page that was at seq 1 is told to load again; one at the latest gets nothing.
+      expect(course.live.changesSince(1)).toBeNull();
+      expect(course.live.changesSince(5)!.changes).toEqual([]);
+      course.db.run('UPDATE turns SET title = ? WHERE id = ?', 'next', turn);
+      expect(course.live.latestSeq()).toBe(6); // AUTOINCREMENT: a trimmed seq is never reused
+    } finally {
+      course.close();
+    }
+  });
+});

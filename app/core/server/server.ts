@@ -154,6 +154,8 @@ export class CourseServer {
       await stream.write(': open\n\n');
       // Rows the page missed between its first load and this stream, or before a reconnect. Events queued meanwhile
       // repeat some of them; only rows past the catch-up are kept.
+      const reader = {};
+      course.reached(reader, after);
       const missed = course.live.changesSince(after);
       if (missed === null) queue.unshift({ type: 'reset' });
       else {
@@ -168,6 +170,7 @@ export class CourseServer {
             const fresh = event.changes;
             if (!fresh.length) continue;
             await stream.writeSSE({ event: 'rows', id: String(fresh[fresh.length - 1].seq), data: JSON.stringify(fresh) });
+            course.reached(reader, fresh[fresh.length - 1].seq);
           } else if (event.type === 'delta') {
             await stream.writeSSE({ event: 'delta', data: JSON.stringify(event) });
           } else {
@@ -184,6 +187,7 @@ export class CourseServer {
         });
         wake = null;
       }
+      course.reached(reader, null);
       unsubscribe();
     });
   }

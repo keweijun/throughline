@@ -14,7 +14,8 @@
   // Today's shell (web/src/App.svelte): the app sidebar, the top bar, the route rail and the reading column, with the
   // section in view. The page opens the course with one GET /live and then follows its event stream (lib/live).
   // A host names the course it opens (`course`); locally the address does.
-  let { course: key }: { course?: string } = $props();
+  // `sidebar` false when the host draws the app sidebar itself, beside its own pages and the course alike.
+  let { course: key, sidebar: withSidebar = true }: { course?: string; sidebar?: boolean } = $props();
   onMount(() => {
     void app.open(key);
     return () => live.close();
@@ -46,7 +47,7 @@
 
   // The route folds when the reading column has no room beside it, and is a drawer on a phone.
   let expanded = $state(false);
-  let sidebar: AppSidebar;
+  let sidebar = $state<AppSidebar>();
   let stage = $state<HTMLElement>();
   let room = $state(Infinity);
   $effect(() => {
@@ -78,7 +79,7 @@
   function onKey(event: KeyboardEvent) {
     if (event.key === 'Escape') {
       if (app.routeOpen) app.routeOpen = false;
-      else if (expanded && (event.target as HTMLElement).closest('#app-sidebar')) sidebar.close();
+      else if (expanded && sidebar && (event.target as HTMLElement).closest('#app-sidebar')) sidebar?.close();
       return;
     }
     if (scrollStageByKey(event)) return;
@@ -94,7 +95,7 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="shell">
-<AppSidebar bind:this={sidebar} bind:expanded />
+{#if withSidebar}<AppSidebar bind:this={sidebar} bind:expanded />{/if}
 <div class="main-col" style:--topbar={live.loaded ? undefined : '0px'}>
 <TopBar />
 

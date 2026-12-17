@@ -44,7 +44,7 @@
   }
 </script>
 
-<nav id="app-sidebar" class="sidebar" class:expanded aria-label={t('Throughline')}>
+<nav id="app-sidebar" class="sidebar" class:expanded class:hosted={!!host.slots.rail} aria-label={host.name || t('Throughline')}>
   <div class="top">
     <button
       id="toggle-sidebar"
@@ -59,12 +59,12 @@
       {#if !expanded}
         <span class="expand"><Icon icon={PanelLeftOpen} /></span>
       {:else}
-        <span class="label brand-name">{t('Throughline')}</span><span class="collapse"><Icon icon={PanelLeftClose} /></span>
+        <span class="label brand-name">{host.name || t('Throughline')}</span><span class="collapse"><Icon icon={PanelLeftClose} /></span>
       {/if}
     </button>
 
     {#if host.slots.rail}
-      <host.slots.rail {expanded} />
+      <host.slots.rail {expanded} expand={() => setExpanded(true)} />
     {:else if expanded && app.courses.length}
       <div class="rule" aria-hidden="true"></div>
       <input type="search" placeholder={t('Find a course')} aria-label={t('Find a course')} bind:value={filter} />
@@ -132,6 +132,10 @@
     flex-direction: column;
     min-height: 0;
   }
+
+  /* A host's rail fills the sidebar, with its own foot. */
+  .hosted .top { flex: 1; }
+  .hosted .brand-name { font-size: 1rem; }
 
   .row {
     display: flex;

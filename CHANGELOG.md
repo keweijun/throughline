@@ -2,6 +2,16 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 0.74.0
+
+- **A new look.** Throughline has been redesigned from end to end. A narrow navy rail on the left is the app itself: All courses, Help and Settings. Click the logo to widen it and see your courses. Along the top, the course bar holds the course's name, Studio · Learn · Review and Search.
+- **Lessons read like a book.** The lesson sits on its own raised page, in the serif typeface, while the controls around it step back. A row of short dashes beside "Step 2 of 4" shows how far through the lesson you are.
+- **Switch courses from the course's name.** Click it to open your courses, with a box to find one by name. Search now sits with the course, at the right of the course bar, and still opens with Shift Shift or Ctrl+K (⌘K on a Mac).
+- **Questions, Source and Notes on the right edge.** Their icons sit in a narrow rail beside the panel they open, with the number of open questions on Questions.
+- **Colour themes.** Settings → Appearance now offers Navy (the default), Folio (green) and Plum, alongside light, dark or matching the system. The choice is kept in this browser.
+- **Each course has a colour of its own.** It marks the course beside its name and tints its cover, so courses are easier to tell apart. Buttons and links keep your colour theme, so moving between courses never changes the look of the app.
+- **One style throughout.** Buttons, cards, menus, dialogs and icons now look and behave the same everywhere, and panels, menus and the place switch move quickly and smoothly. If your system asks for reduced motion, they don't animate.
+
 ## 0.73.1
 
 - **Chinese keeps the typeface it is set in.** Titles, lessons and answers set in the serif typeface now show their Chinese in a Song face, and the interface's sans text in a Hei face, wherever such a face is installed. Before, some systems (often Linux) drew Chinese in a sans face beside serif English and formulas.

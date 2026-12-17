@@ -3,6 +3,11 @@ export const locale = $state<{ language: Language }>({ language: 'en' });
 
 // Only interface strings belong here. Imported and generated content stays unchanged.
 const messages = {
+  "Display mode": "显示模式",
+  "Colour theme": "配色",
+  "Navy": "海军蓝",
+  "Folio": "松绿色",
+  "Plum": "梅紫色",
   "Studio's model and reasoning effort": "课程工坊的模型和推理强度",
   "Applies to Studio from the next message. Lessons keep the teacher's model, set in Settings.": "从下一条消息起对课程工坊生效。讲解仍使用设置中选定的老师模型。",
   "Access": "访问权限",
@@ -622,7 +627,6 @@ const messages = {
   "Saving…": "正在保存…",
   "This host was started with model or effort options. Changes here replace them.": "本次启动指定了模型或推理强度选项，在此更改会替换它们。",
   "Saved in": "保存在",
-  "Theme": "主题",
   "Course": "课程",
   "Teaching preferences": "教学偏好",
   "{count} confirmed": "已确认 {count} 条",

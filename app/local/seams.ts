@@ -1,12 +1,15 @@
 // The local answers to the core's seams: one learner, courses as folders, Codex as the model, everything offered.
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { CodexRunner, settingsPath } from '../core/model/codex';
 import type { ModelAccess, ModelChoice } from '../core/model/runner';
 import type { CourseEntry, Courses, Identity, Offers, People, Seams } from '../core/server/seams';
 import { Db } from '../core/platform/db';
+import { Studio } from '../core/studio/studio';
+import type { StudioAgent } from '../core/studio/agent';
+import { CodexAgent } from '../core/studio/codex-agent';
 
 const LEARNER: Identity = { id: 'learner', name: 'Learner' };
 
@@ -91,6 +94,29 @@ export const localOffers: Offers = {
   },
 };
 
-export function localSeams(courses: Courses, models: ModelAccess = codexModels()): Seams {
-  return { people: localPeople, courses, models: () => models, offers: localOffers };
+/** Studio for the one learner: one agent session (Codex's App Server unless `agent` replaces it) over the library,
+ * recording its chats in studio.json beside the teacher settings (server/studio.py `config_path`). */
+export function localStudio(library: string | null, agent: StudioAgent = new CodexAgent(), configPath = join(dirname(settingsPath()), 'studio.json')): Studio {
+  return new Studio(agent, {
+    library: library ? resolve(library) : null,
+    configPath,
+    windows: process.platform === 'win32',
+    teacher() {
+      const saved = teacherSettings();
+      const small = saved.small_model === 'teacher' ? saved.model || null : saved.small_model || DEFAULT_SMALL_MODEL;
+      return { model: saved.model || '', effort: saved.effort || 'medium', service_tier: saved.service_tier || '', small_model: small };
+    },
+    routed(name) {
+      const db = new Db(join(library!, name, 'course.sqlite3'), { readonly: true });
+      try {
+        return !!db.get('SELECT 1 FROM sections WHERE route_position IS NOT NULL LIMIT 1');
+      } finally {
+        db.close();
+      }
+    },
+  });
+}
+
+export function localSeams(courses: Courses, models: ModelAccess = codexModels(), studio: Studio | null = null): Seams {
+  return { people: localPeople, courses, models: () => models, studio: () => studio, offers: localOffers };
 }

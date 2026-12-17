@@ -8,6 +8,7 @@ import { Teacher } from '../core/teach/teacher';
 import type { Doc } from '../core/db/record';
 import { REPO, fixtureCourse, tempDir } from './fixtures';
 import { Scripted, normalise, runScenario } from './scripted';
+import { withReadPage } from './scenarios';
 
 function open(folder: string) {
   convert(folder);
@@ -60,5 +61,24 @@ describe('a stepped lesson with a fake model', () => {
       await teacher.close();
       course.close();
     }
+  }, 60000);
+
+  test.skipIf(!existsSync(python))("sends a section's figures and problem pages with its first lesson, as the Python app does", async () => {
+    const original = fixtureCourse(7);
+    withReadPage(original);
+    const copy = join(tempDir(), 'course');
+    cpSync(original, copy, { recursive: true });
+    const run = spawnSync(python, [join(REPO, 'app/scripts/python-prompts.py'), copy, 'first-lesson-images'], { encoding: 'utf8', maxBuffer: 1 << 26 });
+    expect(run.status).toBe(0);
+    const expected = JSON.parse(run.stdout) as { prompts: string[]; images: string[][] };
+    const { course, model, teacher } = open(original);
+    await runScenario('first-lesson-images', teacher, course);
+    expect(normalise(model.prompts.map((p) => p.text()))).toEqual(normalise(expected.prompts));
+    expect(model.prompts[0].request).toContain('Image inputs, in order: figure fig-');
+    // The same files, drawn under the same names: a figure crop and the page whose reading lists problems.
+    expect(model.images).toEqual(expected.images);
+    expect(model.images[0].length).toBe(2);
+    await teacher.close();
+    course.close();
   }, 60000);
 });

@@ -178,6 +178,24 @@ export class CourseServer {
     });
   }
 
+  /** Lets go of an open course (its turns stopped, its database closed), so a deployment can move or delete its folder;
+   * the next request for it opens it again. */
+  async release(key: string): Promise<void> {
+    const open = this.open.get(key);
+    if (!open) return;
+    this.open.delete(key);
+    await open.teacher.close();
+    open.course.close();
+  }
+
+  /** Whether the course is open here with a turn still being written (host.writing). */
+  writing(key: string): boolean {
+    const open = this.open.get(key);
+    // Background work (preparation, memory, key points, a step written ahead) can be stopped at any time.
+    const background = new Set(['prepared_step', 'key_points', 'preparation', 'consolidation', 'memory', 'chapter_sheet']);
+    return !!open && open.course.records.briefTurns().some((t) => t.status === 'running' && !background.has(t.channel));
+  }
+
   async close(): Promise<void> {
     for (const { course, teacher } of this.open.values()) {
       await teacher.close();

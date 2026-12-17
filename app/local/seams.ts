@@ -41,26 +41,9 @@ function titleOf(folder: string): string {
   }
 }
 
-/** Courses as folders: every folder under the library holding a converted course.sqlite3, plus folders named on the
- * command line. (Listing the real library, its trash and the old formats' conversion on open is lane D's.) */
-export class FolderCourses implements Courses {
-  private folders: string[];
-  constructor(folders: string[], library?: string) {
-    this.folders = folders.map((f) => resolve(f));
-    if (library && existsSync(library)) {
-      for (const name of readdirSync(library)) {
-        const folder = join(library, name);
-        if (statSync(folder).isDirectory() && existsSync(join(folder, 'course.sqlite3'))) this.folders.push(resolve(folder));
-      }
-    }
-  }
-  async list(): Promise<CourseEntry[]> {
-    return this.folders.map((folder) => ({ key: courseKey(folder), title: titleOf(folder), folder }));
-  }
-  async find(who: Identity, key: string): Promise<CourseEntry | null> {
-    return (await this.list()).find((c) => c.key === key) ?? null;
-  }
-}
+/** Courses as folders (local/library/routes.ts `LibraryCourses`): folders named on the command line plus every course
+ * in the library. Kept under this name for the tests that build a server from it. */
+export { LibraryCourses as FolderCourses } from './library/routes';
 
 /** Runners from the learner's teacher settings (local/settings.ts), read again for every turn, as
  * TeacherSettings.runner does: the small model for background work at its own effort; Review's fast teacher at low

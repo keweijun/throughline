@@ -9,7 +9,7 @@ import { pyDumps, type Doc } from '../db/record';
 import type { Course } from '../course/course';
 import { OperationError } from '../course/records';
 import * as ops from '../course/operations';
-import type { ModelAccess, ModelEvent } from '../model/runner';
+import type { ModelAccess, ModelEvent, Prompt } from '../model/runner';
 import { buildPrompt, missedCheck, preparationUsed, sectionGoal, sendsImages, sourceImages, stepOf } from './prompts';
 import { executeOn } from '../ops/registry';
 import '../ops/modules';
@@ -34,8 +34,35 @@ export function taggedJson(pattern: RegExp, text: unknown): Doc | null {
 type Worker = { controller: AbortController; done: Promise<void>; channel: string };
 type Pending = { events: Doc[] };
 
+/** A channel served outside the lesson flow (a chapter build, and lane A's background work): its own prompt and its
+ * own hook when a turn completes. Registered with `teacher.channel(name, handler)`. */
+export type ChannelHandler = {
+  prompt(turn: Doc): Prompt;
+  completed?(turn: Doc): void;
+};
+
 export class Teacher {
   persistInterval = 250;
+  private channels = new Map<string, ChannelHandler>();
+  /** Called after any turn ends (completed, failed or paused): background loops start their next piece of work. */
+  onIdle: (() => void) | null = null;
+
+  channel(name: string, handler: ChannelHandler): void {
+    this.channels.set(name, handler);
+  }
+
+  /** Starts a turn of a registered channel (host.start_turn), launching it once the write commits. */
+  startChannelTurn(request: Doc): Doc {
+    const created = this.course.write(() => this.startTurn(request));
+    if (created.launch) this.launch(created.launch);
+    return created.result;
+  }
+
+  /** Whether a turn's model call is still running (host.worker_alive). */
+  workerAlive(id: string): boolean {
+    for (const key of this.workers.keys()) if (key.startsWith(id + '\n')) return true;
+    return false;
+  }
   private workers = new Map<string, Worker>(); // `${turn}\n${attempt}`
   private pending = new Map<string, Pending>();
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -334,7 +361,8 @@ export class Teacher {
     worker.done = (async () => {
       try {
         const full = this.course.read((r) => r.turnWithSnapshots(id))!;
-        const prompt = this.course.read((r) => buildPrompt(r, full));
+        const handler = this.channels.get(turn.channel as string);
+        const prompt = handler ? handler.prompt(full) : this.course.read((r) => buildPrompt(r, full));
         const images = await this.images(full);
         const runner = this.models.runner({ small: ops.SMALL_MODEL.includes(turn.channel as string) });
         await runner.run(prompt, { cwd: this.course.folder, emit, signal: controller.signal, ...(images.length ? { images } : {}) });
@@ -348,6 +376,7 @@ export class Teacher {
       } finally {
         this.workers.delete(key);
         this.persist(key);
+        this.onIdle?.();
       }
     })();
   }
@@ -394,7 +423,13 @@ export class Teacher {
 
   /** Every completion hook a lesson turn has (Host.completed with the ported features). */
   private completed(id: string): void {
-    const turn = this.course.records.turn(id);
+    const handled = this.course.records.turn(id);
+    const handler = handled && this.channels.get(handled.channel as string);
+    if (handler) {
+      handler.completed?.(handled);
+      return;
+    }
+    const turn = handled;
     if (!turn || turn.status !== 'completed' || turn.channel !== 'mainline' || (id as string).startsWith('recap:')) return;
     // The hooks run in the Python host's feature order. Navigation first: record the step's plan and check, then start
     // writing the next step ahead, whose snapshot is frozen now, before the memory note below is recorded.

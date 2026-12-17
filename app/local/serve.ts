@@ -2,12 +2,15 @@
 // (`serve`, `open`) and by the browser-test fixture hosts.
 
 import { Hono } from 'hono';
+import { dirname, join } from 'node:path';
 import { CourseServer } from '../core/server/server';
 import type { ModelAccess } from '../core/model/runner';
 import { codexModels, localSeams } from './seams';
 import type { Studio } from '../core/studio/studio';
 import { LibraryCourses, libraryRoutes } from './library/routes';
-import { settingsRoutes, TeacherSettings } from './settings';
+import { settingsRoutes, Seen, TeacherSettings } from './settings';
+import { CodexStatus, checkRoutes, codexAnswers, codexChecks, probeModel } from './checks';
+import { Launcher, launcherRoutes } from './launcher';
 import { guard, hostRoutes, type SignIn } from './host';
 import { findPage, pageRoutes, PAGE_DIR } from './page';
 
@@ -28,6 +31,9 @@ export interface ServerOptions {
   port?: number;
   page?: string;
   settings?: TeacherSettings;
+  /** The Codex checks and the launcher the library shows; tests pass stand-ins. */
+  checks?: CodexStatus;
+  launcher?: Launcher;
   /** Studio over Codex (localStudio), or null for none (tests). */
   studio?: Studio | null;
   /** The learner's host (`throughline open`): requests pass the loopback guard and, with `signIn`, need the host key or
@@ -49,7 +55,11 @@ export function startServer(options: ServerOptions): Started {
     app.route('/', server.app);
   }
   libraryRoutes(app, courses, server);
-  settingsRoutes(app, { settings: options.settings, models: options.models ? async () => [] : undefined });
+  const settings = options.settings ?? new TeacherSettings();
+  const seen = new Seen(join(dirname(settings.path), 'seen.json'));
+  settingsRoutes(app, { settings, seen, models: options.models ? async () => [] : undefined });
+  checkRoutes(app, options.checks ?? new CodexStatus(codexChecks, async () => codexAnswers(await probeModel(settings))));
+  launcherRoutes(app, options.launcher ?? new Launcher(), () => seen.all().includes('launcher'));
   // The built page, with index.html for every other path (the page routes itself).
   pageRoutes(app, page);
   const listening = Bun.serve({ port: options.port ?? 0, hostname: '127.0.0.1', fetch: app.fetch, idleTimeout: 0 });

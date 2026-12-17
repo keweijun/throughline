@@ -37,12 +37,14 @@ Install Bun 1.4.5 (`curl -fsSL https://bun.sh/install | bash -s bun-v1.4.5`), th
 
 ```
 bun install
-bun run start -- <course folder>... [--port 8641] [--model <id>] [--tier <id>] [--fake-model]
+bun run start -- --copy-of <a real course folder> --into <new scratch folder> [--port 8641] [--model <id>] [--tier <id>]
+bun run start -- <course folder>... [--port 8641] [--fake-model]
 ```
 
-`start` builds the page and serves the named course folders on loopback. A folder still in the old format is
-converted first: the old file is kept as `backups/course-format-7.sqlite3` and the converted course replaces
-`course.sqlite3`, so **serve a copy** of a real course, never the learner's live folder. `--fake-model` streams canned
+`start` builds the page and serves course folders on loopback. `--copy-of` copies a course's database and sources into
+a new folder first and serves the copy, so the learner's own folder is only read. A folder still in the old format is
+converted when served: the old file is kept as `backups/course-format-7.sqlite3` and the converted course replaces
+`course.sqlite3`, so never name a learner's live folder directly. `--fake-model` streams canned
 replies (`tests/fixtures/lesson-replies.json`) instead of calling Codex. Without `--model`, the teacher model, effort and
 tier come from the Python app's per-user `settings.json`, as today.
 
@@ -50,7 +52,7 @@ Converting alone: `bun local/main.ts convert <folder> [--dry-run]` (a dry run wr
 verifies it, leaving the course as it was).
 
 Checks: `bun run check` (tsc, svelte-check) and `bun test`. The prompt comparison test runs the Python app, so it needs
-the repository's `.venv` (`python -m venv .venv && .venv/bin/pip install -e .`); without it, that test is skipped.
+the repository's `.venv` (`python -m venv .venv && .venv/bin/pip install -e ".[pdf,dev]"`); without it, that test is skipped.
 
 ## Measuring
 
@@ -102,3 +104,110 @@ Every ported prompt path is compared with the Python app's on the fixture course
 **The seams** (`core/server/seams.ts`): who is asking (`People`), which courses exist (`Courses`), how the model is
 reached (`Seams.models`, returning a `ModelAccess`), what the page offers (`Offers`). `local/seams.ts` answers them for
 one learner's machine; a host with many accounts supplies its own and builds its server from `CourseServer`.
+
+## Measurements (18 December 2026, the owner's largest course)
+
+Machine: the owner's WSL2 laptop, Chromium headless through Playwright, 1440 × 900. The course is format 7, 180.7 MB,
+137 sections, 85 lessons, 1,085 turns.
+
+**Conversion** (`convert --dry-run` on a copy): 8,030 documents read in 0.2 s, the new tables written in 1.1 s, every
+document rebuilt and compared in 0.5 s: 2.1 s in all. Every namespace verified (`verified` = `documents` for all 33;
+`course/schema` is replaced by the format marker). The file goes from 180.7 MB to 57.7 MB, almost all of the difference
+being the frozen prompt snapshots, stored deflated (133 MB of JSON in 30 MB). Three namespaces Throughline does not know
+(written by audit scripts in this one course) are kept verbatim in `legacy_documents`.
+
+**First load**: 847 KB of JSON (229 KB gzipped on the wire), built in 8–16 ms on the server; the route is drawn 120–220
+ms after navigation (860 ms with the CPU throttled 4×). Target: under 1 MB. Met. The largest tables are `turns` (183 KB),
+`lesson_steps` (92 KB) and `memory_entries` (92 KB); notes/data.md 4.1 lists trims worth ~250 KB if ever needed.
+
+**Clicks** (`scripts/measure.ts`, 7 runs per action, fake model; "event" is Chrome's Event Timing duration from the
+input to the next paint after the handler, "marks" is the page's click mark to two frames after its effect mark):
+
+| Action | event, median / max | marks, median / max | 4× CPU: event, median / max |
+|---|---|---|---|
+| Open a section | 24 / 56 ms | 50 / 99 ms | 104 / 224 ms |
+| Study from here | ≤16 / 32 ms | 46 / 46 ms | 32 / 40 ms |
+| Start a lesson | ≤16 / 32 ms | 45 / 50 ms | 32 / 64 ms |
+| Continue | ≤16 / 16 ms | 45 / 47 ms | 24 / 32 ms |
+| Answer a check | ≤16 / 16 ms | 45 / 48 ms | 16 / 32 ms |
+
+Target: under 100 ms from click to its effect on screen. Met at normal speed for every action. With the CPU throttled
+4× (a stand-in for a slow laptop), every action but opening a section stays under 100 ms. Opening a section is 104 ms
+median there, up to 224–328 ms: the click handler takes 2–3 ms, but the frame after it removes the previous section's
+typeset lessons (12,000–25,000 DOM nodes of Markdown and KaTeX on this course), and the new section's lessons are then
+typeset. Typesetting now runs one lesson per frame (`typesetTurn` in `web/src/lib/course.svelte.ts`), which cut the
+worst case after the click from 1.1 s to 0.36 s on the throttled run without changing the median. Today's app pays the
+same DOM cost, on top of its 5.4 MB reload. See "Unfinished" for what would remove it.
+
+**The model**: a real Codex lesson (gpt-6.1-sol, priority tier) from the page: the running step appears at once; the
+first words arrived 6.9 s after the click in the API run and streamed in from there; a step took 30–45 s; Continue
+revealed the step written ahead while the learner read, streaming its rest. Server work per action on the real course:
+enter 14 ms, start a lesson 55 ms (most of it freezing the prompt snapshot, ~100 KB), Continue 23 ms, building a step's
+prompt 8 ms.
+
+**Prompts**: for the same course state the port sends byte-identical prompts to the Python app's: on the fixture
+course (two scenarios, six prompts, in `bun test`) and on a copy of the real course (`compare-prompts.ts`: new lesson
+with a missed check and two Continues, four prompts of ~100 KB; first lesson of the next section, two; Continue of the
+unfinished lesson, one).
+
+## Changed from the notes, and why
+
+- **`data` columns everywhere**, and a codec (`core/db/record.ts`) that splits a document into columns and `data` and
+  rebuilds it exactly, key order included. notes/data.md gave most tables a `data` column; the skeleton gives every
+  converted table one, plus the key order (`~keys`) and the external fields a document lacked (`~absent`). This is what
+  lets the converter verify every record by rebuilding it, and lets ported operations keep the old JSON shapes, so
+  prompts stay byte-identical. Prompts dump records whole, so key order is behaviour.
+- **`data` never goes to the page.** With it, the first load was 2.0 MB (turn metrics and key orders were 500 KB,
+  evidence source refs 230 KB); without it, 847 KB. The rule: a field the page needs becomes a column.
+- **Columns the notes did not have**: `sections.position` (the plan's concept order is not route order in the real
+  course), `chapters.section_ids` (a chapter's list as stored), `page_readings.doc_key` and `figure_ids` (the old key has a
+  zero-padded page; the figure list is stored as ids when it repeats the figures rows), `turn_attempts.position` and
+  `side_question_replies.position` as keys (attempt numbers and reply ids are not guaranteed), `coverage.position` as the
+  key (a unit may appear twice), `exercise_bodies.data`.
+- **NOT NULL relaxed** on columns holding values old records may lack, with `fallback` values only where the schema
+  needs one; a missing or oddly typed value stays in `data`.
+- **Snapshots and preparation payloads** are stored as the original document text, deflated, one row per turn (slot
+  -1), not one row per attempt: byte-identical on rebuild and never parsed during conversion. A lane that writes
+  per-attempt snapshots for new turns can use slots 0, 1, ….
+- **Server-only namespaces kept as documents** in `records` beyond the notes' list: `memory_notes`,
+  `memory_consolidations`, `evidence_deferred`, `evidence_resolutions` (the notes gave them tables; nothing needed them
+  yet).
+- **Derived columns kept minimal**: `exercises.part_count` and `attempt_count` are first approximations; `outcome` and
+  `part_statuses` are not there yet. Lane A ports `practice.part_count`, `part_statuses` and `review.outcome` and
+  compares them with Python's on every fixture.
+- **Live changes**: the server polls `data_version` every 25 ms and also flushes right after its own writes, so its own
+  changes reach the page without the poll delay. An update that changes nothing is skipped, so it records no change.
+- **Action answers carry the seq the server had sent when the action finished**, and the page counts the action
+  confirmed once its copy reaches that seq: a row changed again later is sent once at its later seq, so waiting for one
+  exact seq could wait forever.
+- **Check options are shuffled exactly as Python does** (`core/course/pyrandom.ts`, CPython's Mersenne Twister and
+  string seeding), so a converted course and a new one order options the same way.
+
+## Unfinished, shaky, or for the lanes
+
+- **Opening a section on a slow machine** (above): the remaining cost is the DOM, not the data (the section body is
+  1–5 KB gzipped and arrives in 2–17 ms). Typeset only the lessons in view (an IntersectionObserver with a placeholder
+  of the right height), and keep the last few sections' rendered lessons alive instead of tearing them down, so opening
+  one again costs nothing.
+- **Old formats 1–6** are refused with a message (`UPGRADES` in `convert.ts` is where each step goes); lane D ports
+  `throughline/migrations.py` as in-memory steps and adds a test per fixture.
+- **Conversion on open of a library** is not wired: `serve` converts the folders it is given. Lane D owns the library,
+  its listing and the conversion progress on the library card.
+- **The turn engine covers lessons only**: mainline turns and prepared steps, their completion hooks for the step plan,
+  check, memory note and course change. Key points from the last step, side questions, practice, drills, preparation
+  (background), memory consolidation, chapter builds, recaps and regenerating a paused turn are lane A's or B's;
+  `buildPrompt` refuses other channels. Source images sent with a first lesson (figures, problem pages) are lane B's: the
+  prompt leaves out that line, which differs from Python only for a section's first lesson taught without preparation
+  whose pages have readings with figures or problems.
+- **`Records` reads whole small tables** for some lookups (`all('memory')`, `list('web_branches')`); fine at this size,
+  worth plain queries when a lane touches them.
+- **Streaming text is persisted every 250 ms** as `stream.events` batches, each one change of the turn row; a crash
+  loses at most that interval, as today.
+- **The page** covers the route, a section, lessons, checks, Study from here, Start, New lesson, Continue and Stop.
+  Citations show as plain labels; chapter names fold their chapter instead of opening a chapter page; the lesson request
+  box is a textarea (CodeMirror is not a dependency yet); practice, key points, side questions, notes, Studio, Review,
+  settings and the library are the lanes'.
+- **The `changes` table is never trimmed** yet. Trim rows older than the oldest connected page's seq or a day; a page
+  whose `after` is older than the oldest row gets `reset`.
+- **No compiled single binary yet** (lane D): the page is served from `app/dist/web`.
+- **Python's CI is untouched** and does not run `bun test`; add a Bun job when the branch gets one.

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { locale, t, diagnostic } from '../lib/i18n.svelte';
   import { onMount } from 'svelte';
-  import { afterPaint, course as app, type Turn } from '../lib/course.svelte';
+  import { typesetTurn, course as app, type Turn } from '../lib/course.svelte';
   import { markdown } from '../lib/markdown';
   import { fold } from '../lib/motion';
   import { scrollStage, stageHeight, stageOffset, stageScroll } from '../lib/stage';
@@ -14,9 +14,10 @@
   // with their lanes.
   let { turn }: { turn: Turn } = $props();
 
-  // A text already here (a section opened again) is typeset after the page's first frame, so opening stays quick.
+  // A text already here (a section opened again) is typeset after the page's first frame, one lesson per frame, so
+  // opening stays quick.
   let painted = $state(false);
-  onMount(() => void afterPaint().then(() => (painted = true)));
+  onMount(() => void typesetTurn().then(() => (painted = true)));
   const text = $derived(painted ? app.texts.get(turn.id) : undefined);
   $effect(() => {
     if (painted && text === undefined) app.ensureText(turn.id);

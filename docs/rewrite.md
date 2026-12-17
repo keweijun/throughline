@@ -51,8 +51,54 @@ tier come from the Python app's per-user `settings.json`, as today.
 Converting alone: `bun local/main.ts convert <folder> [--dry-run]` (a dry run writes `course.sqlite3.converting` and
 verifies it, leaving the course as it was).
 
-Checks: `bun run check` (tsc, svelte-check) and `bun test`. The prompt comparison test runs the Python app, so it needs
+Checks: `bun run check` (tsc, svelte-check) and `bun test`. CI runs both on every pull request into `rewrite` (the
+`bun` job; required before merging), and the browser specs below (the `bun-browser` job, reported but not required
+yet). Nothing releases from `rewrite`: the release job runs only on pushes to `main`. The prompt comparison test runs the Python app, so it needs
 the repository's `.venv` (`python -m venv .venv && .venv/bin/pip install -e ".[pdf,dev]"`); without it, that test is skipped.
+
+## Operations and the command
+
+`throughline --workspace <folder> | --course <name> [--request <file>]` is `bun local/cli.ts ...` in a checkout (the
+compiled binary later). It runs one operation through `execute()` in `core/ops/registry.ts`, which keeps what
+`throughline/api.py` did: a read operation in a read transaction, a write in `BEGIN IMMEDIATE`, a deployment's guard
+under the write lock (locally `writeGuard` in `local/library/moving.ts`: `.moving` refuses writes with `course_moved`
+and a leftover marker is cleared), `course_not_initialized` before `course.init`, and replay by `request_id` for
+`position.save` (mainline.enter keeps its own receipt). A course still in the old format is converted by its first
+operation. Output is Python's: `{"ok": true, "result": ...}` / `{"ok": false, "error": {code, message}}`, ASCII-escaped
+with `", "` and `": "` separators, exit 1 on error, `internal_error` for a bug.
+
+**Adding a lane's operations**: write them in `core/ops/<module>.ts` (the Python module's name) as
+`(records, plan, request) => result` and call `register({...}, [names that only read])` at the bottom; add one
+`import './<module>'` to `core/ops/index.ts`. `core/ops/lesson-skeleton.ts` registers what the skeleton ported
+(`stream.*`, `lesson.*`, `mainline.enter`, `session.resume`, `interaction.record`, `curriculum.context`,
+`deferred.list`); lane A moves those into its modules. `core/ops/stubs.ts` holds narrow stand-ins for
+`curriculum.save` and `source.register` (no validation, text sources only) so fixture hosts can build courses; a real
+registration replaces a stub, so lane B deletes them when its modules land. `tests/operations.test.ts` checks the
+entry point and lists which of the 50 promised operations (`tests/test_stable_operations.py`) are registered.
+
+## Browser tests
+
+The Python app's Playwright specs in `web/tests/` run unchanged against the new app:
+
+```
+bun scripts/browser-tests.ts --list            which specs are ready, and which fixture hosts each still waits for
+bun scripts/browser-tests.ts                   every ready spec (all its hosts ported)
+bun scripts/browser-tests.ts steps reader      named specs; add `-- <playwright flags>` (e.g. `-- --grep "check"`)
+```
+
+It builds the page, copies the specs into `.browser-tests/tests/` (ignored) beside a `fixture.ts` that re-exports
+`app/tests/browser/fixture.ts`, and runs Playwright under Node with the Python app's settings. The new fixture is the
+old one with three changes: `course('<module>')` starts `bun app/tests/browser/hosts/<module>.ts`, `courseOperation`
+runs `bun local/cli.ts --workspace`, and `samplePdf` is written in TypeScript.
+
+**Porting a fixture host**: each `tests/<module>.py` becomes `app/tests/browser/hosts/<module>.ts`, line for line:
+`execute(root, {...})` stays (from `tests/browser/host.ts`), the `Runner` class becomes `fakeModel(async (prompt,
+turn) => ...)` with `turn.emit` and `await turn.cancel.wait(seconds)`, and `serve(...)` prints the port. The lane whose
+area a spec covers ports its hosts; a spec runs once all the hosts it names exist. Ported so far:
+`steps_browser_fixture`, `prepared_steps_browser_fixture` (`steps.spec.ts`: 4 of 9 pass; the rest wait for lane A's
+page: starting a lesson before any section is entered, Regenerate, and the confirmation when moving during a step).
+Hosts that use the library, the launcher, Codex checks or Studio wait for those servers (lane D's library, lane B's
+Studio).
 
 ## Measuring
 
@@ -210,4 +256,6 @@ unfinished lesson, one).
 - **The `changes` table is never trimmed** yet. Trim rows older than the oldest connected page's seq or a day; a page
   whose `after` is older than the oldest row gets `reset`.
 - **No compiled single binary yet** (lane D): the page is served from `app/dist/web`.
-- **Python's CI is untouched** and does not run `bun test`; add a Bun job when the branch gets one.
+- **Starting a lesson with no position**: the Python host enters the first route section when a course has no
+  position yet (`host.start_lesson`); the page and `Teacher.startLesson` do not, so a new course shows "No learning
+  route yet" until a section is entered. Lane A's (steps.spec's prepared-step test shows it).

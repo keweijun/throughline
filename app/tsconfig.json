@@ -10,7 +10,7 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "types": ["bun"],
-    "lib": ["ESNext", "DOM", "DOM.AsyncIterable"]
+    "lib": ["ESNext", "DOM", "DOM.Iterable", "DOM.AsyncIterable"]
   },
   "include": ["core", "local", "tests", "scripts"]
 }

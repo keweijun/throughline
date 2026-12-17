@@ -6,7 +6,8 @@
 // has open to the page, and holds the approvals and questions the agent waits on until the learner answers them.
 
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
-import { basename, extname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { lock } from '../platform/lock';
 import { AgentError, type AgentMessage, type AgentSession, type StudioAgent } from './agent';
 
 export const CLIENT = 'throughline_studio'; // also the threads' originator, which keeps them apart from teaching threads
@@ -130,63 +131,45 @@ export interface StudioHost {
 
 type Config = { full_access: boolean; courses: Record<string, string[]>; began: Record<string, string[]>; model: string; effort: string };
 
-/** Locks this process holds, with how deeply: the lock is re-entrant, as userfiles.locked is. */
-const held = new Map<string, number>();
+const held = new Map<string, { depth: number; release: () => void }>();
 
-/** A cross-process lock beside a per-user file (userfiles.locked), held by creating `<name>.lock.d` exclusively. */
+/** The cross-process lock beside a per-user file (userfiles.locked): flock on `<file>.lock`, as the Python app takes it,
+ * re-entrant within this process. */
 function withLock<T>(path: string, run: () => T): T {
-  const lock = `${path}.lock.d`;
-  const depth = held.get(lock) ?? 0;
-  if (depth) {
-    held.set(lock, depth + 1);
-    try {
-      return run();
-    } finally {
-      held.set(lock, depth);
-    }
+  const lockPath = `${path}.lock`;
+  let entry = held.get(lockPath);
+  if (!entry) {
+    mkdirSync(dirname(path), { recursive: true });
+    const taken = lock(lockPath);
+    entry = { depth: 0, release: () => taken.release() };
+    held.set(lockPath, entry);
   }
-  const start = Date.now();
-  for (;;) {
-    try {
-      mkdirSync(lock);
-      break;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
-        mkdirSync(resolve(path, '..'), { recursive: true });
-        continue;
-      }
-      // A lock older than a minute was left by a process that died holding it.
-      try {
-        if (Date.now() - statSync(lock).mtimeMs > 60_000) rmSync(lock, { recursive: true, force: true });
-      } catch {
-        // gone meanwhile
-      }
-      if (Date.now() - start > 10_000) throw new StudioError('studio_failed', `Could not lock ${path}`);
-      Bun.sleepSync(10);
-    }
-  }
-  held.set(lock, 1);
+  entry.depth++;
   try {
     return run();
   } finally {
-    held.delete(lock);
-    rmSync(lock, { recursive: true, force: true });
+    entry.depth--;
+    if (entry.depth === 0) {
+      held.delete(lockPath);
+      entry.release();
+    }
   }
 }
 
 /** Writes a per-user JSON file atomically, keeping keys this version does not know (userfiles.write_json). */
 function writeJson(path: string, data: Record<string, unknown>): void {
-  let kept: Record<string, unknown> = {};
-  try {
-    const parsed = JSON.parse(readFileSync(path, 'utf8'));
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) kept = parsed;
-  } catch {
-    // none yet
-  }
-  mkdirSync(resolve(path, '..'), { recursive: true });
-  const temporary = `${path}.${process.pid}.tmp`;
-  writeFileSync(temporary, JSON.stringify({ ...kept, ...data }, null, 2));
-  renameSync(temporary, path);
+  withLock(path, () => {
+    let kept: Record<string, unknown> = {};
+    try {
+      const parsed = JSON.parse(readFileSync(path, 'utf8'));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) kept = parsed;
+    } catch {
+      // none yet
+    }
+    const temporary = `${path}.${process.pid}.tmp`;
+    writeFileSync(temporary, JSON.stringify({ ...kept, ...data }, null, 2));
+    renameSync(temporary, path);
+  });
 }
 
 export type StudioEvent = { method: string; params: Record<string, unknown> };

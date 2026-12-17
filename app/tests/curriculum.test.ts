@@ -285,14 +285,14 @@ describe('curriculum operations', () => {
       const stamps = () => new Map(course.db.all<{ id: string; updated_at: number }>('SELECT id, updated_at FROM sections').map((r) => [r.id, r.updated_at]));
       const old = stamps();
       await Bun.sleep(5);
-      const { execute } = await import('../core/ops/registry');
+      const { executeOn } = await import('../core/ops/registry');
       // Only the coverage changes, then only an exercise list shrinks.
-      await execute(course, plan({ coverage: [{ ...ref('line-1'), disposition: 'deferred', reason: 'Title' }] }));
+      await executeOn(course, plan({ coverage: [{ ...ref('line-1'), disposition: 'deferred', reason: 'Title' }] }));
       const covered = course.plan();
       expect(covered).not.toBe(before);
       expect(covered.coverage.length).toBe(1);
       expect(stamps().get('paths')).toBe(old.get('paths'));
-      await execute(course, plan({ concepts: [paths({ exercises: [], links: [ref('line-2')] }), states(), outcomes()] }));
+      await executeOn(course, plan({ concepts: [paths({ exercises: [], links: [ref('line-2')] }), states(), outcomes()] }));
       const shrunk = course.plan();
       expect(shrunk.coverage).toEqual([]);
       expect(shrunk.concepts[0].exercises).toEqual([]);
@@ -302,7 +302,7 @@ describe('curriculum operations', () => {
       expect(course.db.get<{ n: number }>('SELECT count(*) AS n FROM section_exercises')!.n).toBe(0);
       expect(course.db.get<{ n: number }>('SELECT count(*) AS n FROM coverage')!.n).toBe(0);
       // A plan saved twice unchanged hands out copies, not the cached objects.
-      const viewed = (await execute(course, { op: 'curriculum.view' })) as { concepts: Concept[] };
+      const viewed = (await executeOn(course, { op: 'curriculum.view' })) as { concepts: Concept[] };
       viewed.concepts[0].title = 'changed';
       expect(course.plan().concepts[0].title).toBe('Adding path amplitudes');
     } finally {

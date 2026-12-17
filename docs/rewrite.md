@@ -118,6 +118,26 @@ by side. A change that reads the file first holds `locked(path, ...)` around bot
 `GET/PUT /api/settings`, `GET /api/models` (502 when Codex cannot list) and `GET/POST /api/seen`, mounted by both
 local servers. `codexModels` in `local/seams.ts` reads the settings again for every turn.
 
+## The library (lane D)
+
+`local/library/`: `paths.ts` (library root: `THROUGHLINE_HOME`, `GUIDED_LEARNING_HOME`, `~/Throughline`; course
+names), `library.ts` (listing with a summary per course cached by the database files' stamp, archive in
+`.throughline/library.json`, trash in `.throughline/trash/<entry>/` with `deleted.json`, restore under a free name,
+the `.learning-host.lock` lease), `moving.ts` (the move lock and `.moving` marker, the write guard), `opener.ts`
+(file manager), `routes.ts` (`LibraryCourses`, the `Courses` seam over a library and named folders, and the
+`/api/library` routes). `CourseServer.release(key)` lets go of an open course before it moves to the trash;
+`writing(key)` refuses a delete while a lesson, answer or chapter is being written (not background work).
+
+**Conversion on first open.** Listing never converts: a course still in the old format is listed from its old file,
+read-only, with `convert: "needed"` (title, route length, current section, cover). `POST /api/library/open`, or any
+`/api/courses/:key/...` request (`LibraryCourses.find`), converts it first, one conversion per course at a time; while
+it runs, its card in `GET /api/library` carries `convert: {phase: 'converting', step}` (step: reading, writing,
+verifying, switching), or `{phase: 'failed', error}`.
+
+Changed from the Python app: `throughline courses` and the library listing no longer migrate a course to list it
+(Python's `course.status` ran the migration); an old course reports `convert: "needed"` and `needs_review: 0` until it
+is first opened, since counting coverage needs the converted tables.
+
 ## Browser tests
 
 The Python app's Playwright specs in `web/tests/` run unchanged against the new app:

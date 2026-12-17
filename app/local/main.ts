@@ -13,7 +13,8 @@ import { join, resolve } from 'node:path';
 import { convert, needsConversion } from '../core/convert/convert';
 import { CourseServer } from '../core/server/server';
 import { settingsRoutes, TeacherSettings } from './settings';
-import { FolderCourses, codexModels, localSeams, localStudio } from './seams';
+import { codexModels, localSeams, localStudio } from './seams';
+import { LibraryCourses, libraryRoutes } from './library/routes';
 import { CodexAgent } from '../core/studio/codex-agent';
 import type { ModelAccess } from '../core/model/runner';
 
@@ -73,8 +74,10 @@ async function main() {
     const studio = fakeStudio
       ? localStudio(library ?? null, new CodexAgent(['bun', resolve(import.meta.dir, '../tests/fake-studio.ts'), join(folders[0] ?? '.', '.fake-studio.log')]), join(folders[0] ?? '.', '.fake-studio.json'))
       : localStudio(library ?? null);
-    const server = new CourseServer(localSeams(new FolderCourses(folders, library), models, studio));
+    const courses = new LibraryCourses(folders, library);
+    const server = new CourseServer(localSeams(courses, models, studio));
     const app = server.app;
+    libraryRoutes(app, courses, server);
     // Settings, the model list and dismissed tips, per user (local/settings.ts).
     settingsRoutes(app, { settings: new TeacherSettings(undefined, { model, service_tier: tier }), models: fakeStudio ? async () => [] : undefined });
     // The built page, with index.html for every other path (the page routes itself).

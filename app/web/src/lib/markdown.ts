@@ -331,7 +331,11 @@ export function render(node: HTMLElement, { text, breaks = false, refs = [], onS
   linkCitations(fragment, refs, onSource);
   linkFigures(fragment, onSource);
   linkFiles(fragment, onFile);
-  const scrollY = stageScroll();
+  // Patching blocks in place can move the reading column; the first render into an empty node patches nothing, and
+  // reading the scroll position after it would force a layout of the whole page (most of a long lesson's cost on a
+  // slow machine), so the browser's scroll anchoring keeps the place then.
+  const first = !node.hasChildNodes();
+  const scrollY = first ? 0 : stageScroll();
   const incoming = [...fragment.childNodes];
   incoming.forEach((child, index) => {
     const old = node.childNodes[index];
@@ -345,7 +349,7 @@ export function render(node: HTMLElement, { text, breaks = false, refs = [], onS
   });
   while (node.childNodes.length > incoming.length) node.lastChild!.remove();
   node.dataset.key = key;
-  if (stageScroll() !== scrollY) scrollStage(scrollY);
+  if (!first && stageScroll() !== scrollY) scrollStage(scrollY);
   node.dispatchEvent(new CustomEvent(RENDERED));
 }
 

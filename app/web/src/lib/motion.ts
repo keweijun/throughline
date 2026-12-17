@@ -2,16 +2,25 @@ import { prefersReducedMotion } from 'svelte/motion';
 import type { TransitionConfig } from 'svelte/transition';
 
 // CSS, Svelte transitions and Web Animations all read the same millisecond and cubic-bezier tokens.
+// Read once each: reading a computed style while the page has changes not yet laid out makes the browser recalculate
+// the style of the whole page first, which on a slow machine costs more than the change itself.
 const tokens = getComputedStyle(document.documentElement);
-export function duration(token: 'quick' | 'settle' | 'leave' | 'move' | 'highlight') {
+const read = new Map<string, string>();
+function token(name: string) {
+  let value = read.get(name);
+  if (value === undefined) read.set(name, (value = tokens.getPropertyValue(name).trim()));
+  return value;
+}
+
+export function duration(name: 'quick' | 'settle' | 'leave' | 'move' | 'highlight') {
   if (prefersReducedMotion.current) return 0;
   // The production CSS optimizer can serialize 160ms as .16s. Both timers and Web Animations need ms.
-  const value = tokens.getPropertyValue('--' + token).trim();
+  const value = token('--' + name);
   return parseFloat(value) * (value.endsWith('ms') ? 1 : 1000);
 }
 
-export function easing(token: 'out' | 'in' | 'in-out') {
-  return tokens.getPropertyValue('--ease-' + token).trim();
+export function easing(name: 'out' | 'in' | 'in-out') {
+  return token('--ease-' + name);
 }
 
 export function scrollBehavior(): ScrollBehavior {

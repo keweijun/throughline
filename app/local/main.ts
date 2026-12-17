@@ -12,9 +12,9 @@ import { copyFileSync, cpSync, existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { convert, needsConversion } from '../core/convert/convert';
 import { CourseServer } from '../core/server/server';
+import { settingsRoutes, TeacherSettings } from './settings';
 import { FolderCourses, codexModels, localSeams, localStudio } from './seams';
 import { CodexAgent } from '../core/studio/codex-agent';
-import { listModels } from '../core/model/codex';
 import type { ModelAccess } from '../core/model/runner';
 
 const PAGE = resolve(import.meta.dir, '../dist/web');
@@ -75,8 +75,8 @@ async function main() {
       : localStudio(library ?? null);
     const server = new CourseServer(localSeams(new FolderCourses(folders, library), models, studio));
     const app = server.app;
-    // Studio's model menu. Settings, which also lists models, is lane D's; this is the one call Studio needs meanwhile.
-    app.get('/api/models', async (c) => c.json({ models: fakeStudio ? [] : await listModels() }));
+    // Settings, the model list and dismissed tips, per user (local/settings.ts).
+    settingsRoutes(app, { settings: new TeacherSettings(undefined, { model, service_tier: tier }), models: fakeStudio ? async () => [] : undefined });
     // The built page, with index.html for every other path (the page routes itself).
     app.get('*', async (c) => {
       const path = c.req.path === '/' ? '/index.html' : c.req.path;

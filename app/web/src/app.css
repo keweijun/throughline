@@ -1,0 +1,1686 @@
+/*
+ * Each colour is written once as light-dark(light, dark). The `color-scheme` set below picks the side: the system
+ * preference by default, or the theme chosen in Settings (data-theme on the root element).
+ */
+:root {
+  --navy: #24366e;
+  --yellow: #f0d25c;
+  --ground: light-dark(#eef1f5, #11141b);
+  --sheet: light-dark(#fbfcfd, #171b24);
+  --raised: light-dark(#ffffff, #1d2230);
+  --ink: light-dark(#1b2235, #e3e6ee);
+  --ink-soft: light-dark(#3a4357, #c3c8d4);
+  --pencil: light-dark(#5f677a, #969db0);
+  --rule: light-dark(#d8dde6, #2b3140);
+  --rule-strong: light-dark(#c3cad6, #3a4256);
+  --accent: light-dark(var(--navy), #a9bbf3);
+  --accent-hover: light-dark(#1a2853, #c4d1fa);
+  --accent-wash: light-dark(#e3e8f5, #232c47);
+  /* An open chapter's capsule in the route; a step stronger than the wash in light, where the route sits on the ground. */
+  --route-tray: light-dark(#dbe2f2, #232c47);
+  --on-accent: light-dark(#ffffff, #121a33);
+  --marker: light-dark(var(--yellow), #e2c44f);
+  --marker-wash: light-dark(rgb(240 210 92 / 0.42), rgb(226 196 79 / 0.26));
+  --mine: light-dark(#3f8f6b, #7cc4a2);
+  --mine-wash: light-dark(rgb(92 196 148 / 0.3), rgb(124 196 162 / 0.24));
+  --good: light-dark(#2e6f55, #7cc4a2);
+  --good-wash: light-dark(#e2efe8, #1b2d26);
+  --caution: light-dark(#8d5a12, #e0b46a);
+  --caution-wash: light-dark(#f6ecd8, #30271a);
+  --danger: light-dark(#a3372f, #f09a90);
+  --danger-wash: light-dark(#f7e2df, #35201e);
+  /* Shadows differ in size as well as colour, so only their colours can follow the scheme. */
+  --shadow-near: light-dark(rgb(27 34 53 / 0.06), rgb(0 0 0 / 0.3));
+  --shadow-far: light-dark(rgb(27 34 53 / 0.08), rgb(0 0 0 / 0.35));
+  --shadow: 0 1px 2px var(--shadow-near), 0 var(--shadow-far-y) var(--shadow-far-blur) var(--shadow-far);
+  --shadow-far-y: 8px;
+  --shadow-far-blur: 28px;
+
+  /* Chinese is named after the Latin faces, which have no Chinese, so Chinese keeps the face's kind wherever such a face
+     is installed: a Song face beside the serif, a Hei face beside the sans. Left to the system, Chinese in the serif can
+     come out in a sans (Linux often maps its Chinese serif to a Hei face). Where none is installed, the system's
+     default applies as before. */
+  --serif: 'Source Serif 4 Variable', 'Source Serif Pro', 'Noto Serif SC', 'Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC',
+    'STSong', Georgia, 'Times New Roman', serif;
+  --sans: 'DM Sans Variable', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC',
+    'Source Han Sans SC', system-ui, -apple-system, sans-serif;
+  --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  --step--2: 0.75rem;
+  --step--1: 0.84375rem;
+  --step-0: 0.9375rem;
+  --step-1: 1.125rem;
+  --step-2: 1.375rem;
+  --step-3: 1.75rem;
+  --step-4: 2.25rem;
+  --reading: 1.125rem;
+
+  /* Corners say what a thing is, and a corner is never rounder than the corner around it. Frames that hold things (cards, menus, dialogs, the writing box) share the
+     large radius; blocks, rows and plain fields inside them the middle one; small marks in text the small one. */
+  --radius-s: 4px;
+  --radius: 8px;
+  --radius-l: 12px;
+  --radius-pill: 999px;
+  --control: 2.25rem;
+  --control-small: 1.875rem;
+  --control-mini: 1.5rem;
+  --tool-size: 2.75rem;
+  --frame-border: 1px solid var(--rule);
+  --field-border: 1px solid var(--rule-strong);
+  --field-ring: 0 0 0 3px var(--accent-wash);
+  --shadow-card: 0 1px 2px var(--shadow-near);
+  --shadow-field: 0 1px 3px var(--shadow-near), 0 6px 18px -7px var(--shadow-far);
+  --scrim: rgb(17 20 27 / 0.4);
+  --nav: light-dark(#1b2850, #0c1019);
+  --logo: #2f4486;
+  --nav-selected: #34498f;
+  --tooltip-background: var(--ink);
+  --tooltip-text: var(--ground);
+  --sidebar: 3.75rem;
+  --side-rail: 3.75rem;
+  --topbar: 3.875rem;
+  --rail: 19rem;
+  --rail-folded: 3.5rem;
+  --panel: 25rem;
+  --measure: 40rem;
+
+  color-scheme: light;
+  font-family: var(--sans);
+  font-size: 100%;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--ground);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Colour and light level are independent. Semantic inks stay consistent in all three palettes. */
+:root[data-palette='folio'] {
+  --nav: light-dark(#153d37, #0a1c1a);
+  --logo: #206254;
+  --nav-selected: #286958;
+  --accent: light-dark(#155d4c, #8fd5bc);
+  --accent-hover: light-dark(#114437, #baead8);
+  --accent-wash: light-dark(#dcefe6, #1d3833);
+  --route-tray: light-dark(#d2e7dd, #1d3833);
+  --on-accent: light-dark(white, #0b2c23);
+  --ground: light-dark(#edf2ee, #101a18);
+  --sheet: light-dark(#fbfdfb, #172320);
+  --raised: light-dark(white, #1d2c29);
+  --rule: light-dark(#d5e1db, #2e403b);
+  --rule-strong: light-dark(#bdcfc6, #445b54);
+}
+:root[data-palette='plum'] {
+  --nav: light-dark(#3f294e, #1b1222);
+  --logo: #64417d;
+  --nav-selected: #704b8b;
+  --accent: light-dark(#643f81, #d9b4f3);
+  --accent-hover: light-dark(#4d2e68, #e9cffb);
+  --accent-wash: light-dark(#efe5f6, #392746);
+  --route-tray: light-dark(#e9dcf3, #392746);
+  --on-accent: light-dark(white, #311b40);
+  --ground: light-dark(#f2eff5, #19141e);
+  --sheet: light-dark(#fdfbfe, #211b29);
+  --raised: light-dark(white, #2b2335);
+  --rule: light-dark(#e0d9e6, #3b3046);
+  --rule-strong: light-dark(#d1c4da, #534361);
+}
+
+/* The reading size chosen in Settings → Appearance (data-reading on the root element); the default is set above. */
+:root[data-reading='small'] {
+  --reading: 1rem;
+}
+
+:root[data-reading='large'] {
+  --reading: 1.25rem;
+}
+
+:root[data-reading='larger'] {
+  --reading: 1.375rem;
+}
+
+/* The only rules that differ between the themes: which side of each colour applies, and the deeper dark shadow. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --shadow-far-y: 10px;
+  --shadow-far-blur: 30px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --shadow-far-y: 10px;
+    --shadow-far-blur: 30px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  /* Entering panels slide in from beyond the edge. */
+  overflow: clip;
+}
+
+/* The window never scrolls: the sidebars and the course's places stay put and the reading column and side panel each scroll on their own.
+   The window can still be scrolled by focus or scrollIntoView once anything reaches past it, such as an absolutely placed
+   element far down a scrolled column, so the app box holds and clips everything placed against it. */
+#app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: clip;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--marker-wash);
+}
+
+/* A passage a side question was asked about is underlined, like its margin marker, so it reads apart from both the
+   selection and the learner's own (green) highlights. */
+::highlight(asked) {
+  background-color: color-mix(in srgb, var(--marker-wash) 45%, transparent);
+  text-decoration: underline 2px var(--marker);
+  text-underline-offset: 0.22em;
+}
+
+::highlight(mine) {
+  background-color: var(--mine-wash);
+}
+
+/* The passage a search opened, marked for a moment. */
+::highlight(found) {
+  background-color: var(--marker-wash);
+}
+
+/* The passage toolbar and lesson margin use the same two markers. */
+.passage-mark {
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid #c9a82b;
+  border-radius: var(--radius-pill);
+  background: var(--marker);
+  color: #2a2208;
+}
+
+.passage-mark.mine {
+  border-color: var(--mine);
+  background: var(--mine-wash);
+  color: var(--ink);
+}
+
+/* A formula inside a highlighted or asked passage is painted whole: KaTeX's glyph boxes would leave gaps. */
+[data-highlight-mine] > .katex,
+[data-highlight-mine] > .katex-display > .katex {
+  border-radius: 2px;
+  background-color: var(--mine-wash);
+}
+
+[data-highlight-asked] > .katex,
+[data-highlight-asked] > .katex-display > .katex {
+  border-bottom: 2px solid var(--marker);
+}
+
+/* A display formula is a full-width block; its mark hugs the formula and stays centred. */
+:is([data-highlight-mine], [data-highlight-asked]) > .katex-display > .katex {
+  display: table;
+  margin-inline: auto;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --sidebar: 3rem;
+    --side-rail: 3rem;
+  }
+}
+
+/* Buttons: one strong action per area, everything else quiet. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: var(--control);
+  padding: 0.4rem 0.9rem;
+  border: var(--field-border);
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--ink);
+  font-size: var(--step-0);
+  font-weight: 570;
+  line-height: 1.2;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.btn:where(:not(:disabled, [aria-disabled='true'])):hover {
+  border-color: var(--pencil);
+}
+
+.btn[aria-disabled='true'],
+.btn:disabled,
+:is(input, select, textarea):disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn-primary:where(:not(:disabled, [aria-disabled='true'])):hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.btn[aria-busy='true'] {
+  /* Keep a pending action's label readable throughout the pulse. */
+  --pulse-opacity: 0.75;
+  opacity: 1;
+  cursor: progress;
+  animation: pulse var(--pulse) var(--ease-in-out) infinite;
+}
+
+/* A primary action that is not ready yet (nothing typed) goes neutral rather than a faded accent. */
+.btn-primary:is(:disabled, [aria-disabled='true']) {
+  opacity: 1;
+  background: var(--rule);
+  border-color: var(--rule);
+  color: var(--pencil);
+}
+
+/* Links that leave the app for Codex say so with an arrow. */
+.codex-link:not(.btn) {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.codex-link:not(.btn):hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.btn-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+  padding-inline: 0.55rem;
+}
+
+.btn-quiet:where(:not(:disabled, [aria-disabled='true'])):hover {
+  background: var(--accent-wash);
+  border-color: transparent;
+}
+
+/* A toggle that is on (an open panel, the page you are on) stays marked, not just while hovered. */
+.btn-quiet[aria-expanded='true'],
+.btn-quiet[aria-pressed='true'] {
+  background: var(--accent-wash);
+  font-weight: 600;
+}
+
+.btn-small {
+  min-height: var(--control-small);
+  padding: 0.2rem 0.6rem;
+  font-size: var(--step--1);
+}
+
+/* A button that holds only an icon has equal sides; it carries its name in aria-label and title. */
+.btn-round {
+  border-radius: var(--radius);
+  flex: none;
+  width: var(--control);
+  height: var(--control);
+  padding: 0;
+}
+
+.btn-small.btn-round {
+  width: var(--control-small);
+  height: var(--control-small);
+}
+
+.btn.btn-mini {
+  min-height: var(--control-mini);
+  height: var(--control-mini);
+  width: var(--control-mini);
+}
+
+.btn-danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.btn-danger:enabled:hover {
+  background: var(--danger-wash);
+  border-color: var(--danger);
+}
+
+/* A quiet button whose text lines up with the content beside it: it keeps even padding, so its hover wash stays centred, and moves left by that padding instead. */
+.btn-quiet.btn-flush {
+  margin-inline-start: -0.55rem;
+}
+
+.btn-quiet.btn-small.btn-flush {
+  margin-inline-start: -0.6rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.35rem;
+  font-size: var(--step--1);
+  color: var(--pencil);
+}
+
+.field > span {
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+input:not([type]),
+input[type='text'],
+input[type='password'],
+input[type='url'],
+input[type='search'],
+input[type='number'],
+select,
+textarea {
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border: var(--field-border);
+  border-radius: var(--radius);
+  background: var(--raised);
+  font-size: var(--step-0);
+  line-height: 1.5;
+}
+
+:is(input, select, textarea):enabled:hover {
+  border-color: var(--pencil);
+}
+
+::placeholder {
+  color: var(--pencil);
+  opacity: 0.75;
+}
+
+/* Text areas grow with what is typed (lib/autogrow.ts) instead of offering a drag handle, then scroll. */
+textarea {
+  display: block;
+  resize: none;
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+:is(input, select, textarea):focus:enabled {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--field-ring);
+}
+
+/* Selects draw the same chevron as disclosures instead of each browser's arrow. */
+select {
+  appearance: none;
+  padding-right: 2.1rem;
+  /* The disclosure chevron, pointing down; a mid grey reads on both themes. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%238a92a5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right 0.7rem center;
+  background-size: 1rem;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* Every disclosure uses one chevron: right when closed, down when open. */
+summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::before,
+.chevron {
+  content: '';
+  display: inline-block;
+  flex: none;
+  width: 0.4em;
+  height: 0.4em;
+  margin: 0 0.55em 0.12em 0.1em;
+  border-right: 1.6px solid currentColor;
+  border-bottom: 1.6px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--quick) var(--ease-out);
+  vertical-align: middle;
+}
+
+details[open] > summary::before,
+.chevron.open {
+  transform: rotate(45deg);
+}
+
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-s);
+}
+
+/* A small set of exclusive choices, such as which questions to list. The radios stay for keyboard and screen readers. */
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
+  justify-self: start;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--raised);
+  font-size: var(--step--1);
+}
+
+.segmented :is(label, button) {
+  border: 0;
+  background: transparent;
+  position: relative;
+  padding: 0.2rem 0.8rem;
+  border-radius: var(--radius);
+  color: var(--pencil);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segmented :is(label, button):hover {
+  color: var(--ink);
+}
+
+.segmented input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.segmented button[aria-checked='true'],
+.segmented label:has(input:checked) {
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.segmented label:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Route markers, shared by the full route and its folded capsule so the two read as one system. A chapter is a
+   numbered badge whose rim fills with the share studied (--progress), solid once finished, with a yellow centre for the
+   chapter being studied and a dashed rim when not built. A section is a dot: filled once visited, yellow with a halo
+   where the learner is. --marker-ground is the surface the marks sit on. */
+.route-badge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) var(--progress, 0deg), var(--rule-strong) 0);
+  color: var(--pencil);
+  font: 600 0.66rem/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    transform var(--quick) var(--ease-out),
+    box-shadow var(--quick) var(--ease-out);
+}
+
+.route-badge::after {
+  content: '';
+  position: absolute;
+  inset: 2.5px;
+  border-radius: 50%;
+  background: var(--marker-ground, var(--sheet));
+}
+
+.route-badge > span {
+  position: relative;
+  z-index: 1;
+}
+
+.route-badge:hover {
+  transform: scale(1.1);
+}
+
+.route-badge.here {
+  color: #1b2235;
+}
+
+.route-badge.here::after {
+  background: var(--marker);
+}
+
+/* Solid rather than a full turn of the gradient, whose ends would meet in a hairline at the top. */
+.route-badge.done {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.route-badge.done::after {
+  content: none;
+}
+
+.route-badge.unbuilt {
+  background: none;
+  border: 1.5px dashed var(--rule-strong);
+  cursor: default;
+}
+
+.route-badge.unbuilt::after {
+  content: none;
+}
+
+.route-dot {
+  display: block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 2px solid var(--rule-strong);
+  border-radius: 50%;
+  background: var(--marker-ground, var(--sheet));
+  transition:
+    transform var(--quick) var(--ease-out),
+    background-color var(--settle) var(--ease-out),
+    border-color var(--settle) var(--ease-out);
+}
+
+:hover > .route-dot {
+  transform: scale(1.25);
+}
+
+.route-dot.visited {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.route-dot.unstudied {
+  border-color: var(--caution);
+  background: var(--marker-ground, var(--sheet));
+}
+
+.route-dot.current {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-color: var(--accent);
+  background: var(--marker);
+  box-shadow: 0 0 0 3px var(--marker-wash);
+}
+
+.route-dot.viewing:not(.current) {
+  box-shadow: 0 0 0 3px var(--accent-wash);
+}
+
+/* A badge is the compact version of a status chip. */
+.badge,
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--step--1);
+  font-weight: 500;
+  line-height: 1.5;
+  background: var(--accent-wash);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.badge {
+  padding: 0.05rem 0.45rem;
+  font-size: var(--step--2);
+  font-weight: 600;
+}
+
+.chip-good {
+  background: var(--good-wash);
+  color: var(--good);
+}
+
+.chip-caution {
+  background: var(--caution-wash);
+  color: var(--caution);
+}
+
+.chip-danger {
+  background: var(--danger-wash);
+  color: var(--danger);
+}
+
+.chip-plain {
+  background: transparent;
+  color: var(--pencil);
+  padding-inline: 0;
+}
+
+/* The one sign that the teacher or Codex is writing, accent wherever it shows, in a chip or beside a sentence. */
+.live-dot {
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulse var(--pulse) var(--ease-in-out) infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: var(--pulse-opacity, 0.25);
+  }
+}
+
+/* Both rails name their tools on hover and keyboard focus. */
+.rail-tool {
+  position: relative;
+  /* On phones the viewport edge is only two pixels away. */
+  outline-offset: -2px;
+}
+
+.rail-tool:is(:hover, :focus-visible)::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: calc(100% + 1rem);
+  top: 50%;
+  translate: 0 -50%;
+  background: var(--tooltip-background);
+  color: var(--tooltip-text);
+  font: 500 var(--step--1)/1.4 var(--sans);
+  padding: 0.35rem 0.65rem;
+  max-width: calc(100vw - 5rem);
+  width: max-content;
+  white-space: pre-wrap;
+  border-radius: var(--radius-s);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+
+#panel-rail .rail-tool::after {
+  inset-inline: auto calc(100% + 1rem);
+}
+
+/* Cards share a frame with menus and dialogs. Elevation distinguishes floating surfaces. */
+.card,
+.empty-state,
+.popover,
+dialog {
+  border: var(--frame-border);
+  border-radius: var(--radius-l);
+  background: var(--raised);
+  color: var(--ink);
+}
+
+.card-accent {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--rule));
+  background: var(--accent-wash);
+}
+
+button.card {
+  text-align: left;
+  cursor: pointer;
+}
+
+button.card:enabled:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-card);
+}
+
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  padding: 1.25rem 1.35rem;
+  border: 1px dashed var(--rule-strong);
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: var(--step-0);
+}
+
+.empty-state h2 {
+  font: 600 var(--step-2)/1.25 var(--serif);
+  color: var(--ink);
+}
+
+dialog,
+.popover {
+  box-shadow: var(--shadow);
+}
+
+dialog {
+  background: var(--sheet);
+}
+
+dialog::backdrop {
+  background: var(--scrim);
+}
+
+.dialog-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 1;
+}
+
+.dialog-close:not(:hover) {
+  background: var(--sheet);
+}
+
+.action-menu {
+  position: absolute;
+  top: calc(100% + 0.3rem);
+  right: 0;
+  z-index: 50;
+  display: grid;
+  min-width: 11rem;
+  margin: 0;
+  padding: 0.3rem;
+  list-style: none;
+}
+
+.action-menu :is(button, a.menu-link) {
+  display: block;
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: 400 var(--step--1)/1.5 var(--sans);
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.action-menu :is(button, a.menu-link):not(:disabled):is(:hover, :focus-visible) {
+  background: var(--accent-wash);
+  text-decoration: none;
+}
+
+.action-menu button:disabled {
+  color: var(--pencil);
+  cursor: not-allowed;
+}
+
+.suggestion,
+.confirmation,
+.studio-prompt {
+  animation: enter-rise var(--settle) var(--ease-out);
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius);
+  background: var(--caution-wash);
+  color: var(--ink);
+  font-size: var(--step--1);
+}
+
+.studio-prompt {
+  border: 1px solid var(--caution);
+  border-radius: var(--radius-l);
+}
+
+.suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin-top: 1rem;
+  padding: 0.55rem 0.6rem 0.55rem 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--rule));
+  background: var(--accent-wash);
+  font-size: var(--step-0);
+}
+
+.suggestion > .lucide {
+  color: var(--accent);
+}
+
+.suggestion > p {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.2rem;
+}
+
+.error-message {
+  animation: enter-fade var(--settle) var(--ease-out);
+  color: var(--danger);
+  font-size: var(--step--1);
+  overflow-wrap: anywhere;
+}
+
+/* Long-form reading text. */
+.prose {
+  font-family: var(--serif);
+  font-size: var(--reading);
+  line-height: 1.68;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: oldstyle-nums;
+}
+
+.prose > * + * {
+  margin-top: 0.9em;
+}
+
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4 {
+  font-family: var(--serif);
+  line-height: 1.25;
+  font-weight: 600;
+  color: var(--ink);
+  margin-top: 1.7em;
+}
+
+.prose h1 {
+  font-size: var(--step-3);
+}
+
+.prose h2 {
+  letter-spacing: -0.02em;
+  font-size: 1.4em;
+}
+
+.prose h3 {
+  font-size: var(--step-1);
+}
+
+.prose > :first-child {
+  margin-top: 0;
+}
+
+.prose ul,
+.prose ol {
+  padding-left: 1.4em;
+}
+
+.prose li + li {
+  margin-top: 0.3em;
+}
+
+.prose blockquote {
+  margin-inline: 0;
+  padding: 0.1em 0 0.1em 1.1em;
+  border-left: 3px solid var(--rule-strong);
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.prose pre {
+  padding: 0.9rem 1rem;
+  overflow-x: auto;
+  border-radius: var(--radius);
+  background: var(--ground);
+  border: 1px solid var(--rule);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.prose code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+}
+
+.prose :not(pre) > code {
+  padding: 0.08em 0.3em;
+  border-radius: var(--radius-s);
+  background: var(--ground);
+}
+
+.prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-family: var(--sans);
+  font-size: var(--step-0);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.prose th,
+.prose td {
+  overflow-wrap: normal;
+  word-break: normal;
+  padding: 0.45rem 0.9rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+
+.prose th {
+  border-bottom-color: var(--rule-strong);
+  font-weight: 600;
+}
+
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.prose .katex {
+  font-size: 1.06em;
+}
+
+.prose .katex-display {
+  margin: 1.1em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.2em 0;
+  /* Scroll a long formula instead of letting its width stretch grid and flex ancestors. */
+  contain: inline-size;
+}
+
+/* Callouts: > [!NOTE] and the like (ADR 0013). */
+.prose blockquote.callout {
+  --callout: var(--accent);
+  padding: .75rem 1rem;
+  /* A faint border on every side lets the coloured bar follow the rounded corners. */
+  border: 1px solid color-mix(in srgb, var(--callout) 22%, transparent);
+  border-left: 3px solid var(--callout);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--callout) 7%, transparent);
+  color: var(--ink);
+  font-style: normal;
+}
+
+.prose blockquote.callout > * + * {
+  margin-top: 0.5em;
+}
+
+.prose blockquote.callout-tip {
+  --callout: var(--good);
+}
+
+.prose blockquote.callout-important {
+  --callout: var(--mine);
+}
+
+/* Caution is the milder of the two, as on safety signs: amber for a common mistake, red for real harm. */
+.prose blockquote.callout-caution {
+  --callout: var(--caution);
+}
+
+.prose blockquote.callout-warning {
+  --callout: var(--danger);
+}
+
+.prose .callout-title {
+  color: var(--callout);
+  font-family: var(--sans);
+  font-size: 0.82em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* Diagrams and plots: drawn from fenced code blocks, scrolled rather than squeezed when wide. */
+.prose .widget {
+  overflow-x: auto;
+  contain: inline-size;
+}
+
+.prose .widget-diagram svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+.prose .widget-plot svg {
+  display: block;
+  width: 100%;
+  max-width: 36rem;
+  height: auto;
+  margin-inline: auto;
+  font-family: var(--sans);
+}
+
+.widget-plot .grid {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.widget-plot .axis {
+  stroke: var(--pencil);
+  stroke-width: 1.2;
+}
+
+.widget-plot .tick {
+  fill: var(--pencil);
+  font-size: 11px;
+}
+
+.widget-plot .curve {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+
+.widget-plot .point {
+  fill: var(--ink);
+}
+
+.widget-plot .point-label {
+  fill: var(--ink);
+  font-size: 12px;
+}
+
+.widget-plot .series-0 { --series: var(--accent); }
+.widget-plot .series-1 { --series: var(--caution); }
+.widget-plot .series-2 { --series: var(--good); }
+.widget-plot .series-3 { --series: var(--danger); }
+.widget-plot .series-4 { --series: var(--mine); }
+.widget-plot .series-5 { --series: var(--pencil); }
+
+.widget-plot .legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3em 1.2em;
+  margin-top: 0.3em;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.widget-plot .key::before {
+  content: '';
+  display: inline-block;
+  width: 1.1em;
+  height: 0.18em;
+  margin-right: 0.45em;
+  vertical-align: middle;
+  border-radius: 1px;
+  background: var(--series);
+}
+
+.prose .widget-note {
+  color: var(--caution);
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  margin-bottom: 0.4em;
+}
+
+/* Source figures: a crop of the page as printed, so it keeps the page's own white in both schemes. */
+.prose .widget-figure {
+  margin: 1.2em 0;
+  text-align: center;
+}
+
+.prose .widget-figure img {
+  display: block;
+  max-width: 100%;
+  max-height: 34rem;
+  margin-inline: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  background: #fff;
+}
+
+.prose .widget-figure figcaption {
+  margin-top: 0.5em;
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.prose .widget-figure .figure-page {
+  color: var(--pencil);
+}
+
+/* Highlighted code: token colors from the theme, readable in both schemes. */
+.prose .hljs-keyword,
+.prose .hljs-selector-tag,
+.prose .hljs-built_in,
+.prose .hljs-literal,
+.prose .hljs-type {
+  color: var(--accent);
+}
+
+.prose .hljs-string,
+.prose .hljs-regexp,
+.prose .hljs-symbol,
+.prose .hljs-attr,
+.prose .hljs-selector-attr {
+  color: var(--good);
+}
+
+.prose .hljs-number,
+.prose .hljs-variable.constant_,
+.prose .hljs-meta {
+  color: var(--caution);
+}
+
+.prose .hljs-title,
+.prose .hljs-title.function_,
+.prose .hljs-section {
+  color: var(--danger);
+}
+
+.prose .hljs-comment,
+.prose .hljs-quote {
+  color: var(--pencil);
+  font-style: italic;
+}
+
+.prose .hljs-emphasis {
+  font-style: italic;
+}
+
+.prose .hljs-strong {
+  font-weight: 600;
+}
+
+.citation {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0.15em;
+  padding: 0 0.4em;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-s);
+  background: var(--raised);
+  color: var(--accent);
+  font-family: var(--sans);
+  font-size: 0.72em;
+  font-weight: 500;
+  line-height: 1.6;
+  vertical-align: 0.12em;
+  cursor: pointer;
+  font-variant-numeric: lining-nums;
+}
+
+.citation:not(.citation-missing) {
+  background: var(--accent-wash);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.citation:not(.citation-missing):hover {
+  border-color: var(--accent);
+}
+
+.citation-missing {
+  color: var(--caution);
+  cursor: help;
+  border-style: dashed;
+}
+
+/* A file Codex links to in Studio, which opens like a link; Studio's handler adds a note when it opened elsewhere. */
+button.file-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+button.file-link:hover {
+  text-decoration: underline;
+}
+
+.file-note {
+  margin-left: 0.4em;
+  color: var(--pencil);
+  font-family: var(--sans);
+  font-size: 0.8em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  dialog::backdrop,
+  details::details-content {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * Motion: short and purposeful, from one set of tokens.
+ * - Things that appear arrive from where they come from (`--settle`, `--ease-out`) with one of the enter-* keyframes,
+ *   and leave the way they came, a little faster (`--leave`, `--ease-in`): a popup does not outstay the click.
+ * - Surfaces that move the layout, the side panel and the route, glide between places (`--move`, `--ease-in-out`).
+ * - Controls ease between states (`--quick`).
+ * Keyframes animate `translate` and `scale`, never `transform`, so they never undo an element's positioning. Svelte
+ * transitions for blocks that come and go use the same tokens (lib/motion.ts). Reduced motion turns all of it off (above).
+ */
+:root {
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.75, 0.2);
+  --ease-in-out: cubic-bezier(0.45, 0, 0.2, 1);
+  --quick: 100ms;
+  --settle: 160ms;
+  --leave: 130ms;
+  --move: 200ms;
+  --pulse: 1400ms;
+  --highlight: 1600ms;
+  --spotlight: 900ms;
+}
+
+button,
+.btn,
+.segmented label,
+summary,
+a,
+input,
+select,
+textarea {
+  transition:
+    background-color var(--quick) var(--ease-out),
+    border-color var(--quick) var(--ease-out),
+    color var(--quick) var(--ease-out),
+    box-shadow var(--quick) var(--ease-out),
+    opacity var(--quick) var(--ease-out),
+    translate var(--quick) var(--ease-out);
+}
+
+:is(.btn, .rail-tool, .places button, .switch, .action-menu button):active:not(:disabled) {
+  translate: 0 1px;
+}
+
+@keyframes enter-rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@keyframes enter-drop {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+
+@keyframes enter-pop {
+  from {
+    opacity: 0;
+    scale: 0.97;
+    translate: 0 4px;
+  }
+}
+
+@keyframes enter-slide {
+  from {
+    opacity: 0;
+    translate: 1.25rem 0;
+  }
+}
+
+@keyframes enter-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Changing places leaves the reading position and any newly focused field still. */
+#main > .page {
+  animation: enter-fade var(--settle) var(--ease-out);
+}
+
+/* An indeterminate line on the edge of content that is being loaded. */
+.opening-line::before {
+  content: '';
+  display: block;
+  height: 3px;
+  border-radius: var(--radius-s);
+  background: var(--accent);
+  animation: pulse var(--pulse) var(--ease-in-out) infinite;
+}
+
+/* Show loading feedback only when a request outlasts a normal page change. */
+.opening-line[aria-busy='true'] {
+  animation: enter-fade var(--settle) var(--ease-out) var(--move) backwards;
+}
+
+.panel-list > article,
+.course-list > li,
+.tiles > li,
+.rows > li {
+  animation: enter-fade var(--settle) var(--ease-out);
+}
+
+.panel-list .flash {
+  animation: flash var(--highlight) var(--ease-out);
+}
+
+@keyframes flash {
+  0%, 30% {
+    background: var(--flash, var(--marker-wash));
+    box-shadow: 0 0 0 0.4rem var(--flash, var(--marker-wash));
+  }
+}
+
+/* What a disclosure reveals settles into place under its summary. Where the browser can animate a disclosure's
+   height, opening grows it and closing folds it away; its content is clipped only while it folds, so a focus ring or a
+   menu inside an open one is never cut off. */
+details[open] > :not(summary) {
+  animation: enter-rise var(--settle) var(--ease-out);
+}
+
+@supports selector(::details-content) and (interpolate-size: allow-keywords) {
+  details {
+    interpolate-size: allow-keywords;
+  }
+
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size var(--leave) var(--ease-in),
+      content-visibility var(--leave) allow-discrete,
+      overflow 0s;
+  }
+
+  details[open]::details-content {
+    block-size: auto;
+    overflow: visible;
+    transition:
+      block-size var(--settle) var(--ease-out),
+      content-visibility var(--settle) allow-discrete,
+      overflow 0s var(--settle) allow-discrete;
+  }
+}
+
+/* Modals pop in over a fading backdrop. Where the browser can keep a closing dialog in the top layer (`overlay`), it
+   settles back out the same way; elsewhere it closes at once. The error toast, a popover, does the same. */
+dialog[open] {
+  animation: enter-pop var(--settle) var(--ease-out);
+}
+
+dialog[open]::backdrop {
+  animation: enter-fade var(--settle) var(--ease-out);
+}
+
+@supports (overlay: auto) {
+  dialog,
+  dialog::backdrop,
+  [popover] {
+    transition:
+      opacity var(--leave) var(--ease-in),
+      scale var(--leave) var(--ease-in),
+      translate var(--leave) var(--ease-in),
+      display var(--leave) allow-discrete,
+      overlay var(--leave) allow-discrete;
+  }
+
+  dialog:not([open]) {
+    opacity: 0;
+    scale: 0.97;
+    translate: 0 4px;
+  }
+
+  dialog:not([open])::backdrop {
+    opacity: 0;
+  }
+
+  [popover]:not(:popover-open) {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+
+/* Thin scrollbars that take the theme's colours instead of the platform default. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+:root {
+  --scroll-thumb: color-mix(in srgb, var(--pencil) 38%, transparent);
+  --scroll-thumb-hover: color-mix(in srgb, var(--pencil) 65%, transparent);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--scroll-thumb) padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover) padding-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Questions and Notes share one layout: a header, a list, and a writing box pinned to the panel's bottom. */
+.panel-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.panel-head {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.panel-view > .panel-head {
+  margin-bottom: 1.1rem;
+}
+
+/* The bar clears the panel's close button, which floats in its corner. */
+.panel-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  min-height: 2rem;
+  padding-right: 2.2rem;
+}
+
+.panel-bar h2 {
+  font: 600 1.4rem/1.25 var(--serif);
+  letter-spacing: -0.02em;
+}
+
+.panel-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+}
+
+.panel-tools input[type='search'] {
+  flex: 1;
+  min-width: 10rem;
+  font-size: var(--step--1);
+}
+
+.panel-intro,
+.panel-empty {
+  font-size: var(--step--1);
+  color: var(--pencil);
+}
+
+.panel-list {
+  display: grid;
+  align-content: start;
+  gap: 1.1rem;
+  padding-bottom: 1.5rem;
+}
+
+/* A passage the learner asked about, in a question, a follow-up or the box they are writing. */
+.asked-passage {
+  margin: 0;
+  padding: 0.3rem 0.6rem;
+  border-left: 3px solid var(--marker);
+  background: var(--marker-wash);
+  font-family: var(--serif);
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+  max-height: 8rem;
+  overflow: auto;
+}
+
+/* The writing box Questions and Notes pin to the panel's bottom, so new items arrive just above where they were typed. */
+.panel-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  gap: 0.4rem;
+  margin-top: auto;
+  padding: 0.6rem 0 1rem;
+  background: var(--sheet);
+}
+
+/* The list fades into the pinned box instead of being cut by a rule. */
+.panel-foot::before {
+  content: '';
+  position: absolute;
+  inset: -1.25rem 0 100%;
+  background: linear-gradient(to bottom, transparent, var(--sheet));
+  pointer-events: none;
+}
+
+/* Help's "Show me": a marker-yellow ring that pulses three times around the real control, then fades. */
+.spotlit {
+  position: relative;
+  z-index: 60;
+  outline: 2px solid var(--marker);
+  outline-offset: 3px;
+  animation: spotlight var(--spotlight) var(--ease-out) 3;
+}
+
+@keyframes spotlight {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--marker) 70%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlit {
+    animation: none;
+  }
+}
+
+/* Printing one sheet (SheetView): only it is on the page. */
+@media print {
+  body[data-print] * {
+    visibility: hidden;
+  }
+
+  body[data-print] [data-sheet],
+  body[data-print] [data-sheet] * {
+    visibility: visible;
+  }
+
+  body[data-print] [data-sheet] {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    border: 0;
+    background: none;
+  }
+
+  body[data-print] [data-sheet] header .actions {
+    display: none;
+  }
+
+  /* On paper the sheet needs no card of its own. */
+  body[data-print] [data-sheet] .body {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+}

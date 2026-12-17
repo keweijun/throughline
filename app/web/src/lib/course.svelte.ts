@@ -1,0 +1,607 @@
+// The course as the page reads it: views derived from the live copy (lib/live), bodies loaded on demand (section
+// overviews, turn texts, check questions, streamed text), and the learner's actions.
+//
+// Conventions:
+// - A view reads the copy and derives: `live.rows(table)` is reactive, so a getter or $derived over it updates when a
+//   row changes. Rows are typed here (Section, Turn, Lesson, Step) by casting; columns are the schema's
+//   (app/core/db/schema.sql). Index once with $derived (by section, by turn) rather than scanning per call.
+// - Bodies (texts too large for the copy) live in `texts`, `checks` and `overviews`, filled by `openSection` and
+//   `ensureText`; streamed deltas append to `texts` while a turn runs, and the stored text replaces them once its row
+//   says it stopped.
+// - An action is clicks first: mark `click:<action>`, write the optimistic rows with an `Edit`, await tick() and mark
+//   `effect:<action>`, then POST. The answer's `seq` is the change that confirms it: once the copy holds it, the
+//   server's rows have replaced the guesses and `edit.settle()` drops whatever guess is left. An error settles at once
+//   (the copy is as before) and shows the message in the error toast.
+import { tick } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
+import { live, Edit, type Row } from './live.svelte';
+import { locale, t, type Language } from './i18n.svelte';
+
+export type TurnStatus = 'running' | 'completed' | 'paused' | 'interrupted' | 'failed';
+export type Section = {
+  id: string;
+  position: number;
+  chapter_id: string | null;
+  route_position: number | null;
+  title: string;
+  core_question: string | null;
+  objective: string | null;
+  goal: string | null;
+  prerequisites: string[] | null;
+};
+export type Chapter = { id: string; position: number; title: string; summary: string | null; section_ids: string[] };
+export type Turn = {
+  id: string;
+  channel: string;
+  status: TurnStatus;
+  section_id: string;
+  chapter_id: string | null;
+  title: string | null;
+  attempt: number;
+  sequence: number;
+  error: string | null;
+  started_at: number;
+  revealed_at: number | null;
+};
+export type CheckChoice = number | 'unsure';
+export type CheckAnswer = { choice: CheckChoice; unsure?: boolean; correct?: boolean; answered_at?: number };
+export type Step = {
+  lesson_id: string;
+  position: number;
+  title: string;
+  added: number | null;
+  request_id: string | null;
+  turn_id: string | null;
+  replied: number | null;
+  has_check: number;
+  answer: CheckAnswer | null;
+  answered_at: number | null;
+};
+export type Lesson = {
+  id: string;
+  section_id: string;
+  request: string | null;
+  outline: string[] | null;
+  prepared: string | null;
+  replaced_by: string | null;
+  replaced_at: number | null;
+  created_at: number;
+  steps: Step[];
+};
+export type Position = { concept_id?: string; goal?: string; next_step?: string; progress?: string };
+export type CheckQuestion = { idea?: string; question: string; options: { text: string; explanation: string }[]; correct: number };
+export type Overview = { core_problem: string; steps: string[]; prior: string; next: string; target_ability: string; origin: 'teacher' | 'route_summary' };
+export type LessonKind = 'pass' | 'new';
+type SectionBody = { section_id: string; turns: Record<string, string>; checks: Record<string, CheckQuestion>; overview: Overview };
+type TurnBody = { id: string; text: string; unstored: { attempt: number; sequence: number; text: string }[] };
+
+const now = () => Date.now() / 1000;
+/** Resolves after the next frame is painted: a body that arrives at once (typesetting its lessons takes a while) is
+ * drawn after the copy's skeleton, not before it. */
+export const afterPaint = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 0))));
+const byKey = <T>(rows: Iterable<Row>) => [...rows] as unknown as T[];
+
+class ApiError extends Error {}
+
+async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError('The learning host is not reachable. Check that it is still running in your terminal.');
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new ApiError(data.error?.message ?? `Request failed (${response.status})`);
+  return data as T;
+}
+
+class Course {
+  /** The courses this learner has, from GET /api/session. */
+  courses = $state<{ key: string; title: string }[]>([]);
+  /** The section the reading column shows; null shows the current one. */
+  viewing = $state<string | null>(null);
+  error = $state<string | null>(null);
+  openError = $state<string | null>(null);
+
+  /** Bodies: lesson texts by turn, check questions by "lessonId/position", overviews by section. */
+  texts = new SvelteMap<string, string>();
+  checks = new SvelteMap<string, CheckQuestion>();
+  overviews = new SvelteMap<string, Overview>();
+  /** Where each tracked turn's text has reached: its attempt and the last delta's sequence. */
+  #reached = new Map<string, { attempt: number; sequence: number }>();
+  #loadingSections = new Map<string, Promise<void>>();
+  #loadingTurns = new Set<string>();
+  /** Deltas for a turn whose text is still loading, applied once it has. */
+  #held = new Map<string, { attempt: number; sequence: number; text: string }[]>();
+
+  // ---- route and layout (the page's own state) ----
+  routeFolded = $state(storedFold());
+  stageNarrow = $state(false);
+  phone = $state(false);
+  routeOpen = $state(false);
+  #chapterToggles = $state<{ at: string | null; open: Record<string, boolean> }>({ at: null, open: {} });
+
+  constructor() {
+    live.onDelta((delta) => this.#delta(delta));
+    live.onRow((table, row, before) => this.#changed(table, row, before));
+  }
+
+  // ---- opening ----
+
+  async open() {
+    try {
+      const session = await request<{ courses: { key: string; title: string }[] }>('GET', '/api/session');
+      this.courses = session.courses;
+      const wanted = new URLSearchParams(location.search).get('course');
+      const key = session.courses.find((c) => c.key === wanted)?.key ?? session.courses[0]?.key;
+      if (!key) throw new ApiError('No course to open');
+      await live.open(key);
+    } catch (e) {
+      this.openError = (e as Error).message;
+    }
+  }
+
+  #api(path: string) {
+    return `/api/courses/${encodeURIComponent(live.key ?? '')}${path}`;
+  }
+
+  // ---- views over the copy ----
+
+  setting<T>(key: string): T | undefined {
+    return live.get('course_settings', key)?.value as T | undefined;
+  }
+
+  get title(): string {
+    return this.setting<{ title?: string }>('metadata')?.title ?? '';
+  }
+
+  get position(): Position {
+    return this.setting<Position>('position') ?? {};
+  }
+
+  get currentId(): string | null {
+    return this.position.concept_id ?? null;
+  }
+
+  get viewingId(): string | null {
+    return this.viewing ?? this.currentId;
+  }
+
+  #sections = $derived(new Map(byKey<Section>(live.rows('sections').values()).map((s) => [s.id, s])));
+  /** Section ids in route order. */
+  #route = $derived(
+    byKey<Section>(live.rows('sections').values())
+      .filter((s) => s.route_position !== null)
+      .sort((a, b) => a.route_position! - b.route_position!)
+      .map((s) => s.id),
+  );
+  #routeIndex = $derived(new Map(this.#route.map((id, i) => [id, i])));
+  /** Chapters in order, each with its sections on the route in route order. */
+  #chapters = $derived(
+    byKey<Chapter>(live.rows('chapters').values())
+      .sort((a, b) => a.position - b.position)
+      .map((c) => ({
+        ...c,
+        section_ids: (c.section_ids ?? []).filter((id) => this.#routeIndex.has(id)).sort((a, b) => this.#routeIndex.get(a)! - this.#routeIndex.get(b)!),
+      })),
+  );
+  #chapterOf = $derived(new Map(this.#chapters.flatMap((c) => c.section_ids.map((id) => [id, c] as const))));
+
+  get route(): string[] {
+    return this.#route;
+  }
+
+  get chapters(): Chapter[] {
+    return this.#chapters;
+  }
+
+  section(id: string | null | undefined): Section | undefined {
+    return id ? this.#sections.get(id) : undefined;
+  }
+
+  routeIndex(id: string | null | undefined): number {
+    return id ? (this.#routeIndex.get(id) ?? -1) : -1;
+  }
+
+  chapterOf(id: string | null | undefined): Chapter | undefined {
+    return id ? this.#chapterOf.get(id) : undefined;
+  }
+
+  /** A route saved without chapters is one chapter titled after the course (ADR 0006); it is not named as a chapter. */
+  get wholeCourse(): boolean {
+    return this.#chapters.length === 1 && this.#chapters[0].id === 'course';
+  }
+
+  chapterName(chapter: Chapter, index: number): string {
+    return this.wholeCourse ? t('All sections') : t('Chapter {number}', { number: index + 1 }) + ' · ' + chapter.title;
+  }
+
+  get chapterInView(): string | null {
+    return this.chapterOf(this.viewingId)?.id ?? null;
+  }
+
+  /** As today: the chapter in view shows its sections, unless the learner opened or closed chapters since. */
+  chapterOpen(chapterId: string) {
+    const toggles = this.#chapterToggles.at === this.chapterInView ? this.#chapterToggles.open : {};
+    const inView = this.#chapters.find((c) => c.id === this.chapterInView);
+    return toggles[chapterId] ?? chapterId === (inView?.section_ids.length ? inView.id : this.chapterOf(this.currentId)?.id);
+  }
+
+  toggleChapter(chapterId: string) {
+    const at = this.chapterInView;
+    const open = this.#chapterToggles.at === at ? this.#chapterToggles.open : {};
+    this.#chapterToggles = { at, open: { ...open, [chapterId]: !this.chapterOpen(chapterId) } };
+  }
+
+  get folded() {
+    return !this.phone && (this.stageNarrow || this.routeFolded);
+  }
+
+  toggleRoute() {
+    if (this.stageNarrow || this.phone) return;
+    this.routeFolded = !this.routeFolded;
+    try {
+      localStorage.setItem('route-folded', this.routeFolded ? 'yes' : '');
+    } catch {
+      // The choice still applies for this visit.
+    }
+  }
+
+  view(id: string) {
+    this.viewing = id === this.currentId ? null : id;
+    this.routeOpen = false;
+  }
+
+  // ---- turns and lessons ----
+
+  #turns = $derived(new Map(byKey<Turn>(live.rows('turns').values()).map((t) => [t.id, t])));
+  /** A section's own lessons: its mainline turns without a chapter, oldest first. */
+  #sectionTurns = $derived.by(() => {
+    const index = new Map<string, Turn[]>();
+    for (const turn of this.#turns.values()) {
+      if (turn.channel !== 'mainline' || turn.chapter_id) continue;
+      const list = index.get(turn.section_id);
+      if (list) list.push(turn);
+      else index.set(turn.section_id, [turn]);
+    }
+    for (const list of index.values()) list.sort((a, b) => a.started_at - b.started_at);
+    return index;
+  });
+  #steps = $derived.by(() => {
+    const index = new Map<string, Step[]>();
+    for (const step of byKey<Step>(live.rows('lesson_steps').values())) {
+      const list = index.get(step.lesson_id);
+      if (list) list.push(step);
+      else index.set(step.lesson_id, [step]);
+    }
+    for (const list of index.values()) list.sort((a, b) => a.position - b.position);
+    return index;
+  });
+  #lessons = $derived.by(() => {
+    const index = new Map<string, Lesson[]>();
+    for (const row of byKey<Omit<Lesson, 'steps'>>(live.rows('lessons').values())) {
+      const lesson = { ...row, steps: this.#steps.get(row.id) ?? [] };
+      const list = index.get(lesson.section_id);
+      if (list) list.push(lesson);
+      else index.set(lesson.section_id, [lesson]);
+    }
+    for (const list of index.values()) list.sort((a, b) => a.created_at - b.created_at);
+    return index;
+  });
+  /** The stepped lesson each turn teaches a step of, with the step's number. */
+  #stepOf = $derived.by(() => {
+    const index = new Map<string, { lesson: Lesson; number: number }>();
+    for (const list of this.#lessons.values())
+      for (const lesson of list)
+        lesson.steps.forEach((s, i) => {
+          if (s.turn_id && !index.has(s.turn_id)) index.set(s.turn_id, { lesson, number: i + 1 });
+        });
+    return index;
+  });
+  #running = $derived([...this.#turns.values()].find((t) => t.channel === 'mainline' && t.status === 'running') ?? null);
+
+  turn(id: string | null | undefined): Turn | undefined {
+    return id ? this.#turns.get(id) : undefined;
+  }
+
+  lessons(sectionId: string | null): Turn[] {
+    return (sectionId && this.#sectionTurns.get(sectionId)) || [];
+  }
+
+  steppedLessons(sectionId: string | null): Lesson[] {
+    return (sectionId && this.#lessons.get(sectionId)) || [];
+  }
+
+  stepOf(turnId: string) {
+    return this.#stepOf.get(turnId) ?? null;
+  }
+
+  get runningLesson(): Turn | null {
+    return this.#running;
+  }
+
+  /** The section's stepped lesson that still has steps to teach, once its first step has started. */
+  openLesson(sectionId: string | null) {
+    return this.steppedLessons(sectionId).find((l) => !l.replaced_by && !!this.turn(l.steps[0]?.turn_id) && l.steps.some((s) => !s.turn_id));
+  }
+
+  currentLesson(sectionId: string | null) {
+    return this.steppedLessons(sectionId).filter((l) => !l.replaced_by).at(-1) ?? null;
+  }
+
+  /** A step of a replaced lesson, or a single reply from before the current lesson began (ADR 0023). */
+  replaced(turn: Turn) {
+    const step = this.stepOf(turn.id);
+    if (step) return !!step.lesson.replaced_by;
+    const current = this.currentLesson(turn.section_id);
+    return !!current && turn.started_at < current.created_at;
+  }
+
+  hasLesson(sectionId: string | null) {
+    return this.lessons(sectionId).some((t) => t.status === 'completed' || t.status === 'running');
+  }
+
+  /** A completed reply without steps, or a stepped lesson taught to its last step. */
+  studied(sectionId: string | null) {
+    const done = this.lessons(sectionId).filter((t) => t.status === 'completed');
+    if (done.some((t) => !this.stepOf(t.id))) return true;
+    return this.steppedLessons(sectionId).some(
+      (l) => l.steps.every((s) => s.turn_id) && this.turn(l.steps.at(-1)?.turn_id)?.status !== 'running' && l.steps.some((s) => done.some((t) => t.id === s.turn_id)),
+    );
+  }
+
+  notStudied(sectionId: string | null | undefined) {
+    const index = this.routeIndex(sectionId);
+    return index >= 0 && index < this.routeIndex(this.currentId) && !this.hasLesson(sectionId ?? null);
+  }
+
+  stepProgress(sectionId: string | null) {
+    const lesson = this.openLesson(sectionId);
+    return lesson ? { number: lesson.steps.filter((s) => s.turn_id).length, total: lesson.steps.length } : null;
+  }
+
+  check(lessonId: string, position: number): CheckQuestion | undefined {
+    return this.checks.get(`${lessonId}/${position}`);
+  }
+
+  // ---- bodies ----
+
+  /** Loads a section's bodies: its lesson texts, checks and overview. */
+  openSection(id: string): Promise<void> {
+    const loading = this.#loadingSections.get(id);
+    if (loading) return loading;
+    const done = Promise.all([request<SectionBody>('GET', this.#api(`/sections/${encodeURIComponent(id)}`)), afterPaint()])
+      .then(([body]) => {
+        this.overviews.set(id, body.overview);
+        for (const [key, check] of Object.entries(body.checks)) this.checks.set(key, check);
+        for (const [turnId, text] of Object.entries(body.turns)) {
+          const turn = this.turn(turnId);
+          // A turn still streaming keeps the deltas it has; its stored text is behind them.
+          if (turn?.status === 'running' && this.texts.has(turnId)) continue;
+          this.texts.set(turnId, text);
+          if (turn) this.#reached.set(turnId, { attempt: turn.attempt, sequence: turn.sequence });
+          this.#release(turnId);
+        }
+      })
+      .catch((e) => {
+        this.error = (e as Error).message;
+      })
+      .finally(() => this.#loadingSections.delete(id));
+    this.#loadingSections.set(id, done);
+    return done;
+  }
+
+  sectionLoading(id: string | null) {
+    return !!id && this.#loadingSections.has(id);
+  }
+
+  /** Makes sure a lesson turn's text is here, fetching it when the section's bodies did not bring it. */
+  ensureText(turnId: string) {
+    const turn = this.turn(turnId);
+    if (!turn || this.texts.has(turnId) || this.#loadingTurns.has(turnId) || this.#loadingSections.has(turn.section_id)) return;
+    void this.#fetchTurn(turnId);
+  }
+
+  async #fetchTurn(turnId: string) {
+    this.#loadingTurns.add(turnId);
+    try {
+      const body = await request<TurnBody>('GET', this.#api(`/turns/${encodeURIComponent(turnId)}`));
+      const turn = this.turn(turnId);
+      const attempt = turn?.attempt ?? 1;
+      const unstored = body.unstored.filter((d) => d.attempt === attempt).sort((a, b) => a.sequence - b.sequence);
+      this.texts.set(turnId, body.text + unstored.map((d) => d.text).join(''));
+      this.#reached.set(turnId, { attempt, sequence: unstored.at(-1)?.sequence ?? turn?.sequence ?? 0 });
+      this.#release(turnId);
+    } catch (e) {
+      this.error = (e as Error).message;
+    } finally {
+      this.#loadingTurns.delete(turnId);
+    }
+  }
+
+  /** Streamed text: appended when it is the next delta of the attempt the page follows. */
+  #delta(delta: { turn: string; attempt: number; sequence: number; text: string }) {
+    const reached = this.#reached.get(delta.turn);
+    if (!reached || !this.texts.has(delta.turn)) {
+      const held = this.#held.get(delta.turn) ?? [];
+      if (held.length < 2000) held.push(delta);
+      this.#held.set(delta.turn, held);
+      this.ensureText(delta.turn);
+      return;
+    }
+    if (delta.attempt !== reached.attempt || delta.sequence <= reached.sequence) return;
+    if (delta.sequence === reached.sequence + 1) {
+      this.texts.set(delta.turn, (this.texts.get(delta.turn) ?? '') + delta.text);
+      reached.sequence = delta.sequence;
+    } else {
+      // A gap: some deltas never arrived. The stored text and unstored deltas fill it.
+      this.texts.delete(delta.turn);
+      this.#reached.delete(delta.turn);
+      void this.#fetchTurn(delta.turn);
+    }
+  }
+
+  #release(turnId: string) {
+    const held = this.#held.get(turnId);
+    this.#held.delete(turnId);
+    for (const delta of (held ?? []).sort((a, b) => a.sequence - b.sequence)) this.#delta({ turn: turnId, ...delta });
+  }
+
+  /** Server rows: a turn that stopped gets its stored text; a step whose check is new gets its section's checks. */
+  #changed(table: string, row: Row | null, before: Row | undefined) {
+    if (!row) return;
+    if (table === 'turns') {
+      const turn = row as unknown as Turn;
+      if (!this.texts.has(turn.id) && !this.#reached.has(turn.id)) return;
+      const reached = this.#reached.get(turn.id);
+      const stopped = turn.status !== 'running' && (before as Turn | undefined)?.status !== turn.status;
+      const missed = turn.status === 'running' && reached && (turn.attempt !== reached.attempt || turn.sequence > reached.sequence);
+      if (stopped || missed) void this.#fetchTurn(turn.id);
+    } else if (table === 'lesson_steps') {
+      const step = row as unknown as Step;
+      if (!step.has_check || this.checks.has(`${step.lesson_id}/${step.position}`)) return;
+      const lesson = live.get('lessons', step.lesson_id) as Lesson | undefined;
+      if (lesson) void this.openSection(lesson.section_id);
+    }
+  }
+
+  // ---- actions ----
+
+  /** Sends an action; the optimistic `edit` is confirmed by the change the answer names, or undone on an error. */
+  async #act<T>(path: string, body: unknown, edit: Edit): Promise<T | null> {
+    try {
+      const answer = await request<{ result: T; seq: number }>('POST', this.#api(path), body);
+      await live.waitFor(answer.seq);
+      edit.settle();
+      return answer.result;
+    } catch (e) {
+      edit.settle();
+      this.error = (e as Error).message;
+      return null;
+    }
+  }
+
+  /** Opens a section in the reading column: drawn at once from the copy while its bodies load. */
+  async openFromRoute(id: string) {
+    performance.mark('click:open-section');
+    this.view(id);
+    void this.openSection(id);
+    await tick();
+    performance.mark('effect:open-section');
+  }
+
+  /** Study from here: the position mark moves at once. */
+  async enter(sectionId: string) {
+    performance.mark('click:enter-section');
+    const edit = new Edit(live);
+    const section = this.section(sectionId);
+    const chinese = locale.language === 'zh-CN';
+    edit.put('course_settings', {
+      key: 'position',
+      value: {
+        concept_id: sectionId,
+        goal: section?.objective || section?.goal || (chinese ? '理解' : 'Understand ') + (section?.title ?? ''),
+        next_step: chinese ? '开始本小节讲解' : 'Begin teaching this section',
+        progress: '',
+      },
+    });
+    this.viewing = null;
+    await tick();
+    performance.mark('effect:enter-section');
+    const result = await this.#act('/sections/' + encodeURIComponent(sectionId) + '/enter', { request_id: crypto.randomUUID() }, edit);
+    // Undone: the learner is back to previewing the section.
+    if (result === null && this.currentId !== sectionId) this.viewing = sectionId;
+    return result;
+  }
+
+  /** Starts a lesson at the position: the first lesson of a section is stepped, a New lesson replaces the one there,
+   * another pass is one more reply. The running step shows at once. */
+  async startLesson(prompt: string, kind?: LessonKind) {
+    performance.mark('click:start-lesson');
+    const sectionId = this.currentId;
+    if (!sectionId) return null;
+    const id = crypto.randomUUID();
+    const edit = new Edit(live);
+    const section = this.section(sectionId);
+    const stepped = !this.hasLesson(sectionId) || kind === 'new';
+    const at = now();
+    if (stepped) {
+      if (kind === 'new')
+        for (const lesson of this.steppedLessons(sectionId))
+          if (!lesson.replaced_by) edit.update('lessons', live.get('lessons', lesson.id), { replaced_by: id, replaced_at: at });
+      edit.put('lessons', { id, section_id: sectionId, request: prompt, outline: null, prepared: null, replaced_by: null, replaced_at: null, created_at: at });
+      edit.put('lesson_steps', { lesson_id: id, position: 0, title: section?.title ?? '', added: 0, request_id: null, turn_id: id, replied: null, has_check: 0, answer: null, answered_at: null });
+    }
+    this.#placeholder(edit, id, sectionId, at);
+    await tick();
+    performance.mark('effect:start-lesson');
+    return this.#act('/lessons', { id, prompt, ...(kind === 'new' ? { kind } : {}) }, edit);
+  }
+
+  /** Continue: the next step's placeholder shows at once. A step written ahead takes its place when its rows arrive. */
+  async continueLesson(lessonId: string) {
+    performance.mark('click:continue-lesson');
+    const lesson = live.get('lessons', lessonId) as Lesson | undefined;
+    const next = (this.#steps.get(lessonId) ?? []).find((s) => !s.turn_id);
+    if (!lesson || !next) return null;
+    const id = crypto.randomUUID();
+    const edit = new Edit(live);
+    edit.update('lesson_steps', live.get('lesson_steps', lessonId, next.position), { turn_id: id, request_id: id });
+    this.#placeholder(edit, id, lesson.section_id, now());
+    await tick();
+    performance.mark('effect:continue-lesson');
+    return this.#act(`/lessons/${encodeURIComponent(lessonId)}/steps`, { id }, edit);
+  }
+
+  /** A running turn with no text yet, as the server writes one when it starts. */
+  #placeholder(edit: Edit, id: string, sectionId: string, at: number) {
+    edit.put('turns', {
+      id, channel: 'mainline', status: 'running', section_id: sectionId, chapter_id: null, title: this.section(sectionId)?.title ?? null,
+      language: locale.language, attempt: 1, sequence: 0, text_bytes: 0, error: null, record_user: 1, started_at: at, revealed_at: null,
+    });
+    this.texts.set(id, '');
+    this.#reached.set(id, { attempt: 1, sequence: 0 });
+  }
+
+  /** Answering a check shows its explanation at once. */
+  async answerCheck(lessonId: string, turnId: string, choice: CheckChoice) {
+    performance.mark('click:answer-check');
+    const step = (this.#steps.get(lessonId) ?? []).find((s) => s.turn_id === turnId);
+    if (!step) return null;
+    const question = this.check(lessonId, step.position);
+    const edit = new Edit(live);
+    const at = now();
+    edit.update('lesson_steps', live.get('lesson_steps', lessonId, step.position), {
+      answer: { choice, unsure: choice === 'unsure', correct: choice === question?.correct, answered_at: at },
+      answered_at: at,
+    });
+    await tick();
+    performance.mark('effect:answer-check');
+    return this.#act(`/lessons/${encodeURIComponent(lessonId)}/steps/${encodeURIComponent(turnId)}/check`, { choice }, edit);
+  }
+
+  async pause(turnId: string) {
+    const edit = new Edit(live);
+    edit.update('turns', live.get('turns', turnId), { status: 'paused' });
+    return this.#act(`/turns/${encodeURIComponent(turnId)}/pause`, {}, edit);
+  }
+}
+
+function storedFold() {
+  try {
+    return localStorage.getItem('route-folded') === 'yes';
+  } catch {
+    return false;
+  }
+}
+
+export const course = new Course();
+
+/** The interface language follows the course's preference. */
+export function courseLanguage(): Language {
+  return course.setting<{ language?: string }>('preferences')?.language === 'zh-CN' ? 'zh-CN' : 'en';
+}

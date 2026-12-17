@@ -8,6 +8,7 @@
   import { scrollBehavior } from '../lib/motion';
   import TurnControls from './TurnControls.svelte';
   import CheckQuestion from './CheckQuestion.svelte';
+  import { host } from '../lib/host.svelte';
 
   // Today's lesson turn (web/src/components/Lesson.svelte) over the live copy. Its text is a body: loaded with the
   // section, streamed in while it runs. Passage notes, suggested memory and changes, hints and earlier attempts come
@@ -37,7 +38,7 @@
   // A section's lesson goes on only at the learner's position; a section they are previewing shows it read-only. A
   // lesson a New lesson replaced (ADR 0023) is kept only to read.
   const replaced = $derived(app.replaced(turn));
-  const here = $derived(!replaced && !turn.chapter_id && turn.section_id === app.currentId);
+  const here = $derived(host.offer.learn && !replaced && !turn.chapter_id && turn.section_id === app.currentId);
   // Continue is offered under the latest step once it is complete and the plan has steps left.
   const continues = $derived(here && !!step && turn.status === 'completed' && planned.length > 0 && !planned.some((s) => s.turn_id));
   let continuing = $state(false);
@@ -45,7 +46,7 @@
   const entry = $derived(step ? step.lesson.steps[step.number - 1] : null);
   const question = $derived(entry?.has_check ? app.check(entry.lesson_id, entry.position) : undefined);
   const check = $derived(
-    question && turn.status === 'completed' && (entry!.answer || (!replaced && !planned.some((s) => s.turn_id))) ? question : null,
+    question && turn.status === 'completed' && (entry!.answer || (host.offer.learn && !replaced && !planned.some((s) => s.turn_id))) ? question : null,
   );
 
   // Continuing folds away what closes this step (the plan and Continue, an unanswered check), then brings the next
@@ -98,7 +99,11 @@
   </div>
 
   {#if turn.error && turn.status !== 'completed'}
-    <p class="error error-message">{diagnostic(turn.error)}</p>
+    {#if host.slots.turnFailure}
+      <host.slots.turnFailure {turn} />
+    {:else}
+      <p class="error error-message">{diagnostic(turn.error)}</p>
+    {/if}
   {/if}
 
   {#if text}

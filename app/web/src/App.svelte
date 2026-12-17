@@ -9,11 +9,19 @@
   import ConceptPage from './components/ConceptPage.svelte';
   import AppSidebar from './components/AppSidebar.svelte';
   import ErrorToast from './components/ErrorToast.svelte';
+  import { host } from './lib/host.svelte';
 
   // Today's shell (web/src/App.svelte): the app sidebar, the top bar, the route rail and the reading column, with the
   // section in view. The page opens the course with one GET /live and then follows its event stream (lib/live).
+  // A host names the course it opens (`course`); locally the address does.
+  let { course: key }: { course?: string } = $props();
   onMount(() => {
-    void app.open();
+    void app.open(key);
+    return () => live.close();
+  });
+  // The place on screen, for a host that records where the learner is.
+  $effect(() => {
+    if (live.loaded && app.viewingId) host.events.screen?.('learn:' + app.viewingId);
   });
 
   // Measurement hooks: ready once the first load is drawn, and the position the copy holds.
@@ -98,6 +106,7 @@
     <div class="scrim" class:visible={app.routeOpen} onclick={() => (app.routeOpen = false)} aria-hidden="true"></div>
     <RouteRail />
     <main id="main">
+      {#if host.slots.banner}<host.slots.banner />{/if}
       {#key app.viewingId}
         <ConceptPage conceptId={app.viewingId} />
       {/key}

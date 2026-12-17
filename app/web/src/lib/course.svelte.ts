@@ -16,6 +16,8 @@ import { tick } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { live, Edit, type Row } from './live.svelte';
 import { locale, t, type Language } from './i18n.svelte';
+import { site } from './base';
+import { host, type Offer } from './host.svelte';
 
 export type TurnStatus = 'running' | 'completed' | 'paused' | 'interrupted' | 'failed';
 export type Section = {
@@ -95,7 +97,7 @@ class ApiError extends Error {}
 async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(path, {
+    response = await fetch(site(path), {
       method,
       headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -141,14 +143,16 @@ class Course {
 
   // ---- opening ----
 
-  async open() {
+  /** Opens a course: the one a host names (`key`), else the one the address names, else the first. */
+  async open(key?: string) {
     try {
-      const session = await request<{ courses: { key: string; title: string }[] }>('GET', '/api/session');
+      const session = await request<{ courses: { key: string; title: string }[]; offer: Offer }>('GET', '/api/session' + (key ? '?course=' + encodeURIComponent(key) : ''));
       this.courses = session.courses;
-      const wanted = new URLSearchParams(location.search).get('course');
-      const key = session.courses.find((c) => c.key === wanted)?.key ?? session.courses[0]?.key;
-      if (!key) throw new ApiError('No course to open');
-      await live.open(key);
+      host.offer = { ...host.offer, ...session.offer };
+      const wanted = key ?? new URLSearchParams(location.search).get('course');
+      const found = key ?? session.courses.find((c) => c.key === wanted)?.key ?? session.courses[0]?.key;
+      if (!found) throw new ApiError('No course to open');
+      await live.open(found);
     } catch (e) {
       this.openError = (e as Error).message;
     }

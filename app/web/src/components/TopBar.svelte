@@ -5,6 +5,7 @@
   import { t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
   import { live } from '../lib/live.svelte';
+  import { host } from '../lib/host.svelte';
 
   // Today's top bar: the course switcher, the course's places (Learn only for now: Studio and Review come with their
   // lanes) and the connection notice.
@@ -13,8 +14,9 @@
 
 <header class="topbar" class:studying>
   <div class="start">
+    {#if host.slots.barStart}<host.slots.barStart />{/if}
     {#if studying}
-      <CourseSwitcher />
+      {#if host.offer.library}<CourseSwitcher />{/if}
       <button
         class="btn btn-round btn-quiet menu"
         aria-label={t("Course contents")}
@@ -36,6 +38,7 @@
   {/if}
 
   <div class="actions">
+    {#if host.slots.barEnd}<host.slots.barEnd />{/if}
     {#if live.connection !== 'live'}
       <span class="chip chip-caution" role="status">
         {live.connection === 'connecting' ? t("Connecting…") : t("Reconnecting · your work is saved")}

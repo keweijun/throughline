@@ -20,8 +20,9 @@ export type ModelEvent =
   | { kind: 'final'; text: string }
   | { kind: 'complete'; usage?: Record<string, number> };
 
-/** Which model a turn needs: the teacher, or the small model for background work. */
-export type ModelChoice = { small?: boolean; fast?: boolean };
+/** Which model a turn needs: the teacher, or the small model for background work. `channel` is the turn's channel, so a
+ * host that records each call can tell background work from the learner's own requests. */
+export type ModelChoice = { small?: boolean; fast?: boolean; channel?: string };
 
 export interface RunOptions {
   /** The course folder the model may read. */

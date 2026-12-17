@@ -298,6 +298,25 @@ typeset. Typesetting now runs one lesson per frame (`typesetTurn` in `web/src/li
 worst case after the click from 1.1 s to 0.36 s on the throttled run without changing the median. Today's app pays the
 same DOM cost, on top of its 5.4 MB reload. See "Unfinished" for what would remove it.
 
+**Lane A, opening a section on a slow machine** (19 December). `measure.ts` opens sections chosen by route position,
+mostly ones without long lessons, so `scripts/open-heavy.ts` opens the 14 sections with the most lesson text (up to
+37,000 characters), twice each, the way a learner does, with the CPU throttled 4×. Same server and course copy, baseline
+build against this one:
+
+| 4× CPU, 28 opens of the heaviest sections | median | p90 | max |
+|---|---|---|---|
+| Click to next paint (Event Timing), before → after | 200 → 104 ms | 328 → 176 ms | 376 → 256 ms |
+| Longest frame in the 2.5 s after the click | 257 → 157 ms | 356 → 260 ms | 405 → 364 ms |
+| Page busy (last long frame) after the click | 1,211 → 438 ms | 1,856 → 1,331 ms | 2,260 → 1,957 ms |
+
+What changed (all in the page): a lesson is typeset only once it comes within a screen of the view (`lib/inview.ts`,
+one shared IntersectionObserver on the stage), holding a placeholder about as tall as its text until then; a lesson's
+blocks are `content-visibility: auto`, so a long step lays out and paints about a screen of text; the Markdown action no
+longer reads the stage's scroll position around its first render into an empty node (that read forced a layout of the
+whole page per lesson: most of the script time on a slow machine); and the motion tokens are read from CSS once
+instead of on every transition (each read forced a style recalculation inside the click). At normal speed `measure.ts`
+is unchanged. What remains in the click frame is removing the previous section's typeset lessons; see "Unfinished".
+
 **The model**: a real Codex lesson (gpt-6.1-sol, priority tier) from the page: the running step appears at once; the
 first words arrived 6.9 s after the click in the API run and streamed in from there; a step took 30–45 s; Continue
 revealed the step written ahead while the learner read, streaming its rest. Server work per action on the real course:
@@ -344,10 +363,11 @@ unfinished lesson, one).
 
 ## Unfinished, shaky, or for the lanes
 
-- **Opening a section on a slow machine** (above): the remaining cost is the DOM, not the data (the section body is
-  1–5 KB gzipped and arrives in 2–17 ms). Typeset only the lessons in view (an IntersectionObserver with a placeholder
-  of the right height), and keep the last few sections' rendered lessons alive instead of tearing them down, so opening
-  one again costs nothing.
+- **Opening a section on a slow machine** (above): lessons are now typeset only near the view, which halved the click
+  to paint on the heaviest sections with the CPU throttled 4× (to 104 ms median, 256 ms worst). The rest of that frame
+  is removing the previous section's typeset lessons (`{#key app.viewingId}` in `App.svelte` tears the page down).
+  Keeping the last few sections' pages alive, hidden, instead of tearing them down would remove it and make opening one
+  again free; not done yet. At normal CPU speed every open is under the target.
 - **Old formats 1–6** are refused with a message (`UPGRADES` in `convert.ts` is where each step goes); lane D ports
   `throughline/migrations.py` as in-memory steps and adds a test per fixture.
 - **Conversion on open of a library** is not wired: `serve` converts the folders it is given. Lane D owns the library,

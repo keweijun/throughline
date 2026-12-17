@@ -3,6 +3,7 @@
 // answers them with its own implementations.
 
 import type { ModelAccess } from '../model/runner';
+import type { Studio } from '../studio/studio';
 
 /** Who is asking. */
 export interface Identity {
@@ -48,5 +49,11 @@ export interface Seams {
   courses: Courses;
   /** How the model is reached: for one person in one course. */
   models(who: Identity, course: CourseEntry): ModelAccess;
+  /** How Studio's agent is reached, the model seam's other half: lessons send a prompt and read a reply (`models`),
+   * Studio works on course folders with tools over chats the learner returns to. Locally one Studio over Codex's App
+   * Server (core/studio/codex-agent.ts) serves the learner's library; a host with many accounts gives each account
+   * its own Studio built over its own StudioAgent (core/studio/agent.ts) and StudioHost, say Codex in a sandbox, or
+   * none (null: Studio shows as unavailable), and the routes stay the same. */
+  studio?(who: Identity): Studio | null;
   offers: Offers;
 }

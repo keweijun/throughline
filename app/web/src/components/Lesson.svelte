@@ -2,6 +2,7 @@
   import { locale, t, diagnostic } from '../lib/i18n.svelte';
   import { onMount } from 'svelte';
   import { typesetTurn, course as app, type Turn } from '../lib/course.svelte';
+  import { whenNear } from '../lib/inview';
   import { markdown } from '../lib/markdown';
   import { fold } from '../lib/motion';
   import { scrollStage, stageHeight, stageOffset, stageScroll } from '../lib/stage';
@@ -14,14 +15,19 @@
   // with their lanes.
   let { turn }: { turn: Turn } = $props();
 
-  // A text already here (a section opened again) is typeset after the page's first frame, one lesson per frame, so
-  // opening stays quick.
+  // A lesson is typeset once it comes within about a screen of the view, after the page's first frame and one lesson
+  // per frame, so opening a section costs what is on screen rather than every lesson it holds. Until then it keeps the
+  // height its text will take, so typesetting it does not move what the learner is reading.
+  let element: HTMLElement;
   let painted = $state(false);
-  onMount(() => void typesetTurn().then(() => (painted = true)));
-  const text = $derived(painted ? app.texts.get(turn.id) : undefined);
+  onMount(() => whenNear(element, () => void typesetTurn().then(() => (painted = true))));
+  const stored = $derived(app.texts.get(turn.id));
+  const text = $derived(painted ? stored : undefined);
   $effect(() => {
     if (painted && text === undefined) app.ensureText(turn.id);
   });
+  // About 70 characters to a line of the reading measure, each line 1.72 of the reading size.
+  const reserved = $derived(!painted && stored ? `calc(${Math.ceil(stored.length / 70)} * 1.72 * var(--reading))` : undefined);
   const lessons = $derived(app.lessons(turn.section_id));
   // A stepped lesson (ADR 0009) counts once among the section's lessons, however many steps it has.
   const step = $derived(app.stepOf(turn.id));
@@ -73,6 +79,7 @@
 </script>
 
 <section
+  bind:this={element}
   class="lesson"
   class:step={!!step}
   id="turn-{turn.id}"
@@ -109,7 +116,7 @@
   {:else if turn.status === 'running'}
     <p class="waiting">{t("The teacher is reading the goal and sources. Text appears here as it is written.")}</p>
   {:else if text === undefined}
-    <p class="waiting opening-line" aria-busy="true"></p>
+    <p class="waiting opening-line" aria-busy="true" style:min-height={reserved}></p>
   {/if}
 
   {#if check && step && entry}
@@ -253,6 +260,13 @@
   /* The first words fade in where the waiting line was rather than replacing it at once. */
   .lesson-body {
     animation: enter-fade var(--settle) var(--ease-out);
+  }
+
+  /* A long step's blocks below the view are laid out and painted only as they come near it, so typesetting a step
+     costs about a screen of text on a slow machine. Each keeps its last size once drawn, so scrolling back is steady. */
+  .lesson-body > :global(*) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 3lh;
   }
 
 </style>

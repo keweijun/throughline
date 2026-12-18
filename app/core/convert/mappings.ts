@@ -2,6 +2,7 @@
 // convert.ts writes every document through `write` and verifies every one through `read`, which must give back the
 // original JSON.
 
+import { exerciseColumns } from '../course/exercises';
 import { createHash } from 'node:crypto';
 import { deflateSync, inflateSync } from 'node:zlib';
 import type { Db, Value } from '../platform/db';
@@ -564,13 +565,12 @@ const practiceTasks: Mapping = {
     const history = Array.isArray(doc.history) ? doc.history : null;
     const inline = history ? [] : ['history'];
     const { columns, data } = split(doc, EXERCISE, { derived: { id: key }, inline });
-    // part_count and attempt_count are first approximations for the page's lists; lane A replaces them with ports of
-    // practice.part_count and the assessment rules, and the converter's tests compare them with Python's.
+    // The page lists exercises by these derived columns (core/course/exercises.ts, compared with Python's rules in
+    // tests/practice.test.ts); they are never read back into the record.
     w.insert('exercises', {
       ...columns,
       id: key,
-      part_count: Math.max(Array.isArray(doc.parts) ? doc.parts.length : 1, 1),
-      attempt_count: (history ?? []).filter((h) => isDoc(h) && h.action === 'assess').length,
+      ...exerciseColumns(doc),
       updated_at: (columns.created_at as number | null) ?? 0,
       data,
     });

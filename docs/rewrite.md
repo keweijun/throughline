@@ -102,9 +102,8 @@ Both are async only for PDFium; nothing awaits inside the transaction.
 **The command.** `throughline --workspace <folder> | --course <name> [--request <file>]` is `bun local/cli.ts ...` in a
 checkout (the compiled binary later). Output is Python's: `{"ok": true, "result": ...}` /
 `{"ok": false, "error": {code, message}}`, ASCII-escaped with `", "` and `": "` separators, exit 1 on error,
-`internal_error` for a bug. `core/ops/lesson-skeleton.ts` registers what the skeleton ported (`stream.*`, `lesson.*`,
-`mainline.enter`, `session.resume`, `interaction.record`, `curriculum.context`, `deferred.list`); lane A moves those
-into its own modules. `tests/operations.test.ts` checks the entry point, the stub rules, and which of the 50 promised
+`internal_error` for a bug. The skeleton's lesson operations now live in lane A's `teaching.ts`, `streaming.ts` and
+`lessons.ts` (`curriculum.context` in lane B's `curriculum.ts`). `tests/operations.test.ts` checks the entry point, the stub rules, and which of the 50 promised
 operations (`tests/test_stable_operations.py`) are registered.
 
 ## Per-user files and settings (lane D)

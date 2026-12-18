@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { host } from '../lib/host.svelte';
   import { ArrowUpRight, Check } from 'lucide';
   import Icon from './Icon.svelte';
   import type { Snippet } from 'svelte';
@@ -50,6 +51,7 @@
 
   async function follow(event: MouseEvent) {
     onfollow?.();
+    host.events.track?.('handoff', { via: 'link', origin: origin?.text ?? null });
     if (!inStudio) return void copy();
     event.preventDefault();
     studio.setScope('course');

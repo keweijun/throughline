@@ -412,6 +412,7 @@ class Course {
 
   /** The learner opened a suggested course change in Studio or dismissed it; either way it is no longer shown. */
   resolveChange(id: string, status: 'opened' | 'dismissed') {
+    host.events.track?.('suggestion', { change: id, action: status });
     const edit = new Edit(live);
     edit.update('course_changes', live.get('course_changes', id), { status });
     return this.#act(`/course-changes/${encodeURIComponent(id)}`, { status }, edit, 'PUT');

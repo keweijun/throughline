@@ -347,3 +347,18 @@ describe('Studio uploads and inputs', () => {
     expect(messageInput(' ', [], [], [], ['/a.png'])).toEqual([{ type: 'localImage', path: '/a.png' }]);
   });
 });
+
+describe('Studio for a reader', () => {
+  test('a course offered read-only lists its chats but takes no message, rename or archive', async () => {
+    const h = await harness();
+    await h.send('Hello');
+    const offers = (h.server as unknown as { seams: { offers: { offer: () => Promise<unknown> } } }).seams.offers;
+    offers.offer = async () => ({ library: false, learn: false });
+    expect((await h.get('/api/studio')).threads.length).toBe(1);
+    const refused = await h.post('/api/studio/messages', { text: 'Again' });
+    expect(refused.status).toBe(409);
+    expect(((await refused.json()) as Doc).error.code).toBe('read_only');
+    const thread = (await h.get('/api/studio')).threads[0].id;
+    expect(((await (await h.post(`/api/studio/threads/${thread}`, { name: 'x' }, 'PUT')).json()) as Doc).error.code).toBe('read_only');
+  });
+});

@@ -94,6 +94,55 @@ export const REWRITES: SpecRewrite[] = [
       "  courseOperation(path.join(library.root, 'quantum-v1'), { op: 'cover.save', name: 'QM', pattern: 'orbits' });",
     ].join('\n'),
   },
+  {
+    spec: 'library.spec.ts',
+    reason: 'The update dot on Settings opens About in both the library and a course.',
+    find: "await page.getByRole('button', { name: 'Update available' }).click();",
+    replace: "await page.locator('#open-settings:has(.dot)').click();",
+  },
+  {
+    spec: 'library.spec.ts',
+    reason: 'The gear shows installation progress as a ring and describes the percentage.',
+    find: `  await expect(page.getByRole('button', { name: /Updating · \\d+%/ })).toBeVisible();`,
+    replace: `  await expect(page.locator('#open-settings .progress')).toBeVisible();
+  await expect(page.locator('#open-settings')).toHaveAccessibleDescription(/Updating · \\d+%/);`,
+  },
+  {
+    spec: 'library.spec.ts',
+    reason: 'The update notice stays on Settings when entering a course. The marked gear opens About directly.',
+    find: `  const pill = page.getByRole('button', { name: 'Update available' });
+  // The library marks Settings only; a course shows the pill beside its places.
+  await expect(page.locator('#open-settings .dot')).toBeVisible();
+  await expect(pill).toHaveCount(0);
+  await page.locator('.courses > li').filter({ hasText: 'Linear Algebra' }).getByRole('heading').getByRole('button').click();
+  await expect(pill).toBeVisible();
+  await expect(pill).toHaveAttribute('title', 'Version 0.6.0 is available. Open About to update.');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Settings opened the usual way marks About without switching to it.
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await expect(dialog.getByRole('button', { name: 'About Update' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'About Update' })).not.toHaveAttribute('aria-current', 'page');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+
+  await pill.click();`,
+    replace: `  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  await expect(settings.locator('.dot')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Update available' })).toHaveCount(0);
+  await page.locator('.courses > li').filter({ hasText: 'Linear Algebra' }).getByRole('heading').getByRole('button').click();
+  await expect(settings.locator('.dot')).toBeVisible();
+  await expect(settings).toHaveAccessibleDescription('Version 0.6.0 is available. Open About to update.');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await settings.click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });`,
+  },
+  {
+    spec: 'library.spec.ts',
+    reason: 'Name the launch check after the current indicator.',
+    find: 'a newer version found at launch marks Settings, and in a course shows a small Update available pill that opens About',
+    replace: 'a newer version marks Settings in the library and the course and opens About on click',
+  },
   // The local course switcher is the only course list outside the library (ADR 0017).
   ...['chapters', 'drafts', 'library-care', 'library', 'navigation', 'studio'].flatMap((name) => {
     const spec = name + '.spec.ts';
@@ -122,8 +171,8 @@ export const REWRITES: SpecRewrite[] = [
   await rail.getByRole('button', { name: 'Collapse the sidebar' }).click();`,
     replace: `  const search = page.locator('#panel-rail').getByRole('button', { name: 'Search this course' });
   await expect(page.locator('#app-sidebar')).toHaveCount(0);
-  await expect(page.locator('.topbar #open-help')).toBeVisible();
-  await expect(page.locator('.topbar #open-settings')).toBeVisible();
+  await expect(page.locator('#panel-rail #open-help')).toBeVisible();
+  await expect(page.locator('#panel-rail #open-settings')).toBeVisible();
   await page.locator('#switch-course').click();
   await expect(page.getByRole('searchbox', { name: 'Find a course' })).toBeFocused();
   await expect(page.locator('#course-picker')).toHaveCSS('animation-name', 'none');

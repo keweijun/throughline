@@ -24,6 +24,7 @@ import { OPERATIONS as review } from './review';
 import { OPERATIONS as drills } from './drills';
 import { OPERATIONS as sheets } from './sheets';
 import { OPERATIONS as mistakes } from './mistakes';
+import { OPERATIONS as practice } from './practice';
 import { STUBS } from './stubs';
 
 register(core);
@@ -49,6 +50,7 @@ register(review);
 register(drills);
 register(sheets);
 register(mistakes);
+register(practice);
 
 // Stand-ins for operations no lane has ported yet; a real registration above replaces each one. Keep this last.
 stub(STUBS);

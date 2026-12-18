@@ -476,10 +476,47 @@ fails only because a model left LaTeX backslashes unescaped (`\alpha`, `\sum`) i
 starts no valid JSON escape doubled. Python dropped such a block (a step's plan, a check, a memory note, exercises). JSON
 Python reads is read exactly as Python reads it (`tests/reply.test.ts` compares both).
 
-**Operations so far**: `memory`, `key-points`, `annotations`, `preferences`, `widgets` (`core/ops/`), with the shared
-memory logic in `core/course/memory.ts` and Python string semantics (`casefold`, `strip`, `split`, `==` of JSON values)
-in `core/course/pystr.ts`. `tests/memory.test.ts` and `tests/notes.test.ts` run the same requests through both apps from
-fixture courses 1–7 and compare results and key order. Course changes and hand-offs are lane B's modules.
+**Operations so far**: every module of lane A is registered: `teaching`, `streaming`, `lessons` (these replaced the
+skeleton's `lesson-skeleton.ts`), `branches`, `practice`, `evidence`, `review`, `drills`, `sheets`, `mistakes`,
+`preparation`, `memory`, `key-points`, `annotations`, `preferences`, `widgets` (`core/ops/`), with the shared memory
+logic in `core/course/memory.ts` and Python string semantics (`casefold`, `strip`, `split`, `==` of JSON values) in
+`core/course/pystr.ts`. Each has a test that runs the same requests through both apps from fixture course 7 and reads
+its namespaces on fixtures 1–7 (`tests/{memory,notes,teaching,branches,practice,evidence,review,preparation}.test.ts`).
+Course changes and hand-offs are lane B's modules. `deferred.list` answers `{deferred_explanations}` as Python does (the
+skeleton answered `{items}`).
+
+**Exercise outcome columns**: `core/course/exercises.ts` ports `practice.part_count`, `practice.part_statuses` and
+`review.outcome`; the converter's mapping stores them on the live `exercises` row (`part_count`, `part_statuses`,
+`attempt_count`, `outcome`), so the page shows parts correct and solved / needs another try without bodies.
+`tests/exercises.test.ts` compares them with Python's on every task of fixtures 1–7 and on made-up cases.
+
+**The turn engine beyond lessons** (`core/teach/learning.ts`, `features.ts`). The `Teacher` keeps the turn lifecycle and
+the lesson flow (Navigation); it constructs `teacher.learning`, which holds the host's other features: side questions
+(`ask`, `reply`, `choose`, `returnToMainline`), practice (`generate`, `replace`, `act`, `stopPractice`, crash
+reconciliation in `practiceState`), drills, review answers and warm-ups, memory requests and section-end consolidation,
+key points from a lesson's last step and the idle key points and chapter sheet jobs, course changes, preparation
+(`schedule`, retried explicitly), `setPreferences`, moving on (`enter` consolidates the section left, `nextSection`,
+`skipChapter`), and the crash recovery of questions and memory. The Teacher calls into it through four hooks, in the
+Python host's feature order: `beforeStart` (pauses background work, reconciles preparation), `afterComplete` (every
+feature's `on_complete` after navigation's, each guarded so one failing hook leaves the others to run), `extraImages`
+(a side question's or answer's attached images) and `fast` (a drill's turns and its assessments on the small model).
+`teacher.resume` is `host.resume_turn`. The background loop (`learning.start()`, started by the server with lane B's
+build loop) prepares the next section and writes missing key points while the learner's own work is idle; any turn
+ending wakes it (`teacher.whenIdle`). Features call operations by name through `runOp`, each in its own transaction, as
+Python's features call `self.operation`.
+
+`buildPrompt` (`core/teach/prompts.ts`) dispatches every channel as `host.build_prompt` did. `tests/turns.test.ts`
+runs four scenarios through `scripts/python-turns.py` and the port with the same canned replies
+(`tests/fixtures/turn-replies.json`) and compares every prompt byte for byte, times and uuids aside: a side question
+with its decision and a follow-up; exercises generated, an answer assessed by part, a hint and a question about an
+exercise; a memory request, preparation of the next section, leaving a section (consolidation), the idle key points
+and chapter sheet jobs; a drill and More questions. One real Codex side question (`scripts/real-question.ts`,
+gpt-6.1-sol priority, on a copy of the real course): first words after 5.7 s, the reply complete in 13.5 s, its
+decision (short, local) recorded.
+
+**Routes** (`core/server/learning.ts`): Python's endpoints under `/api/courses/:course`: questions, annotations, memory,
+practice, drills, review answers and warm-ups, sheets, preferences, `sections/next`, `turns/:id/resume`,
+`preparation/retry`; `sections/:id/enter` now goes through `learning.enter`. An action's JSON body may be empty.
 
 **The clock**: `now()` (`core/course/operations.ts`) is `time.time()` to the microsecond and never repeats. With
 `Date.now()`, records written within one millisecond tied on `created_at`, and lists Python sorts by time came out in
@@ -599,10 +636,8 @@ gzipped), built in 9 ms; clicks (5 runs, fake model), event median / max: open a
   again free; not done yet. At normal CPU speed every open is under the target.
 - **Conversion on open of a library** is not wired: `serve` converts the folders it is given. Lane D owns the library,
   its listing and the conversion progress on the library card.
-- **The turn engine covers lessons only**: mainline turns and prepared steps, their completion hooks for the step plan,
-  check, memory note and course change. Key points from the last step, side questions, practice, drills, preparation
-  (background), memory consolidation, chapter builds, recaps and regenerating a paused turn are lane A's or B's;
-  `buildPrompt` refuses other channels. Source images sent with a first lesson are done (see "Sources and the reader").
+- **The turn engine** serves every channel (see "Learning (lane A)"); chapter builds are lane B's channel handler.
+  Recaps stay readable and are refused for regeneration (`recap_retired`), as in Python.
 - **`Records` reads whole small tables** for some lookups (`all('memory')`, `list('web_branches')`); fine at this size,
   worth plain queries when a lane touches them.
 - **Streaming text is persisted every 250 ms** as `stream.events` batches, each one change of the turn row; a crash

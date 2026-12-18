@@ -26,6 +26,7 @@ import { sectionBodies, turnBody } from './bodies';
 import { sourceRoutes } from './sources';
 import { studioRoutes } from '../studio/routes';
 import { courseRoutes } from '../studio/course-routes';
+import { learningRoutes } from './learning';
 import { ChapterBuilds } from '../studio/builds';
 import { StudioError } from '../studio/studio';
 import '../ops/modules';
@@ -105,12 +106,13 @@ export class CourseServer {
       const open = c.get('open');
       const offer = await seams.offers.offer(c.get('who'), open.entry);
       if (!offer.learn) throw new OperationError('read_only', 'This course is read-only for you');
-      const body: Record<string, unknown> = c.req.header('content-type')?.includes('json') ? await c.req.json() : {};
+      const text = c.req.header('content-type')?.includes('json') ? await c.req.text() : '';
+      const body: Record<string, unknown> = text.trim() ? JSON.parse(text) : {};
       const result = slim(await action(open, body));
       return c.json({ result, seq: open.course.seq });
     };
 
-    app.post('/api/courses/:course/sections/:id/enter', (c) => act(c, ({ teacher }, body) => teacher.enterSection(c.req.param('id')!, String(body.request_id ?? crypto.randomUUID()))));
+    app.post('/api/courses/:course/sections/:id/enter', (c) => act(c, ({ teacher }, body) => teacher.learning.enter(c.req.param('id')!, String(body.request_id ?? crypto.randomUUID()))));
     app.post('/api/courses/:course/lessons', (c) => act(c, ({ teacher }, body) => teacher.startLesson(body as { id?: string; prompt?: string; kind?: string })));
     app.post('/api/courses/:course/lessons/:id/steps', (c) => act(c, ({ teacher }, body) => teacher.continueLesson(c.req.param('id')!, body as { id?: string })));
     app.post('/api/courses/:course/lessons/:id/steps/:turn/check', (c) =>
@@ -123,6 +125,7 @@ export class CourseServer {
 
     sourceRoutes(app);
     courseRoutes(app, act);
+    learningRoutes(app, act);
     studioRoutes(app as never, seams, {
       open: async (who, key) => {
         const entry = await seams.courses.find(who, key);
@@ -156,6 +159,8 @@ export class CourseServer {
     if (!(await this.seams.offers.offer(who, open.entry)).learn) return;
     open.backgroundStarted = true;
     open.builds.start();
+    // Preparation of the next section and missing key points, while the learner's own work is idle (lane A).
+    open.teacher.learning.start();
   }
 
   private events(c: Context<Env>) {

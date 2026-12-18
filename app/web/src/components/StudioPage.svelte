@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { host } from '../lib/host.svelte';
   import { t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
   import { live } from '../lib/live.svelte';
@@ -55,7 +56,7 @@
         {/if}
         <h1 id="course-title" class="visually-hidden">{app.title}</h1>
         {#if course?.goal}<p class="goal" title={course.goal}>{course.goal}</p>{/if}
-        {#if imported}
+        {#if imported && host.offer.learn}
           <div class="shared">
             <p>
               <span class="chip chip-plain">{t('Shared course')}</span>
@@ -98,7 +99,7 @@
         {/if}
       </header>
       {#if studio.available}<StudioChats />{/if}
-      <TeachingPreferences />
+      {#if host.offer.learn}<TeachingPreferences />{/if}
     </aside>
 
     {#if studio.available === false}
@@ -106,7 +107,7 @@
       <section class="away" aria-labelledby="away-title">
         <h2 id="away-title">{t('Change this course')}</h2>
         <p class="lead">{t('Add files, rebuild the route, check pages or change how the course is taught. Each request opens a Codex chat with it typed in; this page updates when Codex is done.')}</p>
-        {#if course}
+        {#if course && !host.studio.hosted}
           <div class="actions">
             <CodexLink class="btn btn-small" prompt={t('$throughline add these files to the course {course}: ', { course: course.title })}>{t('Add files in Codex')}</CodexLink>
             {#if course.needs_review}

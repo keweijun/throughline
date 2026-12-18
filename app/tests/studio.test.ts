@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join, resolve } from 'node:path';
 import { convert } from '../core/convert/convert';
 import { CourseServer } from '../core/server/server';
+import type { Offers } from '../core/server/seams';
 import { FolderCourses, localSeams, localStudio } from '../local/seams';
 import { CodexAgent } from '../core/studio/codex-agent';
 import { LIMITS, Studio, StudioError, TIMEOUTS, messageInput } from '../core/studio/studio';
@@ -23,6 +24,7 @@ class Harness {
   server!: CourseServer;
   studio!: Studio;
   key = '';
+  offers!: Offers;
 
   async open(mode: string[] = [], windows = false) {
     if (!existsSync(this.course)) {
@@ -31,7 +33,10 @@ class Harness {
     }
     this.studio = localStudio(this.library, new CodexAgent(['bun', FAKE, this.log, ...mode]), this.config);
     if (windows) (this.studio as unknown as { host: { windows: boolean } }).host.windows = true;
-    this.server = new CourseServer(localSeams(new FolderCourses([], this.library), new Scripted(), this.studio));
+    // Its own Offers, so a test that narrows what this harness offers leaves every other server as it was.
+    const seams = localSeams(new FolderCourses([], this.library), new Scripted(), this.studio);
+    this.offers = { ...seams.offers };
+    this.server = new CourseServer({ ...seams, offers: this.offers });
     this.key = ((await (await this.call('/api/session')).json()) as { courses: { key: string }[] }).courses[0].key;
     return this;
   }
@@ -345,5 +350,19 @@ describe('Studio uploads and inputs', () => {
   test('spans are counted in UTF-8 bytes and out-of-range spans dropped; an image alone has no text', () => {
     expect(messageInput('数学 $s', [{ start: 3, end: 5 }, { start: 4, end: 99 }])[0].text_elements).toEqual([{ byteRange: { start: 7, end: 9 }, placeholder: '$s' }]);
     expect(messageInput(' ', [], [], [], ['/a.png'])).toEqual([{ type: 'localImage', path: '/a.png' }]);
+  });
+});
+
+describe('Studio for a reader', () => {
+  test('a course offered read-only lists its chats but takes no message, rename or archive', async () => {
+    const h = await harness();
+    await h.send('Hello');
+    h.offers.offer = async () => ({ library: false, learn: false });
+    expect((await h.get('/api/studio')).threads.length).toBe(1);
+    const refused = await h.post('/api/studio/messages', { text: 'Again' });
+    expect(refused.status).toBe(409);
+    expect(((await refused.json()) as Doc).error.code).toBe('read_only');
+    const thread = (await h.get('/api/studio')).threads[0].id;
+    expect(((await (await h.post(`/api/studio/threads/${thread}`, { name: 'x' }, 'PUT')).json()) as Doc).error.code).toBe('read_only');
   });
 });

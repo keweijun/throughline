@@ -1,6 +1,7 @@
 // Studio's place in the page (today's store: showStudio, handOff, the notifications, menus.ts askStudio): where Studio
 // is shown, how a request reaches it from elsewhere, and what the learner hears when it finishes in another tab.
 import { t } from './i18n.svelte';
+import { host } from './host.svelte';
 import { course as app, type Handoff } from './course.svelte';
 import { drafts } from './drafts.svelte';
 import { notify } from './notify.svelte';
@@ -36,6 +37,7 @@ export async function askStudio(origin: StudioOrigin | null, prompt = '') {
  * and `thread` once Studio took the request, even when the course could not record it for the card to follow.
  */
 export async function handOff(value: Omit<Handoff, 'thread_id' | 'created_at'>, context: StudioOrigin): Promise<{ problem: string | null; thread?: string }> {
+  host.events.track?.('handoff', { via: 'card', id: value.id, place: value.place.kind });
   // A hand-off is course work: after the library's Studio, Studio may still be on the library's scope.
   studio.setScope('course');
   await studio.load();

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { host } from '../lib/host.svelte';
   import Icon from './Icon.svelte';
   import { X } from 'lucide';
   import type { Completion, CompletionContext, CompletionSource } from '@codemirror/autocomplete';
@@ -303,14 +304,14 @@
             else studio.newThread();
           }}
         >
-          <option value="">{t("New chat")}</option>
+          {#if host.offer.learn}<option value="">{t("New chat")}</option>{/if}
           <!-- A chat just begun, until the list knows it. -->
           {#if studio.threadId && !studio.thread}<option value={studio.threadId}>{studio.label(studio.threadId)}</option>{/if}
           {#each studio.threads as thread (thread.id)}
             <option value={thread.id}>{thread.running ? '● ' : ''}{studio.label(thread.id)}</option>
           {/each}
         </select>
-        <button class="btn btn-quiet btn-small" disabled={!studio.threadId} onclick={() => studio.newThread()}>{t("New chat")}</button>
+        {#if host.offer.learn}<button class="btn btn-quiet btn-small" disabled={!studio.threadId} onclick={() => studio.newThread()}>{t("New chat")}</button>{/if}
       </div>
     {/if}
   </header>
@@ -319,10 +320,13 @@
     {#if studio.available === false}
       <div class="unavailable">
         <p class="error-message">{studio.error || t("Studio could not start Codex.")}</p>
-        <CodexLink chat prompt={`$throughline ${course ? t('Open {course}', { course }) : ''}`} class="btn btn-small">{t("Open a Codex chat instead")}</CodexLink>
+        {#if !host.studio.hosted}<CodexLink chat prompt={`$throughline ${course ? t('Open {course}', { course }) : ''}`} class="btn btn-small">{t("Open a Codex chat instead")}</CodexLink>{/if}
       </div>
     {:else if studio.available === null && studio.loading && !studio.starting}
       <p class="panel-empty opening-line" aria-busy="true" role="status">{t("Starting Codex…")}</p>
+    {:else if !studio.turns.length && !host.offer.learn}
+      <!-- A reader sees the learner's chats; none means none. -->
+      {#if !studio.threadId && !studio.loading}<p class="panel-empty">{t("No Studio chats in this course yet.")}</p>{/if}
     {:else if !studio.turns.length}
       <div class="welcome">
         {#if library}
@@ -339,10 +343,12 @@
         <StudioTurn {turn} last={i === studio.turns.length - 1} />
       {/each}
     {/if}
-    {#each studio.pending as request, i (request.id)}
-      <StudioRequest {request} focus={active && i === 0} />
-    {/each}
-    {#if studio.available}<StudioSandbox />{/if}
+    {#if host.offer.learn}
+      {#each studio.pending as request, i (request.id)}
+        <StudioRequest {request} focus={active && i === 0} />
+      {/each}
+    {/if}
+    {#if studio.available && !host.studio.hosted}<StudioSandbox />{/if}
     {#if studio.error && studio.available}<p class="error error-message" role="alert">{studio.error}</p>{/if}
   </div>
 
@@ -358,7 +364,7 @@
     </span>
   {/snippet}
   {#snippet tools()}
-    <StudioControls part="access" />
+    {#if !host.studio.hosted}<StudioControls part="access" />{/if}
     {#if studio.context !== null}
       <span class="context" title={t("Share of the model's context this chat uses")}>{t("{percent}% context", { percent: Math.round(studio.context * 100) })}</span>
     {/if}
@@ -367,7 +373,7 @@
   <!-- The model beside Send, as in Codex. While Codex works, one button stands there: Stop, until something is
        written to add to what it is doing. -->
   {#snippet actions()}
-    <StudioControls part="model" />
+    {#if !host.studio.hosted}<StudioControls part="model" />{/if}
     {#if stopping}
       <button type="button" class="btn btn-small btn-round" onclick={() => void studio.stop()} aria-label={t("Stop")} title={t("Stop Codex")}>
         <span class="square" aria-hidden="true"></span>
@@ -381,7 +387,7 @@
         <button class="btn btn-primary btn-small" onclick={() => openMade(item.name)}>{t("Open {course}", { course: item.title ?? item.name })}</button>
       </div>
     {/each}
-    {#if studio.available !== false}
+    {#if studio.available !== false && host.offer.learn}
       <div class="box" bind:this={box}>
       <Composer
         id="studio-input"

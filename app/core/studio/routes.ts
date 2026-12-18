@@ -19,7 +19,7 @@ import { existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node
 import { join, resolve } from 'node:path';
 import type { Context, Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { LIBRARY, Studio, StudioError, messageInput } from './studio';
+import { LIBRARY, Studio, StudioError, messageInput, type StudioService } from './studio';
 import { openLink, sourceLocation } from './files';
 import type { CourseEntry, Identity, Seams } from '../server/seams';
 import type { Course } from '../course/course';
@@ -69,14 +69,14 @@ export interface StudioPlaces {
 
 export function studioRoutes(app: Hono<Env>, seams: Seams, places: StudioPlaces): void {
   // Each request's Studio: the one the deployment gives the person asking. Without one, Studio is unavailable.
-  const studioOf = (c: Context<Env>): Studio => {
+  const studioOf = (c: Context<Env>): StudioService => {
     const found = seams.studio?.(c.get('who'));
     if (!found) throw new StudioError('studio_unavailable', 'Studio is not available here');
     return found;
   };
 
   /** The course a request names (its folder), or LIBRARY with `scope=library`, and the person's Studio. */
-  async function scoped(c: Context<Env>): Promise<{ course: string; opened: Opened | null; studio: Studio }> {
+  async function scoped(c: Context<Env>): Promise<{ course: string; opened: Opened | null; studio: StudioService }> {
     const studio = studioOf(c);
     if (c.req.query('scope') === 'library') {
       if (!studio.library) throw new StudioError('no_library', 'This host was started for a single course');
@@ -87,6 +87,17 @@ export function studioRoutes(app: Hono<Env>, seams: Seams, places: StudioPlaces)
     if (!opened) throw new StudioError('unknown_course', 'No such course');
     return { course: resolve(opened.entry.folder), opened, studio };
   }
+
+  // A course the person may only read (a host's reader): its chats can be read, nothing can be sent, changed or answered.
+  const writable = async (c: Context<Env>, opened: Opened | null) => {
+    if (opened && !(await seams.offers.offer(c.get('who'), opened.entry)).learn) throw new StudioError('read_only', 'This course is read-only for you');
+  };
+  for (const path of ['/api/studio/messages', '/api/studio/threads/*', '/api/studio/files', '/api/studio/files/open', '/api/images'])
+    app.on(['POST', 'PUT', 'DELETE'], path, async (c, next) => {
+      const key = c.req.query('course');
+      await writable(c, key ? await places.open(c.get('who'), key) : null);
+      await next();
+    });
 
   const json = async (c: Context<Env>) => (c.req.header('content-type')?.includes('json') ? ((await c.req.json()) as Doc) : {});
 

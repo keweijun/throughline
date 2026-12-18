@@ -2,21 +2,19 @@
   import { locale, t } from '../lib/i18n.svelte';
   import { reader, type Ref, type SourceView } from '../lib/reader.svelte';
   import { markdown, mathSpans } from '../lib/markdown';
-  import { pop } from '../lib/motion';
   import type { MessageKey } from '../lib/i18n.svelte';
+  import HoverCard, { HoverTimer } from './HoverCard.svelte';
 
+  /** A citation's page, shown when the learner points at the citation: the source, the page, an excerpt and whether
+   * the page was checked against the original. Clicking the citation opens the reader. */
   const verification = (value: string | undefined): { label: MessageKey; tone: string } =>
     value === 'verified' ? { label: 'Checked', tone: 'good' } : { label: 'Not checked yet', tone: 'caution' };
 
   let view = $state<SourceView | null>(null);
   let failed = $state(false);
-  let left = $state(0);
-  let top = $state(0);
-  let above = $state(false);
+  let rect = $state<DOMRect | null>(null);
   let anchor: HTMLElement | null = null;
-  let showTimer: ReturnType<typeof setTimeout> | undefined;
-  let hideTimer: ReturnType<typeof setTimeout> | undefined;
-  let open = $state(false);
+  const timer = new HoverTimer(() => (rect = null));
 
   const v = $derived(verification(view?.verification));
   const excerpt = $derived.by(() => {
@@ -30,36 +28,25 @@
     return text.slice(0, 320).replace(/\s\S*$/, '') + '…';
   });
 
-  function citation(target: EventTarget | null) {
-    return target instanceof Element ? target.closest<HTMLElement>('.citation[data-ref]') : null;
-  }
+  const citation = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('.citation[data-ref]') : null);
 
   function enter(event: Event) {
     const button = citation(event.target);
-    if (!button) return;
-    clearTimeout(hideTimer);
-    clearTimeout(showTimer);
-    showTimer = setTimeout(() => show(button), event.type === 'focusin' ? 0 : 280);
+    if (button) timer.enter(!!rect, () => void show(button), event.type === 'focusin');
   }
 
   function leave(event: Event) {
-    if (!citation(event.target) && !(event.target as Element)?.closest?.('.peek')) return;
-    clearTimeout(showTimer);
-    hideTimer = setTimeout(() => (open = false), 180);
+    if (citation(event.target)) timer.leave();
   }
 
   async function show(button: HTMLElement) {
+    if (anchor === button && rect) return;
     anchor = button;
-    const ref = JSON.parse(button.dataset.ref!) as Ref;
-    const rect = button.getBoundingClientRect();
-    above = rect.bottom + 220 > window.innerHeight;
-    left = Math.max(12, Math.min(rect.left - 20, window.innerWidth - 352));
-    top = above ? rect.top - 10 : rect.bottom + 10;
+    rect = button.getBoundingClientRect();
     view = null;
     failed = false;
-    open = true;
     try {
-      const result = await reader.sourceView(ref);
+      const result = await reader.sourceView(JSON.parse(button.dataset.ref!) as Ref);
       if (anchor === button) view = result;
     } catch {
       if (anchor === button) failed = true;
@@ -67,100 +54,46 @@
   }
 </script>
 
-<svelte:document
-  onpointerover={enter}
-  onpointerout={leave}
-  onfocusin={enter}
-  onfocusout={leave}
-  onkeydown={(e) => e.key === 'Escape' && (open = false)}
-/>
-<svelte:window onscrollcapture={() => (open = false)} />
+<svelte:document onpointerover={enter} onpointerout={leave} onfocusin={enter} onfocusout={leave} onkeydown={(e) => e.key === 'Escape' && timer.close()} />
+<svelte:window onscrollcapture={() => timer.close()} />
 
-{#if open}
-  <div
-    class="peek popover"
-    class:above
-    transition:pop={{ from: above ? 'above' : 'below' }}
-    style:left="{left}px"
-    style:top="{top}px"
-    role="tooltip"
-    onpointerenter={() => clearTimeout(hideTimer)}
-  >
+{#if rect}
+  <HoverCard anchor={rect} size="wide">
     {#if failed}
-      <p class="muted">{t("This source location could not be loaded.")}</p>
+      <p class="hc-muted">{t("This source location could not be loaded.")}</p>
     {:else if !view}
-      <p class="muted">{t("Looking up the source…")}</p>
+      <p class="hc-muted">{t("Looking up the source…")}</p>
     {:else}
-      <p class="head">
-        <span class="title">{view.title}</span>
+      <p class="hc-eyebrow head">
+        <span class="hc-title title">{view.title}</span>
         <span class="where">{view.locator?.page ? t('p. {page}', { page: view.locator.page }) : t('line {line}', { line: view.locator?.line ?? '' })}</span>
       </p>
-      {#if excerpt}<blockquote class="prose" use:markdown={{ passage: false, language: locale.language, text: excerpt }}></blockquote>{:else}<p class="muted">{t("No text was extracted at this location.")}</p>{/if}
-      <p class="foot">
+      {#if excerpt}<blockquote class="hc-quote prose" use:markdown={{ passage: false, language: locale.language, text: excerpt }}></blockquote>{:else}<p class="hc-muted">{t("No text was extracted at this location.")}</p>{/if}
+      <p class="hc-foot foot">
         <span class="chip chip-{v.tone}">{t(v.label)}</span>
-        <span class="muted">{t("Click to open in the reader")}</span>
+        <span>{t("Click to open in the reader")}</span>
       </p>
     {/if}
-  </div>
+  </HoverCard>
 {/if}
 
 <style>
-  .peek {
-    position: fixed;
-    z-index: 60;
-    display: grid;
-    /* A track sized by its content would widen to fit the unwrapped title and push everything past the card. */
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
-    width: min(21rem, calc(100vw - 24px));
-    padding: 0.8rem 0.9rem;
-    font-size: var(--step--1);
-  }
-
-  .peek.above {
-    transform: translateY(-100%);
-  }
-
   .head {
-    display: flex;
     justify-content: space-between;
+    flex-wrap: nowrap;
     gap: 0.75rem;
   }
 
   .title {
     min-width: 0;
-    font-weight: 600;
-    color: var(--ink);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-size: var(--step--1);
   }
 
   .where {
     flex: none;
-    color: var(--pencil);
     font-variant-numeric: tabular-nums;
-  }
-
-  blockquote {
-    margin: 0;
-    padding-left: 0.7rem;
-    border-left: 3px solid var(--marker);
-    font-family: var(--serif);
-    font-size: var(--step-0);
-    line-height: 1.55;
-    color: var(--ink);
-  }
-
-  .foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .muted {
-    color: var(--pencil);
   }
 </style>

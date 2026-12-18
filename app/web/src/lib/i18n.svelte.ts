@@ -642,6 +642,7 @@ const messages = {
   "Unarchive": "取消归档",
   "Undo": "撤销",
   "Update": "更新",
+  "Update failed": "更新失败",
   "Update available": "有可用更新",
   "Update https://github.com/keweijun/throughline": "更新 https://github.com/keweijun/throughline",
   "Update in Codex": "在 Codex 中更新",

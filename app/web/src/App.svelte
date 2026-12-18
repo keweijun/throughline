@@ -274,6 +274,7 @@
   $effect(() => {
     document.documentElement.lang = locale.language;
   });
+  const localTools = $derived(host.offer.library && !withSidebar && !app.signedOut);
   const studyingNow = $derived(live.loaded && !app.libraryOpen);
   const pageTitle = $derived(studyingNow && app.title ? `${app.title} · ${t('Throughline')}` : t('Throughline'));
   $effect(() => {
@@ -369,7 +370,7 @@
 <div class="shell" class:withSidebar>
 {#if withSidebar}<AppSidebar bind:this={sidebar} bind:expanded />{/if}
 <div class="main-col" style:--panel="{reader.panelWidth}px">
-<TopBar local={host.offer.library && !withSidebar} />
+<TopBar local={localTools} />
 
 <!-- The stage scrolls on its own. -->
 <div class="workspace">
@@ -414,9 +415,9 @@
   {/if}
 </div>
 </div>
-{#if studyingNow}
-  <SidePanel />
-  <PanelRail />
+{#if studyingNow}<SidePanel />{/if}
+{#if studyingNow || localTools}
+  <PanelRail studying={studyingNow} local={localTools} />
 {/if}
 </div>
 </div>

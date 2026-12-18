@@ -44,3 +44,41 @@ test('a compact Review shows the sheet scope and folds the list after navigation
   await expect(ways).toHaveAttribute('aria-expanded', 'false');
   await expect(ways).toBeFocused();
 });
+
+test('the right rail keeps Help and Settings at the bottom when leaving a course', async ({ page, course }) => {
+  await course('navigation_browser_fixture');
+  const gear = page.locator('#open-settings');
+  const help = page.locator('#open-help');
+  const rail = page.locator('#panel-rail');
+  await expect(rail.getByRole('button')).toHaveCount(6);
+  const size = await page.locator('#open-study').evaluate((el) => getComputedStyle(el).fontSize);
+  await expect(page.locator('#switch-course')).toHaveCSS('font-size', size);
+  const bottom = await gear.boundingBox();
+  expect(bottom!.y).toBeGreaterThan(page.viewportSize()!.height - 80);
+  expect((await help.boundingBox())!.y).toBeLessThan(bottom!.y);
+  for (const tool of await rail.getByRole('button').all()) {
+    await expect(tool).toHaveCSS('width', '44px');
+    await expect(tool).toHaveCSS('height', '44px');
+    await expect(tool.locator('svg.lucide')).toHaveAttribute('width', '20');
+  }
+  await page.locator('#switch-course').click();
+  await page.locator('#open-courses').click();
+  await expect(rail.getByRole('button')).toHaveCount(2);
+  await expect(help).toBeVisible();
+  expect(await gear.boundingBox()).toEqual(bottom);
+});
+
+test('a failed install takes precedence over an available update on the Settings gear', async ({ page, course }) => {
+  await page.route('**/api/health', (route) => route.fulfill({ json: { pid: 1 } }));
+  await page.route('**/api/update', (route) => route.fulfill({ json: { available: true, latest: '1.0.1' } }));
+  await page.route('**/api/update/install', (route) => route.fulfill({
+    json: { update: { state: 'failed', to: '1.0.1' } },
+  }));
+  await course('library_browser_fixture');
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  await expect(settings).toHaveAccessibleDescription('Update failed');
+  await expect(settings.locator('.warning')).toBeVisible();
+  await expect(settings.locator('.progress, .dot')).toHaveCount(0);
+  await settings.click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Try again' })).toBeVisible();
+});

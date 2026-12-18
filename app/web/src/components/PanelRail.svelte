@@ -41,7 +41,7 @@
 </script>
 
 <!-- At the window's right edge, beside the panel it opens, as an editor keeps its views: icons, named by their tooltips. -->
-<nav id="panel-rail" class="rail" class:library={!studying} class:corner={!studying && (course.libraryOpen || !!course.openError)} aria-label={local ? t('Throughline') : t('Questions and sources')}>
+<nav id="panel-rail" class="rail" class:library={!studying} aria-label={local ? t('Throughline') : t('Questions and sources')}>
   {#if studying}
     {#each views as view (view.tab)}
       <button
@@ -114,34 +114,22 @@
     background: var(--sheet);
   }
 
-  /* In the library there is no panel to open: Help and Settings sit in the window's top-right corner, level with the
-     top bar, as most apps keep them. While a course loads they stay where the course will show them. */
   .rail.library {
     background: transparent;
     border-color: transparent;
   }
 
-  .rail.corner {
+  /* Help and Settings stay in the window's top-right corner, level with the top bar, in a course and in the library
+     alike, as most apps keep them; the rail below holds only what opens beside the reading. */
+  .utilities {
     position: fixed;
     top: 0;
     right: 0;
-    width: auto;
     height: var(--topbar);
-    flex-direction: row;
+    display: flex;
     align-items: center;
-    padding: 0 0.75rem;
-  }
-
-  .rail.corner .utilities {
-    grid-auto-flow: column;
     gap: 0.25rem;
-    margin-top: 0;
-  }
-
-  .utilities {
-    display: grid;
-    gap: inherit;
-    margin-top: auto;
+    padding: 0 0.75rem;
   }
 
   .dot, .warning {

@@ -54,8 +54,9 @@
 </script>
 
 <section class="source-view" aria-busy={reader.sourceLoading}>
-  {#if listed}
-    <SourceList />
+  <!-- Keep the filter, order and folded groups when the learner returns from a document. -->
+  {#if !inPage}
+    <SourceList hidden={!listed} />
   {/if}
   <!-- The open document stays mounted behind the list, so returning keeps its page and zoom. -->
   <div class="reading" hidden={listed}>

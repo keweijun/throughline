@@ -14,6 +14,7 @@ import '../core/ops/modules';
 import { OperationError } from '../core/course/records';
 import { writeGuard } from './library/moving';
 import { coursePath, defaultRoot } from './library/paths';
+import { cleanupOldExecutable } from './updates';
 import { VERSION } from './version';
 
 export const COMMANDS = ['setup', 'open', 'stop', 'courses', 'doctor', 'export', 'import'];
@@ -114,6 +115,7 @@ export async function main(argv: string[], io: Output = processOutput): Promise<
 
 /** The `throughline` program: on its own it opens the app, as the launcher does. */
 export async function throughline(argv = process.argv.slice(2)): Promise<number> {
+  cleanupOldExecutable();
   return main(argv.length ? argv : ['open']);
 }
 

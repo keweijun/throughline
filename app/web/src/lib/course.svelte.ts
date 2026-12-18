@@ -14,10 +14,13 @@
 //   (the copy is as before) and shows the message in the error toast.
 import { tick } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
+import { api, ApiError, signIn } from './api';
 import { live, Edit, type Row } from './live.svelte';
 import { locale, t, type Language } from './i18n.svelte';
 import type { Ref } from './reader.svelte';
+import { reader } from './reader.svelte';
 import { scrollStage } from './stage';
+import type { Library, Settings, UpdateCheck, UpdateInstall, UpdateProgress } from './types';
 
 export type TurnStatus = 'running' | 'completed' | 'paused' | 'interrupted' | 'failed';
 export type Section = {
@@ -112,27 +115,77 @@ export function typesetTurn(): Promise<void> {
 }
 const byKey = <T>(rows: Iterable<Row>) => [...rows] as unknown as T[];
 
-class ApiError extends Error {}
+/** Each course owns its language; the last one used also labels the library before a course opens. */
+export function rememberLanguage(language?: Language): Language | null {
+  try {
+    if (language) localStorage.setItem('language', language);
+    const stored = localStorage.getItem('language');
+    return stored === 'en' || stored === 'zh-CN' ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+// Setup opens the library with the language the learner installed in (`?language=zh-CN`): it labels the library and
+// is picked in the first-run series. The address is cleaned so a reload does not set it again.
+(function takeLanguageFromAddress() {
+  try {
+    const url = new URL(location.href);
+    const given = url.searchParams.get('language');
+    if (given === null) return;
+    if (given === 'en' || given === 'zh-CN') rememberLanguage(given);
+    url.searchParams.delete('language');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  } catch {
+    // Without storage or history the library starts in English, and the first-run series asks.
+  }
+})();
+
+/** The version an update installed, kept across the reload that shows it, and read once. */
+function takeUpdated(): string | null {
+  try {
+    const version = sessionStorage.getItem('updated-to');
+    sessionStorage.removeItem('updated-to');
+    return version;
+  } catch {
+    return null;
+  }
+}
+
+const UPDATE_STEPS = { starting: [3, 22, 20], installing: [25, 92, 50], restarting: [95, 98, 5], done: [100, 100, 1] } as const;
+const UPDATE_WAIT = 22 * 60_000;
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function request<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(path, {
-      method,
-      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch {
-    throw new ApiError('The learning host is not reachable. Check that it is still running in your terminal.');
-  }
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new ApiError(data.error?.message ?? `Request failed (${response.status})`);
-  return data as T;
+  if (method === 'GET') return api.get<T>(path);
+  if (method === 'PUT') return api.put<T>(path, body);
+  return api.post<T>(path, body);
 }
 
 class Course {
   /** The courses this learner has, from GET /api/session. */
   courses = $state<{ key: string; title: string }[]>([]);
+  /** The host wants its key from this browser: the page says how to open Throughline instead of anything else. */
+  signedOut = $state(false);
+  /** The course library (GET /api/library). */
+  library = $state<Library | null>(null);
+  libraryOpen = $state(false);
+  libraryView = $state<'list' | 'new'>('list');
+  libraryError = $state<string | null>(null);
+  /** Teacher settings belong to the learner, so they are available before a course is open. */
+  settings = $state<Settings | null>(null);
+  settingsOpen = $state(false);
+  settingsPane = $state<string | null>(null);
+  helpOpen = $state(false);
+  welcomeAgain = $state(false);
+  /** The latest update check; stays null when GitHub cannot be reached, so a failed launch check shows nothing. */
+  update = $state<UpdateCheck | null>(null);
+  /** An update a background Codex is installing, followed by this tab; it keeps a failure until the next attempt. */
+  updating = $state<UpdateProgress | null>(null);
+  /** The version the update this tab waited for installed, shown once in About after the reload. */
+  updated = $state<string | null>(takeUpdated());
+  #settingsWrites = 0;
+
   /** The section the reading column shows; null shows the current one. */
   viewing = $state<string | null>(null);
   /** Chapter whose page replaces the section in the reading column. */
@@ -163,22 +216,304 @@ class Course {
   #chapterToggles = $state<{ at: string | null; open: Record<string, boolean> }>({ at: null, open: {} });
 
   constructor() {
+    signIn.refused = () => {
+      this.signedOut = true;
+    };
     live.onDelta((delta) => this.#delta(delta));
     live.onRow((table, row, before) => this.#changed(table, row, before));
   }
 
-  // ---- opening ----
+  // ---- opening, library, settings, updates ----
+
+  get libraryCourse() {
+    return this.library?.courses.find((c) => c.path === this.library?.active) ?? null;
+  }
+
+  #clearCourse() {
+    this.viewing = null;
+    this.viewingChapter = null;
+    this.courseOpen = false;
+    this.openError = null;
+    this.texts.clear();
+    this.checks.clear();
+    this.overviews.clear();
+    this.refs.clear();
+    this.#reached.clear();
+    this.#loadingSections.clear();
+    this.#loadingTurns.clear();
+    this.#held.clear();
+    this.#chapterToggles = { at: null, open: {} };
+    reader.panelOpen = false;
+    reader.source = null;
+    reader.sourcePage = null;
+    reader.sourceList = false;
+  }
 
   async open() {
+    this.openError = null;
+    const wanted = new URLSearchParams(location.search).get('course');
+    if (wanted) {
+      try {
+        await live.open(wanted);
+        void this.loadLibrary(true);
+        void this.loadSettings(true);
+      } catch (e) {
+        if (!this.signedOut) this.openError = (e as Error).message;
+      }
+      return;
+    }
     try {
-      const session = await request<{ courses: { key: string; title: string }[] }>('GET', '/api/session');
+      const lib = await api.get<Library>('/api/library');
+      this.library = lib;
+      this.libraryError = null;
+      this.courses = lib.courses.filter((c) => c.key).map((c) => ({ key: c.key!, title: c.title ?? c.name }));
+      if (lib.active) {
+        const active = lib.courses.find((c) => c.path === lib.active);
+        const key = active?.key;
+        if (key) {
+          this.libraryOpen = false;
+          await live.open(key);
+          void this.loadSettings(true);
+          return;
+        }
+      }
+      if (lib.root !== null) {
+        this.libraryOpen = true;
+        locale.language = rememberLanguage() ?? locale.language;
+        void this.loadSettings(true);
+        return;
+      }
+      // Single-course server without a library root: fall back to /api/session.
+      const session = await api.get<{ courses: { key: string; title: string }[] }>('/api/session');
       this.courses = session.courses;
-      const wanted = new URLSearchParams(location.search).get('course');
-      const key = session.courses.find((c) => c.key === wanted)?.key ?? session.courses[0]?.key;
-      if (!key) throw new ApiError('No course to open');
+      const key = session.courses[0]?.key;
+      if (!key) {
+        this.libraryOpen = true;
+        return;
+      }
       await live.open(key);
+      void this.loadSettings(true);
     } catch (e) {
-      this.openError = (e as Error).message;
+      if (this.signedOut) return;
+      if (e instanceof ApiError && e.status === 404) {
+        // Server without local library routes (pure CourseServer).
+        try {
+          const session = await api.get<{ courses: { key: string; title: string }[] }>('/api/session');
+          this.courses = session.courses;
+          const key = session.courses[0]?.key;
+          if (!key) throw new ApiError('No course to open');
+          await live.open(key);
+        } catch (err) {
+          if (!this.signedOut) this.openError = (err as Error).message;
+        }
+        return;
+      }
+      // /api/library failed (e.g. 500): show the library load-error state with Try again.
+      this.libraryOpen = true;
+      this.libraryError = (e as Error).message;
+      locale.language = rememberLanguage() ?? locale.language;
+    }
+  }
+
+  /** While a course is open the library only feeds its Codex links and course switcher, so a failure stays quiet. */
+  async loadLibrary(quiet = false) {
+    try {
+      const lib = await api.get<Library>('/api/library');
+      this.library = lib;
+      this.libraryError = null;
+      this.courses = lib.courses.filter((c) => c.key).map((c) => ({ key: c.key!, title: c.title ?? c.name }));
+    } catch (e) {
+      if (quiet || this.signedOut) return;
+      if (this.library) this.error = (e as Error).message;
+      else this.libraryError = (e as Error).message;
+    }
+  }
+
+  async loadSettings(quiet = false) {
+    const written = this.#settingsWrites;
+    try {
+      const settings = await api.get<Settings>('/api/settings');
+      if (written === this.#settingsWrites) this.settings = settings;
+    } catch (e) {
+      if (!quiet && !this.signedOut) this.error = (e as Error).message;
+    }
+  }
+
+  async saveSettings(values: Pick<Settings, 'model' | 'small_model' | 'effort' | 'small_effort' | 'service_tier'>) {
+    this.#settingsWrites++;
+    try {
+      this.settings = await api.put<Settings>('/api/settings', values);
+      return this.settings;
+    } catch (e) {
+      this.error = (e as Error).message;
+      return null;
+    }
+  }
+
+  async setLanguage(language: Language) {
+    locale.language = language;
+    rememberLanguage(language);
+    if (!live.loaded) return;
+    const edit = new Edit(live);
+    const current = this.setting<Record<string, unknown>>('preferences') ?? {};
+    edit.put('course_settings', { key: 'preferences', value: { ...current, language } });
+    await this.#act('/preferences', { language }, edit, 'PUT');
+  }
+
+  showLibrary() {
+    this.libraryOpen = true;
+    this.libraryView = 'list';
+    void this.loadLibrary();
+  }
+
+  /** Closes the open course in-place (used after deleting the active course from the library). */
+  closeCourse() {
+    live.reset();
+    this.#clearCourse();
+    this.libraryOpen = true;
+  }
+
+  /** Opens a course via POST /api/library/open (polling conversion progress while it runs), then loads its live copy. */
+  async openCourse(name: string): Promise<boolean> {
+    this.error = null;
+    const poller = setInterval(() => void this.loadLibrary(true), 400);
+    let opened: { active: string; key: string };
+    try {
+      opened = await api.post<{ active: string; key: string }>('/api/library/open', { name });
+    } catch (e) {
+      this.error = (e as Error).message;
+      void this.loadLibrary(true);
+      return false;
+    } finally {
+      clearInterval(poller);
+    }
+    try {
+      this.#clearCourse();
+      if (new URLSearchParams(location.search).has('course')) {
+        const url = new URL(location.href);
+        url.searchParams.delete('course');
+        history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+      }
+      await live.open(opened.key);
+      if (this.library) this.library = { ...this.library, active: opened.active };
+      this.libraryOpen = false;
+      void this.loadLibrary(true);
+      void this.loadSettings(true);
+      return true;
+    } catch (e) {
+      this.error = (e as Error).message;
+      return false;
+    }
+  }
+
+  retryLoad() {
+    if (this.libraryOpen) {
+      this.libraryError = null;
+      void this.loadLibrary();
+    } else {
+      this.openError = null;
+      void this.open();
+    }
+  }
+
+  /** A request for one course's Studio, from the library: handed over at once when that course is open, or after
+   * opening it, where it waits in session storage until the course has loaded. */
+  askCourseStudio(name: string, prompt: string, thread: string | null = null) {
+    try {
+      sessionStorage.setItem('studio-handoff', JSON.stringify({ course: name, prompt, thread }));
+    } catch {
+      // Without session storage the course still opens; the request is not filled in.
+    }
+    if (this.libraryCourse?.name === name && live.loaded) {
+      this.libraryOpen = false;
+      return true;
+    }
+    void this.openCourse(name);
+    return false;
+  }
+
+  /** The request (or the chat, for a course a library chat made) stashed for this course, taken once. */
+  takeStudioHandoff(): { prompt: string; thread: string | null } | null {
+    try {
+      const stashed = JSON.parse(sessionStorage.getItem('studio-handoff') ?? 'null') as
+        | { course: string; prompt: string; thread?: string | null }
+        | null;
+      if (!stashed || stashed.course !== this.libraryCourse?.name) return null;
+      sessionStorage.removeItem('studio-handoff');
+      return { prompt: stashed.prompt, thread: stashed.thread ?? null };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Asks the host whether a newer Throughline is out; `fresh` skips the version the host found earlier. */
+  async checkForUpdate(fresh = false) {
+    this.update = await api.get<UpdateCheck>(fresh ? '/api/update?fresh=1' : '/api/update');
+    return this.update;
+  }
+
+  /** Has a background Codex install the latest version; Throughline closes and comes back by itself (ADR 0004). */
+  async installUpdate(language: Language) {
+    const { pid } = await api.get<{ pid: number }>('/api/health');
+    const { update } = await api.post<{ update: UpdateInstall }>('/api/update/install', { language });
+    void this.#follow(update, pid);
+  }
+
+  /** Picks up an update that is still running or has failed, after a reload or in another tab. */
+  async resumeUpdate() {
+    const [{ update }, { pid }] = await Promise.all([
+      api.get<{ update: UpdateInstall | null }>('/api/update/install'),
+      api.get<{ pid: number }>('/api/health'),
+    ]);
+    if (update?.state === 'failed') this.updating = { to: update.to, step: 'starting', progress: 0, failed: update.message ?? '' };
+    else if (update) void this.#follow(update, pid);
+  }
+
+  async #follow(update: UpdateInstall, pid: number) {
+    const began = Date.now();
+    let step: UpdateProgress['step'] = 'starting';
+    let since = began;
+    const show = (failed: string | null = null) => {
+      const [from, to, seconds] = UPDATE_STEPS[step];
+      const progress = from + (to - from) * (1 - Math.exp(-(Date.now() - since) / (seconds * 1000)));
+      this.updating = { to: update.to, step, progress, failed };
+    };
+    const move = (next: UpdateProgress['step']) => {
+      if (next !== step) [step, since] = [next, Date.now()];
+    };
+    show();
+    for (let tickCount = 0; ; tickCount++) {
+      await pause(1000);
+      const health = await api.get<{ pid: number }>('/api/health').catch(() => null);
+      if (!health) move('installing');
+      else if (health.pid !== pid || step !== 'starting') {
+        move('restarting');
+        const about = await api.get<{ version: string }>('/api/about').catch(() => null);
+        if (about && about.version !== update.from) {
+          move('done');
+          show();
+          try {
+            sessionStorage.setItem('updated-to', about.version);
+          } catch {
+            // Only the confirmation in About is lost.
+          }
+          await pause(400);
+          location.reload();
+          return;
+        }
+      }
+      if (health && tickCount % 2 === 1) {
+        const state = await api.get<{ update: UpdateInstall | null }>('/api/update/install').catch(() => null);
+        if (state?.update?.state === 'failed') return show(state.update.message ?? '');
+      }
+      if (Date.now() - began > UPDATE_WAIT) {
+        return show(
+          health
+            ? t('The update did not finish; see {log}', { log: update.log })
+            : t('Throughline did not come back after the update. Open it from the launcher; the log is at {log}', { log: update.log }),
+        );
+      }
+      show();
     }
   }
 

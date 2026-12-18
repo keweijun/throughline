@@ -1,27 +1,29 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { CircleHelp } from 'lucide';
+  import { CircleHelp, X } from 'lucide';
   import { markdown } from '../lib/markdown';
   import { locale, t } from '../lib/i18n.svelte';
-  import { live } from '../lib/live.svelte';
+  import { learning, type MemoryEntry } from '../lib/learning.svelte';
+  import { host } from '../lib/host.svelte';
+  import InlineConfirm from './InlineConfirm.svelte';
 
   /**
    * How the learner likes to be taught in this course: the confirmed preferences in course memory (ADR 0010), which
    * the teacher follows in every lesson. They are added where they come up (a preference the teacher suggests in a
    * lesson, or a lasting requirement told to Studio) and deleted here; changing one is asked of Studio, as adding one
    * is. Taught terms and difficulties stay the teacher's working notes.
-   *
-   * Read from the live copy; deleting a preference (today's × and its confirmation) is memory editing, lane A's.
    */
-  type MemoryEntry = { id: string; kind: string; status: string; text: string; created_at: number };
-  const preferences = $derived(
-    ([...live.rows('memory_entries').values()] as unknown as MemoryEntry[])
-      .filter((e) => e.kind === 'preference' && e.status === 'confirmed')
-      .sort((a, b) => a.created_at - b.created_at),
-  );
+  const preferences = $derived(learning.memory.filter((e) => e.kind === 'preference' && e.status === 'confirmed'));
 
+  // Deleting is confirmed beside the entry, since the teacher does not add a deleted preference back.
+  let confirming = $state<string | null>(null);
   // How preferences come and go waits behind a ? beside the heading, so the column stays a list.
   let explaining = $state(false);
+
+  function remove(entry: MemoryEntry) {
+    confirming = null;
+    void learning.removeMemory(entry.id);
+  }
 </script>
 
 <section class="preferences" id="course-preferences" aria-labelledby="preferences-title">
@@ -40,6 +42,23 @@
       {#each preferences as entry (entry.id)}
         <li class="item">
           <div class="text prose" use:markdown={{ passage: false, language: locale.language, text: entry.text }}></div>
+          {#if host.offer.learn}
+            {#if confirming !== entry.id}
+              <button class="remove btn btn-round btn-mini btn-quiet" aria-label={t('Delete')} title={t('Delete')} onclick={() => (confirming = entry.id)}>
+                <Icon icon={X} size={16} />
+              </button>
+            {:else}
+              <div class="confirm">
+                <InlineConfirm
+                  danger
+                  message={t('Delete this from the course memory? The teacher will not add it back.')}
+                  confirmLabel={t('Delete')}
+                  onconfirm={() => remove(entry)}
+                  oncancel={() => (confirming = null)}
+                />
+              </div>
+            {/if}
+          {/if}
         </li>
       {/each}
     </ul>
@@ -79,7 +98,7 @@
     list-style: none;
   }
 
-  /* Each preference is a line of the list (today's × to delete it is memory editing, lane A's). */
+  /* Each preference is a line of the list, with a × beside it, shown when the line is pointed at, to delete it. */
   .item {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -101,4 +120,23 @@
     margin: 0;
   }
 
+  .remove {
+    opacity: 0;
+    transition: opacity var(--quick) var(--ease-out);
+  }
+
+  .item:hover .remove,
+  .remove:focus-visible {
+    opacity: 1;
+  }
+
+  .remove:hover,
+  .remove:focus-visible {
+    background: var(--accent-wash);
+    color: var(--danger);
+  }
+
+  .confirm {
+    grid-column: 1 / -1;
+  }
 </style>

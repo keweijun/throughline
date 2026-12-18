@@ -108,7 +108,7 @@
   // A part split from a homework question shows the question and where its other parts are taught (ADR 0012).
   const homework = $derived(
     task.exercise
-      ? (course.section(task.concept_id) as { exercises?: HomeworkExercise[] } | undefined)?.exercises?.find((e) => e.question === task.exercise && e.part_of)
+      ? (learning.courseExercises.get(task.concept_id) as HomeworkExercise[] | undefined)?.find((e) => e.question === task.exercise && e.part_of)
       : undefined,
   );
   const titles = (ids: string[] = []) => ids.map((id) => course.section(id)?.title ?? id).join(', ');

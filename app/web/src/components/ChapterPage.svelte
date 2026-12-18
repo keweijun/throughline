@@ -3,12 +3,14 @@
   import InlineConfirm from './InlineConfirm.svelte';
   import { t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
+  import { exerciseSolved, learning } from '../lib/learning.svelte';
   import { live } from '../lib/live.svelte';
   import { contextMenu } from '../lib/menu.svelte';
   import { sectionMenu } from '../lib/menus';
   import { reader } from '../lib/reader.svelte';
   import CodexLink from './CodexLink.svelte';
   import ChapterBuild from './ChapterBuild.svelte';
+  import ChapterSheet from './ChapterSheet.svelte';
 
   // Today's chapter page over the live copy. Not here yet, since their lane has not ported them: exercise counts and
   // open exercises (lane A's Exercise), and the key points sheet and drill (lane A).
@@ -24,6 +26,11 @@
   const following = $derived(last ? app.section(route[route.indexOf(last) + 1]) : undefined);
   const rowsOf = (table: string) => [...live.rows(table).values()] as Record<string, unknown>[];
 
+  // A chapter's sections' key points are loaded with their sections.
+  $effect(() => {
+    for (const id of ids) void app.openSection(id);
+  });
+
   function stateOf(id: string) {
     if (id === app.currentId) return { label: t("You are here"), tone: 'accent' };
     if (app.studied(id)) return { label: t("Studied"), tone: 'good' };
@@ -35,14 +42,18 @@
   }
 
   const rows = $derived(
-    ids.map((id) => ({
-      id,
-      title: app.section(id)?.title ?? id,
-      state: stateOf(id),
-      // side_questions.section_id is the anchor's section, else the restore point's (today counted restore points).
-      questions: rowsOf('side_questions').filter((q) => q.section_id === id).length,
-      saved: rowsOf('deferred_explanations').filter((e) => e.target_section_id === id && e.status === 'pending').length,
-    })),
+    ids.map((id) => {
+      const tasks = learning.sectionExercises(id).filter((task) => task.status !== 'skipped');
+      return {
+        id,
+        title: app.section(id)?.title ?? id,
+        state: stateOf(id),
+        exercises: { solved: tasks.filter(exerciseSolved).length, total: tasks.length },
+        // side_questions.section_id is the anchor's section, else the restore point's (today counted restore points).
+        questions: rowsOf('side_questions').filter((q) => q.section_id === id).length,
+        saved: rowsOf('deferred_explanations').filter((e) => e.target_section_id === id && e.status === 'pending').length,
+      };
+    }),
   );
 
   // What the course plan links to this chapter: coverage and section links are bodies, fetched per chapter.
@@ -121,6 +132,7 @@
                 <span class="title">{row.title}</span>
                 <span class="meta">
                   <span class="chip chip-{row.state.tone}">{row.state.label}</span>
+                  {#if row.exercises.total}<span>{t("{solved}/{total} exercises solved", row.exercises)}</span>{/if}
                   {#if row.questions}<span>{row.questions === 1 ? t("1 side question") : t("{count} side questions", { count: row.questions })}</span>{/if}
                   {#if row.saved}<span class="saved">{row.saved === 1 ? t("1 saved question") : t("{count} saved questions", { count: row.saved })}</span>{/if}
                 </span>
@@ -147,7 +159,9 @@
         </section>
       {/if}
 
-      {#if !app.chapterStudied(chapterId)}
+      {#if app.chapterStudied(chapterId)}
+        <ChapterSheet {chapter} />
+      {:else}
         <p class="note">{t("Key points and a drill on this chapter open once you have studied one of its sections.")}</p>
       {/if}
 

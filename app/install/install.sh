@@ -122,6 +122,8 @@ main() {
   cp "${tmp}/${asset}" "$staged"
   chmod 0755 "$staged"
   mv -f "$staged" "${bin}/throughline"
+  # The command's name before 0.66, kept through 1.x (docs/stability.md); the program knows which name ran it.
+  ln -sf throughline "${bin}/guided-learning"
   rm -f "${bin}/throughline.old" 2>/dev/null || true
 
   # 5. Run setup, forwarding all arguments (and THROUGHLINE_LANGUAGE when --language was not passed).

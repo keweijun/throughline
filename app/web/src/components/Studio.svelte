@@ -183,10 +183,15 @@
     }
   }
 
-  // On the library page, the courses Codex made since this chat began are offered here (today's `made`, `openMade`):
-  // the library is lane D's, which brings them back with it.
-  const made: { name: string; title?: string }[] = [];
-  function openMade(_name: string) {}
+  // On the library page, the courses Codex made since this chat began are offered here.
+  const made = $derived.by(() => {
+    if (!library || !studio.coursesBefore) return [];
+    const before = new Set(studio.coursesBefore);
+    return (app.library?.courses ?? []).filter((c) => !before.has(c.name) && !c.error && c.concepts);
+  });
+  function openMade(name: string) {
+    app.askCourseStudio(name, '', studio.threadId);
+  }
 
   function recall() {
     const sent = studio.sent;

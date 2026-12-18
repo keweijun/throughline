@@ -1,8 +1,9 @@
 <script lang="ts">
   import { t, locale, diagnostic } from './lib/i18n.svelte';
   import { onMount, tick, untrack } from 'svelte';
-  import { course as app, courseLanguage } from './lib/course.svelte';
+  import { course as app, courseLanguage, rememberLanguage } from './lib/course.svelte';
   import { live } from './lib/live.svelte';
+  import { studio } from './lib/studio.svelte';
   import { scrollStageByKey } from './lib/stage';
   import TopBar from './components/TopBar.svelte';
   import RouteRail from './components/RouteRail.svelte';
@@ -10,6 +11,10 @@
   import ChapterPage from './components/ChapterPage.svelte';
   import StudioPage from './components/StudioPage.svelte';
   import ContextMenu from './components/ContextMenu.svelte';
+  import SettingsDialog from './components/SettingsDialog.svelte';
+  import Help from './components/Help.svelte';
+  import Library from './components/Library.svelte';
+  import Welcome from './components/Welcome.svelte';
   import { drafts } from './lib/drafts.svelte';
   import { seen } from './lib/seen.svelte';
   import { connectReader, showStudio, studioShown } from './lib/places.svelte';
@@ -21,22 +26,39 @@
   import { reader } from './lib/reader.svelte';
   import { panelCoversLesson } from './lib/media';
 
-  // Today's shell (web/src/App.svelte): the app sidebar, the top bar, the route rail and the reading column, with the
-  // section in view, a chapter page, or the course's Studio place. The page opens the course with one GET /live and
-  // then follows its event stream (lib/live).
+  // A course action in the library asks this course's Studio: fill it in once the course has loaded.
+  async function handOver() {
+    if (!live.loaded) return;
+    if (!app.library) await app.loadLibrary(true);
+    const handed = app.takeStudioHandoff();
+    if (!handed) return;
+    if (handed.thread) return showStudio({ thread: handed.thread, focus: true });
+    drafts.set('studio:new', studio.handoff(handed.prompt));
+    showStudio({ focus: true });
+  }
+
   onMount(() => {
     reader.onError = (message) => (app.error = message);
     connectReader();
     seen.load();
-    void app.open();
+    void app.open().then(handOver);
+    // A quiet check at launch: a newer version only marks Settings, and a failure shows nothing.
+    app.checkForUpdate().catch(() => {});
+    app.resumeUpdate().catch(() => {});
+    // The update this tab waited for reloaded it: About says what was installed.
+    if (app.updated) {
+      app.settingsPane = 'about';
+      app.settingsOpen = true;
+    }
   });
-  // Drafts are kept per course.
+  // Drafts are kept per course, and a course opened from the library picks up any stashed Studio hand-off.
   $effect(() => {
     drafts.open(live.key);
+    if (live.loaded) void untrack(handOver);
   });
 
   // Going to Studio and back returns Learn to where the learner was on it: the stage is one scroller for every place.
-  const place = $derived(app.courseOpen ? 'studio' : `learn:${app.viewingChapter ?? app.viewing ?? app.currentId}`);
+  const place = $derived(app.libraryOpen ? 'library' : app.courseOpen ? 'studio' : `learn:${app.viewingChapter ?? app.viewing ?? app.currentId}`);
   let scrolled = { place: '', top: 0 };
   let left: { place: string; top: number } | null = null;
   let shown = '';
@@ -67,12 +89,16 @@
   });
 
   $effect(() => {
-    locale.language = courseLanguage();
+    if (!live.loaded) return;
+    const lang = courseLanguage();
+    locale.language = lang;
+    rememberLanguage(lang);
   });
   $effect(() => {
     document.documentElement.lang = locale.language;
   });
-  const pageTitle = $derived(live.loaded && app.title ? `${app.title} · ${t('Throughline')}` : t('Throughline'));
+  const studyingNow = $derived(live.loaded && !app.libraryOpen);
+  const pageTitle = $derived(studyingNow && app.title ? `${app.title} · ${t('Throughline')}` : t('Throughline'));
   $effect(() => {
     document.title = pageTitle;
   });
@@ -101,7 +127,7 @@
   $effect(() => {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     // A docked side panel counts at its full width while it slides in or out (today's App.svelte).
-    const docked = live.loaded && reader.panelShown && !panelCoversLesson();
+    const docked = studyingNow && reader.panelShown && !panelCoversLesson();
     app.stageNarrow = room - (docked ? reader.panelWidth : 0) < 68.5 * rem;
   });
 
@@ -114,19 +140,21 @@
   function onKey(event: KeyboardEvent) {
     if (event.key === 'Escape') {
       if (app.routeOpen) app.routeOpen = false;
-      else if (reader.panelShown && panelCoversLesson()) reader.panelOpen = false;
       else if (expanded && (event.target as HTMLElement).closest('#app-sidebar')) sidebar.close();
+      else if (app.libraryOpen && live.loaded && !(event.target as HTMLElement).closest('dialog')) app.libraryOpen = false;
+      else if (reader.panelShown && panelCoversLesson()) reader.panelOpen = false;
       return;
     }
     if (scrollStageByKey(event)) return;
     const target = event.target as HTMLElement;
-    if (event.metaKey || event.ctrlKey || event.altKey || target.closest('input, textarea, select, [contenteditable], dialog')) return;
+    if (app.libraryOpen || event.metaKey || event.ctrlKey || event.altKey || target.closest('input, textarea, select, [contenteditable], dialog')) return;
     if (event.key === '[') step(-1);
     else if (event.key === ']') step(1);
     else if (event.key === 'r') app.toggleRoute();
     else if (event.key === 'c') (document.getElementById('continue-step') as HTMLButtonElement | null)?.click();
     else if (event.key === 's') reader.panelShown && reader.panelTab === 'source' ? (reader.panelOpen = false) : reader.openPanel('source');
     else if (event.key === 'd') studioShown() ? (app.courseOpen = false) : showStudio({ focus: true });
+    else if (event.key === '?') app.helpOpen = true;
   }
 </script>
 
@@ -134,14 +162,21 @@
 
 <div class="shell">
 <AppSidebar bind:this={sidebar} bind:expanded />
-<div class="main-col" style:--topbar={live.loaded ? undefined : '0px'} style:--panel="{reader.panelWidth}px">
+<div class="main-col" style:--topbar={studyingNow ? undefined : '0px'} style:--panel="{reader.panelWidth}px">
 <TopBar />
 
 <!-- The stage scrolls on its own. -->
 <div class="workspace">
 <div id="stage" class="stage" bind:this={stage}>
-<div class="layout" class:folded={app.folded} class:own-width={app.courseOpen}>
-  {#if live.loaded}
+<div class="layout" class:folded={app.folded && !app.libraryOpen} class:own-width={app.courseOpen || app.libraryOpen}>
+  {#if app.signedOut}
+    <main id="main" class="loading" role="alert">
+      <h1 class="signed-out">{t('Open Throughline from its launcher')}</h1>
+      <p>{t('This browser is not signed in to Throughline. Open it from the Throughline launcher, or run "throughline open" in a terminal, and this page opens signed in. This keeps other people on this computer out of your courses.')}</p>
+    </main>
+  {:else if app.libraryOpen}
+    <Library />
+  {:else if live.loaded}
     <div class="scrim" class:visible={app.routeOpen} onclick={() => (app.routeOpen = false)} aria-hidden="true"></div>
     <!-- Studio shows the whole route in its chapter strip, so the rail steps aside for it. -->
     {#if !app.courseOpen}<RouteRail />{/if}
@@ -161,7 +196,7 @@
   {:else if app.openError}
     <main id="main" class="loading" role="alert">
       <p class="problem error-message">{t('This course could not be opened: {error}', { error: diagnostic(app.openError) })}</p>
-      <button class="btn btn-small" onclick={() => location.reload()}>{t('Try again')}</button>
+      <button class="btn btn-small" onclick={() => app.retryLoad()}>{t('Try again')}</button>
     </main>
   {:else}
     <main id="main" class="loading opening-line" aria-busy="true">
@@ -170,7 +205,7 @@
   {/if}
 </div>
 </div>
-{#if live.loaded}
+{#if studyingNow}
   <SidePanel />
   <PanelRail />
 {/if}
@@ -178,8 +213,11 @@
 </div>
 </div>
 
-<ErrorToast />
+<SettingsDialog />
 <CitationPeek />
+<Help />
+<Welcome />
+<ErrorToast />
 <ContextMenu />
 
 <style>
@@ -269,6 +307,17 @@
   .loading::before {
     width: 8rem;
     margin: 1rem auto;
+  }
+
+  .signed-out {
+    margin-bottom: 0.6rem;
+    color: var(--ink);
+    font-size: var(--step-1);
+  }
+
+  .loading:has(.signed-out) p {
+    max-width: 34rem;
+    margin-inline: auto;
   }
 
 

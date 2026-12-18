@@ -129,7 +129,8 @@
     display: flex;
     align-items: center;
     gap: 0.25rem;
-    padding: 0 0.75rem;
+    /* Settings sits right above the rail's icons, which start one border and one inset in from the rail's left edge. */
+    padding-inline: 0 calc(var(--side-rail) - 1px - var(--inset) - var(--tool-size));
   }
 
   .dot, .warning {

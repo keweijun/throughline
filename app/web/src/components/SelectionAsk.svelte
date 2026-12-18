@@ -404,6 +404,11 @@
     white-space: nowrap;
   }
 
+  /* Removing a highlight deletes it: in red at rest too, so it reads apart from Add note. */
+  .bar > button.danger {
+    color: var(--danger);
+  }
+
   .bar > button.danger:hover,
   .bar > button.danger:focus-visible {
     background: var(--danger-wash);

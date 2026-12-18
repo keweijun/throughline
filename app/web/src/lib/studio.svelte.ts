@@ -588,6 +588,8 @@ class StudioStore {
   apply(event: StudioEvent) {
     const { method, params } = event;
     if (method === 'studio/closed') {
+      // Closed because nobody used it for a while: nothing was running, and the next message starts it again unseen.
+      if ((params as { idle?: boolean }).idle) return;
       this.activeTurn = null;
       this.pending = [];
       this.working = [];

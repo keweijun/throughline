@@ -93,6 +93,7 @@
   .questions.open {
     border-color: var(--rule);
     border-left: 3px solid var(--accent);
+    border-radius: var(--radius);
     background: var(--raised);
     box-shadow: var(--shadow-card);
   }

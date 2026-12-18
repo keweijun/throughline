@@ -56,7 +56,8 @@ const TITLE_PROMPT = [
 const TITLE_SCHEMA = { type: 'object', properties: { title: { type: 'string', minLength: 1, maxLength: 60 } }, required: ['title'], additionalProperties: false };
 const TITLE_TIMEOUT = 30;
 /** How long Stop waits for the agent to answer, and then to end the turn, before restarting it (tests shorten it). */
-export const TIMEOUTS = { stop: 10 };
+/** Seconds: how long Stop waits, and how long Studio keeps an idle Codex before closing it (tests lower them). */
+export const TIMEOUTS = { stop: 10, idle: 600 };
 
 // What the agent may ask the learner while a Studio turn runs, answered from the transcript.
 const ASKS = new Set(['item/commandExecution/requestApproval', 'item/fileChange/requestApproval', 'item/permissions/requestApproval', 'item/tool/requestUserInput']);
@@ -226,6 +227,8 @@ export class Studio implements StudioService {
   /** the Windows sandbox setup under way ('elevated', then 'unelevated'), or why it failed */
   private setup: string | null = null;
   private listeners = new Set<(event: StudioEvent) => void>();
+  /** Closes an idle session (`TIMEOUTS.idle`), so a Codex that updated meanwhile is not kept running from its old copy. */
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private agent: StudioAgent,
@@ -302,6 +305,14 @@ export class Studio implements StudioService {
   // ---- the session ----
 
   private async server(): Promise<AgentSession> {
+    this.keepAwake();
+    if (this.session?.alive() && this.session.current?.() === false && !this.busy()) {
+      // Codex updated itself since this session started (#270): start again from the new copy. Its chats carry on.
+      const stale = this.session;
+      console.warn("Studio's Codex was updated since it started; starting it again");
+      this.exited(stale);
+      await stale.close();
+    }
     if (this.session?.alive()) return this.session;
     if (this.missing) throw new StudioError('studio_unavailable', this.missing);
     this.starting ??= this.open().finally(() => (this.starting = null));
@@ -380,8 +391,30 @@ export class Studio implements StudioService {
     this.publish('studio/access', this.access());
   }
 
-  /** Forgets a session that stopped: its turns, and the questions it was waiting on, end with it. */
-  private exited(session: AgentSession, restarted = false) {
+  /** Whether the session has work under way: a turn running, or a question waiting on the learner. */
+  private busy() {
+    return this.active.size > 0 || this.pending.size > 0 || this.titling.size > 0;
+  }
+
+  /** Restarts the idle clock: a session nobody uses for `TIMEOUTS.idle` closes, and starts again on the next request. */
+  private keepAwake() {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => void this.sleep(), TIMEOUTS.idle * 1000);
+    (this.idleTimer as { unref?: () => void }).unref?.();
+  }
+
+  private async sleep() {
+    this.idleTimer = null;
+    const session = this.session;
+    if (!session) return;
+    if (this.busy() || this.starting) return this.keepAwake();
+    this.exited(session, false, true);
+    await session.close();
+  }
+
+  /** Forgets a session that stopped: its turns, and the questions it was waiting on, end with it. `idle` when Studio
+   * closed it for want of use: nothing was lost, so the page says nothing. */
+  private exited(session: AgentSession, restarted = false, idle = false) {
     if (this.session !== session) return;
     this.session = null;
     this.owned.clear();
@@ -389,7 +422,7 @@ export class Studio implements StudioService {
     this.ended.clear();
     this.pending.clear();
     for (const wake of this.turnWaiters) wake();
-    this.publish('studio/closed', { restarted });
+    this.publish('studio/closed', { restarted, idle });
   }
 
   private message(message: AgentMessage) {
@@ -418,6 +451,8 @@ export class Studio implements StudioService {
     const thread = params.threadId ?? params.thread?.id;
     const titling = this.titling.get(thread);
     if (titling) return titling(method, params);
+    // Codex's own work counts as use: a long turn keeps its session.
+    this.keepAwake();
     if (method === 'turn/started') this.active.set(thread, params.turn.id);
     else if (method === 'turn/completed') {
       this.active.delete(thread);
@@ -428,6 +463,8 @@ export class Studio implements StudioService {
   }
 
   async close() {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = null;
     const session = this.session;
     this.session = null;
     if (session) await session.close();

@@ -1,0 +1,55 @@
+import { test, expect, dragSelect } from './fixture';
+
+test('filtering finds folded sources and keeps the search and order across a visit to the reader', async ({ page, course }) => {
+  const { errors } = await course('demo_course_fixture');
+  await page.locator('#toggle-source').click();
+  const list = page.locator('.source-list');
+  const filter = list.getByRole('searchbox', { name: 'Filter sources' });
+  const sort = list.getByRole('combobox', { name: 'Sort sources' });
+  const names = list.locator('li .name');
+  await list.locator('summary').filter({ hasText: 'Used in this section' }).click();
+  await expect(names.first()).toBeHidden();
+  await filter.fill('PPTX lecture');
+  await expect(names).toHaveText(['lecture-2.pdf']);
+  await expect(names.first()).toBeVisible();
+  await filter.fill('absent');
+  await expect(list.getByRole('status')).toHaveText('No sources match your search.');
+  await filter.clear();
+  await sort.selectOption({ label: 'Name Z–A' });
+  await expect(names).toHaveText(['notes.md', 'lecture-2.pdf']);
+  await sort.selectOption({ label: 'Name A–Z' });
+  await expect(names).toHaveText(['lecture-2.pdf', 'notes.md']);
+  await filter.fill('MD');
+  await expect(names).toHaveText(['notes.md']);
+  await names.first().click();
+  await page.getByRole('button', { name: /^All sources/ }).click();
+  await expect(filter).toHaveValue('MD');
+  await expect(sort).toHaveValue('asc');
+  await expect(list.locator('[aria-current="true"]')).toContainText('notes.md');
+  expect(errors).toEqual([]);
+});
+
+test('keyboard focus reveals note actions and a written highlight still asks before deletion', async ({ page, course }) => {
+  const { errors } = await course('navigation_browser_fixture');
+  await page.getByRole('button', { name: 'Start lesson' }).click();
+  const paragraph = page.locator('.lesson-body p').filter({ hasText: 'This is a complete lesson paragraph' }).nth(5);
+  await dragSelect(page, paragraph);
+  await page.getByRole('button', { name: 'Highlight', exact: true }).click();
+  await page.locator('#toggle-notes').click();
+  const item = page.locator('.notes-panel .item.highlight');
+  await page.mouse.move(0, 0);
+  await expect(item.locator('.actions')).toHaveCSS('opacity', '0');
+  await item.getByRole('button', { name: 'Go to' }).focus();
+  await expect(item.locator('.actions')).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Tab');
+  await expect(item.getByRole('button', { name: 'Add note' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const edit = item.getByRole('textbox', { name: 'Note' });
+  await edit.fill('Compare the two paths');
+  await edit.press('Control+Enter');
+  await expect(item).toContainText('Compare the two paths');
+  await item.getByRole('button', { name: 'Delete' }).click();
+  await item.getByRole('group', { name: 'Delete this note?' }).getByRole('button', { name: 'Cancel' }).click();
+  await expect(item).toContainText('Compare the two paths');
+  expect(errors).toEqual([]);
+});

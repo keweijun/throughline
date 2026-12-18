@@ -328,22 +328,25 @@
 
   .jump {
     background: transparent;
-    border: none;
-    padding: 0;
     text-align: left;
     cursor: pointer;
     user-select: text;
   }
 
-  .jump:hover,
-  .jump:focus-visible {
+  /* Hovered, a passage fills in as the note box's quote does: the bar follows the rounded corners. */
+  .passage.jump:hover,
+  .passage.jump:focus-visible {
+    border-color: color-mix(in srgb, var(--mine) 30%, transparent);
+    border-left-color: var(--mine);
     background: var(--mine-wash);
   }
 
   .passage {
     margin: 0;
-    padding-left: 0.7rem;
+    padding: 0.15rem 0.6rem;
+    border: 1px solid transparent;
     border-left: 3px solid var(--mine);
+    border-radius: var(--radius);
     font-size: var(--step-0);
     max-height: 7rem;
     overflow: auto;

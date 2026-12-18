@@ -138,6 +138,12 @@ export const REWRITES: SpecRewrite[] = [
   const dialog = page.getByRole('dialog', { name: 'Settings' });`,
   },
   {
+    spec: 'reader.spec.ts',
+    reason: 'Help no longer adds "Only you see them" to Notes (the owner found it odd).',
+    find: "filter({ hasText: 'Only you see them' })",
+    replace: "filter({ hasText: 'Select text and choose Highlight or Note.' })",
+  },
+  {
     spec: 'chapters.spec.ts',
     reason: 'The course list names itself; the bar carries no All courses label there.',
     find: "  await expect(page.locator('#open-courses')).toHaveAttribute('aria-current', 'page');",

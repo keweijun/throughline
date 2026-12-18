@@ -136,6 +136,8 @@ async function handle(request: Doc) {
     reply = { thread: thread(tid) };
     note('thread/started', { thread: thread(tid) });
   } else if (method === 'thread/resume') {
+    // Codex keeps threads on disk; a fake started again (Studio restarting it) takes a resumed thread as known.
+    threads[params.threadId] ??= { cwd: params.cwd, ephemeral: false };
     reply = { thread: thread(params.threadId) };
   } else if (method === 'thread/list') {
     reply = { data: Object.keys(threads).filter((t) => !threads[t].archived && !threads[t].ephemeral).map((t) => thread(t, { preview: threads[t].preview ?? '' })) };

@@ -353,7 +353,12 @@
 <div class="workspace">
 <div id="stage" class="stage" bind:this={stage}>
 <div class="layout" class:folded={app.folded && !app.libraryOpen} class:own-width={app.courseOpen || app.libraryOpen || learning.reviewOpen}>
-  {#if app.signedOut}
+  {#if app.quit}
+    <main id="main" class="loading" role="status">
+      <h1 class="signed-out">{t('Throughline has stopped')}</h1>
+      <p>{t('Open it again from its launcher, or run "throughline open" in a terminal. Your courses are as you left them.')}</p>
+    </main>
+  {:else if app.signedOut}
     <main id="main" class="loading" role="alert">
       <h1 class="signed-out">{t('Open Throughline from its launcher')}</h1>
       <p>{t('This browser is not signed in to Throughline. Open it from the Throughline launcher, or run "throughline open" in a terminal, and this page opens signed in. This keeps other people on this computer out of your courses.')}</p>

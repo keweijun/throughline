@@ -125,16 +125,16 @@ main() {
   # 1. Stop a running Throughline before replacing the binary.
   stopped=no
   if [ -x "$bin/throughline" ]; then
-    "$bin/throughline" stop >/dev/null 2>&1 || true
+    THROUGHLINE_INSTALLING=1 "$bin/throughline" stop >/dev/null 2>&1 || true
     stopped=yes
   elif [ -x "$default_bin/throughline" ]; then
-    "$default_bin/throughline" stop >/dev/null 2>&1 || true
+    THROUGHLINE_INSTALLING=1 "$default_bin/throughline" stop >/dev/null 2>&1 || true
     stopped=yes
   elif command -v throughline >/dev/null 2>&1; then
-    throughline stop >/dev/null 2>&1 || true
+    THROUGHLINE_INSTALLING=1 throughline stop >/dev/null 2>&1 || true
     stopped=yes
   elif command -v guided-learning >/dev/null 2>&1; then
-    guided-learning stop >/dev/null 2>&1 || true
+    THROUGHLINE_INSTALLING=1 guided-learning stop >/dev/null 2>&1 || true
     stopped=yes
   fi
   if [ "$stopped" = yes ]; then
@@ -178,6 +178,7 @@ main() {
   rm -f "${bin}/throughline.old" 2>/dev/null || true
 
   # 5. Run setup, forwarding all arguments (and THROUGHLINE_LANGUAGE when --language was not passed).
+  unset THROUGHLINE_INSTALLING || true
   has_language=no
   for arg in "$@"; do
     case "$arg" in

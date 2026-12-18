@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { X } from 'lucide';
+  import { BookOpen, ChevronsUpDown, CircleHelp, Files, Menu, MessagesSquare, RotateCcw, Search, Settings, Sparkles, SquarePen, X, type IconNode } from 'lucide';
   import Icon from './Icon.svelte';
   import { t, type MessageKey } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
@@ -8,56 +8,56 @@
   import { spotlight, shown } from '../lib/spotlight';
   import { lightDismiss } from '../lib/dialog';
 
-  // Help is a map of what the learner can do, by level (ADR 0017): the app, the course, the section being read.
-  // "Show me" closes Help and rings the real control where it sits, so the map teaches where things live.
-
-  type Item = { title: MessageKey; text: MessageKey; target?: string; key?: string; open?: () => void };
+  type Item = { icon: IconNode; title: MessageKey; text: MessageKey; key?: string } & (
+    | { target: string; open?: never }
+    | { open: () => void; target?: never }
+  );
   type Level = { title: MessageKey; items: Item[] };
 
   let dialog: HTMLDialogElement | undefined = $state();
-  // Which controls are on screen is read when Help opens; the page behind it does not change while it is open.
-  let visible = $state<Record<string, boolean>>({});
-
   const searchKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl+K';
+  const studying = $derived(live.loaded && !app.libraryOpen);
 
-  const levels = $derived<Level[]>([
+  // Start with the section being read (ADR 0017). The tools beside it follow the order of the right rail.
+  const courseLevels: Level[] = [
     {
-      title: 'Throughline',
+      title: 'This section',
       items: [
-        { title: 'How Throughline works', text: 'Making a course, learning and reviewing, and what Studio can do: the introduction shown when Throughline first opened.', open: () => (app.welcomeAgain = true) },
-        { title: 'All courses', text: 'Open a course or make a new one. To switch courses, select the course name at the top left.', target: app.libraryOpen ? '#open-courses' : '#switch-course' },
-        { title: 'Settings', text: 'Appearance and language, the teacher model and its effort, and updates.', target: '#open-settings' },
+        { icon: BookOpen, title: 'Learn', text: 'Click Continue to move on. Try the checks and exercises.', target: '#main' },
+        { icon: MessagesSquare, title: 'Questions', text: 'Select a passage and choose Ask about this passage.', target: '#toggle-questions' },
+        { icon: Files, title: 'Source', text: 'Click a citation to read the page beside the lesson.', target: '#toggle-source' },
+        { icon: SquarePen, title: 'Notes', text: 'Select text and choose Highlight or Note.', target: '#toggle-notes' },
       ],
     },
-    ...(live.loaded
-      ? [
-          {
-            title: 'This course' as MessageKey,
-            items: [
-              { title: 'Route', text: 'Chapters and sections in teaching order, with where you are. Select one to look at it without moving.', target: '#route' },
-              { title: 'Studio', text: 'Codex itself, working on your course. If you can describe a change, it can probably make it: new sections or exercises, added files, a different way of teaching. Beside it, your chats with it and how you are taught. Studio, Learn and Review are the course\'s three places.', target: '#open-course', open: () => showStudio({ focus: true }) },
-              { title: 'Review', text: 'Questions to answer from memory on what you have studied, whenever you ask for them.', target: '#open-review' },
-              { title: 'Search', text: 'Find any section, lesson passage, question, exercise, note or source page in this course.', target: '#open-search', key: searchKey },
-              { title: 'Right-click', text: 'Right-click a section or chapter in the route, an exercise, a note, a Studio chat or selected text for what you can do with it, such as bookmarking a section or drilling it.' },
-            ] as Item[],
-          },
-          {
-            title: 'The section you are reading' as MessageKey,
-            items: [
-              { title: 'Lesson and practice', text: 'The lesson comes in steps; Continue moves on. Exercises follow, checked part by part.', target: '#main' },
-              { title: 'Questions', text: 'Select a passage and choose Ask about this passage.', target: '#toggle-questions' },
-              { title: 'Source', text: 'Click a citation to open the page it cites beside the lesson.', target: '#toggle-source' },
-              { title: 'Notes', text: 'Select text and choose Highlight or Note.', target: '#toggle-notes' },
-            ] as Item[],
-          },
-        ]
-      : []),
-  ]);
+    {
+      title: 'This course',
+      items: [
+        { icon: Menu, title: 'Course route', text: 'Browse chapters and sections without losing your place.', target: '#route' },
+        { icon: Sparkles, title: 'Studio', text: 'Ask Codex to add files, change the route or write exercises.', open: () => showStudio({ focus: true }) },
+        { icon: RotateCcw, title: 'Review', text: 'Revisit key points, go over mistakes or test yourself.', target: '#open-review' },
+        { icon: Search, title: 'Search', text: 'Find lessons, questions, exercises, notes and source pages.', target: '#open-search', key: searchKey },
+      ],
+    },
+  ];
 
+  const appLevel = $derived<Level>({
+    title: 'Throughline',
+    items: [
+      studying
+        ? { icon: ChevronsUpDown, title: 'All courses', text: 'Click the course name to switch courses or start a new one.', target: '#switch-course' }
+        : { icon: BookOpen, title: 'All courses', text: 'Open a course or make a new one.', target: '#open-courses' },
+      { icon: Settings, title: 'Settings', text: 'Change the language, appearance or teacher model.', target: '#open-settings' },
+      { icon: CircleHelp, title: 'How Throughline works', text: 'Replay the introduction to learning, review and Studio.', open: () => (app.welcomeAgain = true) },
+    ],
+  });
+  const levels = $derived(studying ? [...courseLevels, appLevel] : [appLevel]);
+
+  // Offer "Show me" only for controls on screen when Help opens.
+  let visible = $state<string[]>([]);
   $effect(() => {
     if (!dialog) return;
     if (app.helpOpen && !dialog.open) {
-      visible = Object.fromEntries(levels.flatMap((l) => l.items).filter((i) => i.target).map((i) => [i.target!, shown(i.target!)]));
+      visible = levels.flatMap((level) => level.items.flatMap(({ target }) => target && shown(target) ? [target] : []));
       dialog.showModal();
     } else if (!app.helpOpen && dialog.open) dialog.close();
   });
@@ -65,85 +65,81 @@
   function show(item: Item) {
     app.helpOpen = false;
     // Wait for the dialog to close, so the ring is not drawn under its backdrop.
-    requestAnimationFrame(() => (item.open ? item.open() : spotlight(item.target!)));
+    requestAnimationFrame(() => (item.open ? item.open() : spotlight(item.target)));
   }
 </script>
 
 <dialog bind:this={dialog} use:lightDismiss onclose={() => (app.helpOpen = false)} aria-labelledby="help-title">
-  <button class="btn btn-quiet btn-round dialog-close" onclick={() => (app.helpOpen = false)} aria-label={t("Close")}>
+  <button class="btn btn-quiet btn-round dialog-close" onclick={() => (app.helpOpen = false)} aria-label={t('Close')}>
     <Icon icon={X} size={16} />
   </button>
-  <header>
-    <h2 id="help-title">{t('Help')}</h2>
-    <p class="lead">{t('What you can do, from the whole app down to the section you are reading.')}</p>
-  </header>
+  <h2 id="help-title">{t('Help')}</h2>
 
-  <div class="levels">
-    {#each levels as level (level.title)}
-      <section aria-labelledby="help-{level.title}">
-        <h3 id="help-{level.title}">{t(level.title)}</h3>
-        <ul>
-          {#each level.items as item (item.title)}
-            <li>
-              <div class="name">
-                <span>{t(item.title)}</span>
-                {#if item.key}<kbd>{item.key}</kbd>{/if}
-              </div>
-              <p>{t(item.text)}</p>
-              {#if item.open || (item.target && visible[item.target])}
-                <button class="btn btn-quiet btn-small btn-flush" onclick={() => show(item)}>{item.open ? t('Open') : t('Show me')}</button>
-              {/if}
-            </li>
-          {/each}
-        </ul>
-      </section>
-    {/each}
-  </div>
+  {#each levels as level, i (level.title)}
+    <section aria-labelledby="help-level-{i}">
+      <h3 id="help-level-{i}">{t(level.title)}</h3>
+      <ul>
+        {#each level.items as item, j (item.title)}
+          <li>
+            <div class="name" id="help-item-{i}-{j}">
+              <Icon icon={item.icon} />
+              {t(item.title)}
+              {#if item.key}<kbd>{item.key}</kbd>{/if}
+            </div>
+            <p>{t(item.text)}</p>
+            {#if item.open || visible.includes(item.target)}
+              <button class="btn btn-quiet btn-small" aria-describedby="help-item-{i}-{j}" onclick={() => show(item)}>
+                {item.open ? t('Open') : t('Show me')}
+              </button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/each}
 
+  {#if studying}
+    <footer>{t('Right-click a chapter, section, exercise, note, Studio chat or selected text for more options.')}</footer>
+  {/if}
 </dialog>
 
 <style>
   dialog {
-    width: min(58rem, calc(100vw - 2rem));
+    --name-width: 14rem;
+    width: min(calc(var(--name-width) + 36rem), calc(100vw - 2rem));
     max-height: calc(100vh - 3rem);
-    padding: 1.5rem 1.6rem 1.25rem;
+    padding: 1.25rem 1.75rem;
   }
 
-  header {
-    margin-bottom: 1.25rem;
-    padding-right: var(--control);
+  dialog:lang(zh) {
+    --name-width: 10rem;
   }
 
   h2 {
-    font-family: var(--serif);
-    font-size: var(--step-2);
-    font-weight: 600;
+    font: 600 var(--step-2)/1.25 var(--serif);
   }
 
-  .lead {
-    margin-top: 0.3rem;
-    color: var(--ink-soft);
-  }
-
-  .levels {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-    gap: 1.5rem;
+  section {
+    margin-top: 1rem;
   }
 
   h3 {
-    margin-bottom: 0.6rem;
-    padding-bottom: 0.35rem;
-    border-bottom: 1px solid var(--rule);
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.25rem;
     font-size: var(--step--1);
     font-weight: 600;
-    letter-spacing: 0.02em;
     color: var(--pencil);
   }
 
+  h3::after {
+    content: '';
+    flex: 1;
+    border-top: var(--frame-border);
+  }
+
   ul {
-    display: grid;
-    gap: 0.9rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -151,34 +147,59 @@
 
   li {
     display: grid;
-    gap: 0.15rem;
-    justify-items: start;
+    grid-template-columns: var(--name-width) 1fr 5rem;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: var(--tool-size);
   }
 
   .name {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.65rem;
     font-weight: 600;
   }
 
-  li p {
+  li p, footer {
     font-size: var(--step--1);
-    line-height: 1.45;
+    line-height: 1.5;
     color: var(--ink-soft);
   }
 
+  li button {
+    justify-self: end;
+    margin-right: -0.6rem;
+  }
+
   kbd {
-    display: inline-block;
-    min-width: 1.6rem;
     padding: 0.05rem 0.4rem;
-    border: 1px solid var(--rule-strong);
+    border: var(--field-border);
     border-bottom-width: 2px;
     border-radius: var(--radius-s);
     background: var(--raised);
     font-family: var(--mono);
     font-size: var(--step--2);
     font-weight: 400;
-    text-align: center;
+  }
+
+  footer {
+    margin-top: 0.75rem;
+    padding-top: 1rem;
+    border-top: var(--frame-border);
+    color: var(--pencil);
+  }
+
+  @media (max-width: 44rem) {
+    li {
+      grid-template-columns: 1fr auto;
+      gap: 0.2rem 0.75rem;
+      padding-block: 0.35rem;
+    }
+
+    li p {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      padding-left: calc(20px + 0.65rem);
+    }
   }
 </style>

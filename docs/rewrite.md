@@ -600,6 +600,16 @@ section page are drawn once they come near the view, as lessons are.
   click frame; at normal speed every open is 16/32 ms (median/max). Keeping the last few section pages alive instead
   of tearing them down (`{#key app.viewingId}`) is the next step if a slow machine matters.
 
+## Concept links (ADR 0033)
+
+New in the rewrite, with the Python app as its reference: `core/ops/concept-graph.ts` (`concept_graph.save`, `concept_graph.view`;
+`throughline/concept_graph.py` is the reference `tests/concept-graph.test.ts` compares against) keeps the graph as a
+`records` row (`concept_graph/graph`). `linkable` gives a lesson's prompt its concepts (`conceptLinks` in
+`core/teach/prompts.ts`, added only when the course has a graph, so prompt comparisons without one are unchanged). The
+page reads it from `GET /api/courses/:course/concept-graph` (`web/src/lib/concepts.svelte.ts`, again when a section or
+chapter row changes), `markdown.ts` turns `concept:` links into buttons, and `ConceptCard.svelte` shows a known concept's
+card on hover or click; others stay plain words.
+
 ## Measurements (18 December 2026, the owner's largest course)
 
 Machine: the owner's WSL2 laptop, Chromium headless through Playwright, 1440 × 900. The course is format 7, 180.7 MB,

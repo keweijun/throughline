@@ -380,13 +380,29 @@ class StudioStore {
     return this.waiting[0]?.params.threadId ?? this.working[0] ?? null;
   }
 
-  async refreshThreads() {
-    try {
-      const view = await api.get<{ threads: StudioThread[] }>(this.url('/api/studio'));
-      this.threads = view.threads;
-    } catch {
-      // The next event or visit tries again.
+  // One list read at a time, and one more after it for whatever asked meanwhile: a burst of events must not hold several
+  // of the browser's six connections to this host (two are the course's and Studio's event streams), or Stop would
+  // queue behind reads a hung Codex never answers.
+  #listing: Promise<void> | null = null;
+  #listAgain = false;
+
+  async refreshThreads(): Promise<void> {
+    if (this.#listing) {
+      this.#listAgain = true;
+      return this.#listing;
     }
+    this.#listing = (async () => {
+      do {
+        this.#listAgain = false;
+        try {
+          const view = await api.get<{ threads: StudioThread[] }>(this.url('/api/studio'));
+          this.threads = view.threads;
+        } catch {
+          // The next event or visit tries again.
+        }
+      } while (this.#listAgain);
+    })().finally(() => (this.#listing = null));
+    return this.#listing;
   }
 
   // Counted, so a read that started before the learner switched access cannot put the old access back.

@@ -174,7 +174,35 @@ function writeJson(path: string, data: Record<string, unknown>): void {
 
 export type StudioEvent = { method: string; params: Record<string, unknown> };
 
-export class Studio {
+/** What Studio's routes ask of a person's Studio (routes.ts). The core's Studio, over a StudioAgent, is one; a host with
+ * many accounts may supply its own (its agents in sandboxes, its chats in its own records, a reader shown the owner's
+ * chats), with the same answers in the same shapes, and the page and routes stay as they are. `course` is a course
+ * folder, or LIBRARY. */
+export interface StudioService {
+  readonly library: string | null;
+  subscribe(listener: (event: StudioEvent) => void): () => void;
+  ready(): Promise<void>;
+  access(): ReturnType<Studio['access']>;
+  checkedAccess(): Promise<ReturnType<Studio['access']>>;
+  setFullAccess(on: boolean): ReturnType<Studio['access']>;
+  setUpSandbox(): Promise<unknown>;
+  choice(): { model: string; effort: string };
+  setChoice(model?: unknown, effort?: unknown): { model: string; effort: string };
+  activity(course: string): { running: string[]; waiting: unknown[]; chats: number };
+  threads(course: string): Promise<ReturnType<typeof summary>[]>;
+  history(course: string, thread: string): Promise<Record<string, unknown>>;
+  send(course: string, threadId: string | null, items: Record<string, unknown>[]): Promise<{ thread: string; turn: string; steered: boolean }>;
+  interrupt(course: string, thread: string): Promise<{ thread: string; restarted?: boolean }>;
+  rename(course: string, thread: string, name: string): Promise<{ thread: string }>;
+  archive(course: string, thread: string): Promise<{ thread: string }>;
+  answer(request: string, body: { decision?: unknown; answers?: unknown }): { id: string };
+  skills(course: string): Promise<{ name: string; path: string; title: string; description: string }[]>;
+  search(course: string, query: string): Promise<{ name: string; path: string; absolute: string }[]>;
+  intake(): string;
+  refile(thread: string, course: string): { thread: string; course: string };
+}
+
+export class Studio implements StudioService {
   private session: AgentSession | null = null;
   private starting: Promise<AgentSession> | null = null;
   /** Threads the running session has loaded for Studio. */

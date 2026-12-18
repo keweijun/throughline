@@ -287,7 +287,9 @@ one learner's machine; a host with many accounts supplies its own and builds its
 
 **A host with many accounts** builds on the same server and page:
 
-- *Server.* It mounts `CourseServer.app` behind its own guard (sign-in, its own routes). `GET /api/session?course=key`
+- *Server.* It mounts `CourseServer.app` behind its own guard (sign-in, its own routes). `Seams.studio` may return the core's `Studio`
+  over the host's own `StudioAgent`, or any `StudioService` (`core/studio/studio.ts`) that keeps chats its own way;
+  Studio's routes refuse messages, renames, archives and uploads with `read_only` where the offer is read-only. `GET /api/session?course=key`
   answers with the offer for that course; `offer.learn` false makes every action answer 409 `read_only`. `Seams.models`
   is asked once per open course, so a host charges the model to the course's owner. `ModelChoice.channel` is the
   turn's channel. `busy()` says whether any open course has a turn running (a restart waits for it), and
@@ -298,7 +300,9 @@ one learner's machine; a host with many accounts supplies its own and builds its
   (`web/src/lib/host.svelte.ts`) first: `offer` arrives with the session (`learn` false hides every control that
   changes the course and opens no context menu; `library` false hides the course switcher; `studio` false hides
   Studio's place, hand-offs and introduction), `name` replaces the product's name in the sidebar's brand, `keepsLanguage` keeps the person's interface language across courses, `startAt` chooses where the page opens (a
-  section, a chapter or Studio, given the route and the learner's latest lesson), `slots` are its own components mounted in the rail,
+  section, a chapter or Studio, given the route and the learner's latest lesson), `studio.hosted` says the host runs Studio's agent itself (no access or
+  model to choose, no Codex chat to open instead, a hand-off in one click), `reword` gives its wording for a catalog
+  message, `events.track` hears hand-offs and suggestions taken or dismissed, `slots` are its own components mounted in the rail,
   the course bar, above the sheet and in place of a failed turn's error, `events.screen` hears each place shown, and
   `openCourse` replaces switching by address. `App`'s `sidebar` false leaves the app sidebar to a host that draws it beside
   its own pages and the course alike. Locally nothing is set and the page is as before. A lane adding a

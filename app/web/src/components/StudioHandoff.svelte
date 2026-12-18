@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { host } from '../lib/host.svelte';
   import { ArrowUpRight } from 'lucide';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
@@ -49,12 +50,12 @@
   });
 
   $effect(() => {
-    if (studio.access === null) void studio.loadAccess();
+    if (studio.access === null && !host.studio.hosted) void studio.loadAccess();
   });
 
   function start() {
     problem = null;
-    if (studio.access?.full_access) void send();
+    if (studio.access?.full_access || host.studio.hosted) void send(); // a host's sandbox is the boundary: one click
     else confirming = true;
   }
 
@@ -90,6 +91,7 @@
 {/snippet}
 
 <!-- The variant's class is prefixed: a bare `chip` would take the global chip badge's look. -->
+{#if host.offer.learn}
 <div class="handoff as-{variant}" class:card={variant === 'offer'} class:card-accent={variant === 'offer'} role="group" aria-label={t("Studio: {label}", { label })}>
   {#if variant === 'offer'}
     <p class="what"><span class="badge">{t("Studio")}</span> {label}</p>
@@ -117,10 +119,11 @@
     <p class="problem error-message">
       {problem}
       {#if unrecorded}<button class="link" onclick={() => showStudio({ thread: unrecorded! })}>{t("Open")}</button>
-      {:else}{t("The request is copied: paste it into a Codex chat.")}{/if}
+      {:else if !host.studio.hosted}{t("The request is copied: paste it into a Codex chat.")}{/if}
     </p>
   {/if}
 </div>
+{/if}
 
 <style>
   /* One row: what Studio will do on the left, the action or how it is going on the right; the confirmation and any

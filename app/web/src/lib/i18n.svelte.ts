@@ -1,5 +1,6 @@
 // Today's interface strings (web/src/lib/i18n.svelte.ts), only those this page uses. Only interface strings belong
 // here; imported and generated content stays unchanged. The locale follows the course's preferences.language.
+import { host } from './host.svelte';
 export type Language = 'en' | 'zh-CN';
 export const locale = $state<{ language: Language }>({ language: 'en' });
 
@@ -367,6 +368,7 @@ const messages = {
   "Studio cannot run here.": "这里无法运行课程工坊。",
   "Studio chats": "课程工坊对话",
   "Studio could not start Codex.": "课程工坊无法启动 Codex。",
+  "No Studio chats in this course yet.": "这门课程还没有课程工坊对话。",
   "Studio finished in “{chat}”.": "课程工坊在“{chat}”中完成了。",
   "Studio is working on it": "课程工坊正在处理",
   "Studio is working on it, but this card could not keep track of it. Open the chat in Studio.": "课程工坊已在处理，但这张卡片无法跟进进度。请在课程工坊中打开对话。",
@@ -433,7 +435,7 @@ const messages = {
 export type MessageKey
  = keyof typeof messages;
 export function t(key: MessageKey, values: Record<string, string | number> = {}): string {
-  const template = locale.language === 'zh-CN' ? messages[key] : key;
+  const template = host.reword?.(key, locale.language) ?? (locale.language === 'zh-CN' ? messages[key] : key);
   return template.replace(/\{(\w+)\}/g, (match, name) => String(values[name] ?? match));
 }
 // Server diagnostics may contain provider-specific text; keep unknown details intact.

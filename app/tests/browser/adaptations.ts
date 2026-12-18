@@ -273,6 +273,12 @@ export const REWRITES: SpecRewrite[] = [
     replace: `  // Studio has no control of its own to point at; Help opens it on the Course page.
   await page.locator('#open-help').click();`,
   },
+  {
+    spec: 'studio.spec.ts',
+    reason: 'Single-letter shortcuts were dropped; click the Studio button and focus the box instead.',
+    find: "  await page.keyboard.press('d');",
+    replace: "  await page.locator('#open-course').click();\n  await page.locator('#studio-input').click();",
+  },
 ];
 
 /** Applies every rewrite and skip registered for `spec` to its source text, throwing if any target no longer matches. */

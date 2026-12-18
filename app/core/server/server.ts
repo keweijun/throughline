@@ -111,6 +111,17 @@ export class CourseServer {
       act(c, ({ teacher }, body) => teacher.answerCheck(c.req.param('id')!, c.req.param('turn')!, body.choice as number | 'unsure')),
     );
     app.post('/api/courses/:course/turns/:id/pause', (c) => act(c, ({ teacher }) => teacher.pause(c.req.param('id')!)));
+    app.put('/api/courses/:course/preferences', (c) =>
+      act(c, ({ course }, body) => {
+        const language = body.language;
+        if (language !== 'en' && language !== 'zh-CN') throw new OperationError('invalid_preferences', 'Language must be en or zh-CN');
+        return course.write((r) => {
+          const next = { ...(r.setting<Record<string, unknown>>('preferences') ?? {}), language };
+          r.putSetting('preferences', next);
+          return { preferences: next };
+        });
+      }),
+    );
 
     sourceRoutes(app);
     courseRoutes(app, act);

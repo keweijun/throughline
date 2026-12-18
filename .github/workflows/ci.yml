@@ -138,6 +138,28 @@ jobs:
           path: app/test-results/browser
           retention-days: 7
 
+  # Builds the six single-file executables and SHA256SUMS on rewrite PRs/pushes and uploads them as a workflow artifact
+  # (never tags or publishes a GitHub release).
+  build-artefacts:
+    name: Build single-file executables
+    if: github.base_ref == 'rewrite' || github.ref == 'refs/heads/rewrite' || startsWith(github.head_ref, 'rewrite')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/build.ts --measure
+      - uses: actions/upload-artifact@v4
+        with:
+          name: throughline-binaries
+          path: app/dist/bin
+          retention-days: 7
+
   version:
     name: Version and changelog
     if: github.event_name == 'pull_request'

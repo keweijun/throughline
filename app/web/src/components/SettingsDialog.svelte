@@ -307,7 +307,7 @@
   <!-- Four levels, each a step quieter than the one above: the dialog's name over its categories, the open
        category's title, a group's label over its card, and each row's title over its description. -->
   <nav aria-label={t("Settings")}>
-    <h2 id="settings-title">{t("Settings")}</h2>
+    <h2 class="title-dialog" id="settings-title">{t("Settings")}</h2>
     {#each panes as item (item.id)}
       <button class="category" aria-current={pane === item.id ? 'page' : undefined} onclick={() => (pane = item.id)}>
         {@render icon(item.id)}{t(item.label)}
@@ -615,10 +615,6 @@
 
   h2 {
     padding: 0 0.5rem 0.875rem;
-    font-family: var(--serif);
-    font-size: var(--step-2);
-    font-weight: 600;
-    line-height: 1.2;
   }
 
   .category {

@@ -93,7 +93,7 @@
               </button>
             </li>
           {:else}
-            <li class="none">{t('No matching courses')}</li>
+            <li class="none panel-empty">{t('No matching courses')}</li>
           {/each}
         </ul>
       {/if}
@@ -324,8 +324,6 @@
 
   .none {
     padding: 1rem 0.5rem;
-    color: var(--ink-soft);
-    font-size: var(--step--1);
   }
 
   input {

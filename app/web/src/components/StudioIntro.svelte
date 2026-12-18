@@ -51,7 +51,7 @@
 {#if shown}
   <aside class="intro card card-accent" aria-labelledby="studio-intro-title">
     <header>
-      <h2 id="studio-intro-title">{t("Codex works on this course with you")}</h2>
+      <h2 class="title-card" id="studio-intro-title">{t("Codex works on this course with you")}</h2>
       <button class="btn btn-quiet btn-small btn-round close" onclick={() => seen.mark(KEY)} aria-label={t("Close")} title={t("Close")}>
         <Icon icon={X} size={16} />
       </button>
@@ -92,10 +92,6 @@
     color: var(--pencil);
   }
 
-  h2 {
-    font-size: var(--step-0);
-    font-weight: 600;
-  }
 
   p {
     margin: 0;

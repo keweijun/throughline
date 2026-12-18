@@ -43,7 +43,7 @@
   <!-- What it is on the left, starting it on the right. -->
   <div class="start">
     <div>
-      <h2 id="drill-title">{t("Drill this chapter")}</h2>
+      <h2 class="title-card" id="drill-title">{t("Drill this chapter")}</h2>
       <p class="note">{t("A few of this chapter's earlier exercises asked again, with new questions that span it. Answer from memory: each answer counts for the sections it tests. It opens in Review.")}</p>
     </div>
     {#if host.offer.learn}
@@ -72,10 +72,6 @@
     gap: 1rem;
   }
 
-  h2 {
-    font-size: var(--step-0);
-    font-weight: 600;
-  }
 
   .start {
     display: flex;

@@ -133,7 +133,7 @@
   {#if open === 'model'}
     <!-- Effort first: it is switched more often than the model, and stays in view above a long list of models. -->
     <div class="menu popover" role="group" transition:pop aria-label={t("Studio's model and reasoning effort")}>
-      <p class="label">{t("Reasoning effort")}</p>
+      <p class="label label-field">{t("Reasoning effort")}</p>
       <div class="segmented" role="radiogroup" aria-label={t("Reasoning effort")}>
         {#each efforts as option (option.id)}
           <label>
@@ -148,7 +148,7 @@
         {/each}
       </div>
       <p class="note">{t("Applies to Studio from the next message. Lessons keep the teacher's model, set in Settings.")}</p>
-      <p class="label">{t("Model")}</p>
+      <p class="label label-field">{t("Model")}</p>
       {#if !studio.models}
         <p class="note" role="status" class:error-message={!!modelsError}>{modelsError ? `${t("Could not load models from Codex:")} ${modelsError}` : t("Loading models from Codex…")}</p>
       {/if}
@@ -249,11 +249,6 @@
     left: auto;
   }
 
-  .label {
-    font-size: var(--step--1);
-    font-weight: 600;
-    color: var(--ink-soft);
-  }
 
   .options {
     display: grid;

@@ -41,10 +41,10 @@
 
 <section class="key-points card" class:in-sheet={section} aria-label={section ? concept?.title : t("Key points")}>
   {#if section}
-    <h3><button class="link" onclick={() => app.view(value.concept_id)}>{concept?.title ?? value.concept_id}</button></h3>
+    <h3 class="title-card"><button class="link" onclick={() => app.view(value.concept_id)}>{concept?.title ?? value.concept_id}</button></h3>
   {:else}
     <header>
-      <h2>{t("Key points")}</h2>
+      <h2 class="title-card">{t("Key points")}</h2>
       {#if courseName && concept && host.offer.learn && host.offer.studio !== false}
         <CodexLink
           class="change"
@@ -102,15 +102,7 @@
     gap: 0.4rem 1rem;
   }
 
-  h2 {
-    font-size: var(--step-0);
-    font-weight: 600;
-  }
 
-  h3 {
-    font-size: var(--step-0);
-    font-weight: 600;
-  }
 
   header :global(.change) {
     font-size: var(--step--1);
@@ -174,19 +166,6 @@
 
   .cited :global(p) {
     display: inline;
-  }
-
-  .link {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .link:hover {
-    text-decoration: underline;
   }
 
   .test {

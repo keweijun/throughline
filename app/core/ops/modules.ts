@@ -2,7 +2,9 @@
 // one line; core/ops/registry.ts says how an operation is written.
 import { register, stub } from './registry';
 import { OPERATIONS as core } from './core';
-import { OPERATIONS as lessonSkeleton } from './lesson-skeleton';
+import { OPERATIONS as teaching } from './teaching';
+import { OPERATIONS as streaming } from './streaming';
+import { OPERATIONS as lessons } from './lessons';
 import { OPERATIONS as sources } from './sources';
 import { OPERATIONS as memory } from './memory';
 import { OPERATIONS as keyPoints } from './key-points';
@@ -18,7 +20,9 @@ import { OPERATIONS as background } from './background';
 import { STUBS } from './stubs';
 
 register(core);
-register(lessonSkeleton);
+register(teaching);
+register(streaming);
+register(lessons);
 register(sources);
 register(memory);
 register(keyPoints);

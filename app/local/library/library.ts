@@ -137,6 +137,9 @@ function oldSummary(path: string): Summary {
       const row = db.get<{ value: string }>('SELECT value FROM documents WHERE namespace = ? AND key = ?', namespace, key);
       return row ? JSON.parse(row.value) : null;
     };
+    // A course from a newer Throughline is refused, as opening it would be.
+    const format = Number((doc('course', 'schema') ?? {}).version ?? 1);
+    if (format > 7) throw new OperationError('course_too_new', `This course was saved by a newer version of Throughline (format ${format}); update Throughline to open it`);
     const model = doc('curriculum', 'model') ?? {};
     const position = doc('course', 'position') ?? {};
     const route: string[] = Array.isArray(model.route) ? model.route : [];

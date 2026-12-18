@@ -173,3 +173,17 @@ describe('the library and Studio', () => {
     await studio.close?.();
   });
 });
+
+describe('courses from a newer Throughline', () => {
+  test('are listed with the error, in either format, and not converted', async () => {
+    const root = tempDir();
+    const old = fixtureCourse(7, join(root, 'old'));
+    const { Db } = await import('../core/platform/db');
+    const db = new Db(join(old, 'course.sqlite3'));
+    db.run("UPDATE documents SET value = '{\"version\": 9}' WHERE namespace = 'course' AND key = 'schema'");
+    db.close();
+    const [listed] = await listCourses(root);
+    expect(listed.error).toContain('newer version of Throughline (format 9)');
+    expect(needsConversion(join(old, 'course.sqlite3'))).toBe(true);
+  });
+});

@@ -117,6 +117,14 @@ function runIn(tx: Transactions, folder: string, name: string, op: Operation, re
   });
 }
 
+/** Runs a registered operation inside the caller's transaction (the turn engine, inside `course.write`), as a Python
+ * feature calls `self.operation(...)` while the host holds its lock. Not for operations needing PDFium. */
+export function runOp(records: Records, plan: Plan, folder: string, request: Doc): unknown {
+  const { name, op } = lookup(request);
+  if (op.pdf) throw new Error(`${name} needs PDFium; use executeOn`);
+  return op.run({ records, plan, folder }, request);
+}
+
 /** Runs one request on a course the server holds open; its writes reach the page's live copy at once. */
 export async function executeOn(course: Course, request: unknown, options: ExecuteOptions = {}): Promise<unknown> {
   const { name, op } = lookup(request);

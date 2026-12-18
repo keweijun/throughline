@@ -68,4 +68,4 @@ export function requireText(request: Doc, key: string): string {
   return value;
 }
 
-export const now = () => Date.now() / 1000;
+export { now } from '../course/operations';

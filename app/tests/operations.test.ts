@@ -152,3 +152,11 @@ describe('the registered operations', () => {
     expect(() => register({ 'test.stubbed': { run: () => 'twice' } })).toThrow('registered twice');
   });
 });
+
+describe('the guided-learning name', () => {
+  test('the program knows which name ran it; bare guided-learning does not open the app', async () => {
+    const { calledAs } = await import('../local/cli');
+    expect(calledAs('/home/me/.local/bin/guided-learning')).toBe('guided-learning');
+    expect(calledAs('C:\\Programs\\Throughline\\throughline.exe')).toBe('throughline');
+  });
+});

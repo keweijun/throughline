@@ -102,9 +102,8 @@ Both are async only for PDFium; nothing awaits inside the transaction.
 **The command.** `throughline --workspace <folder> | --course <name> [--request <file>]` is `bun local/cli.ts ...` in a
 checkout (the compiled binary later). Output is Python's: `{"ok": true, "result": ...}` /
 `{"ok": false, "error": {code, message}}`, ASCII-escaped with `", "` and `": "` separators, exit 1 on error,
-`internal_error` for a bug. `core/ops/lesson-skeleton.ts` registers what the skeleton ported (`stream.*`, `lesson.*`,
-`mainline.enter`, `session.resume`, `interaction.record`, `curriculum.context`, `deferred.list`); lane A moves those
-into its own modules. `tests/operations.test.ts` checks the entry point, the stub rules, and which of the 50 promised
+`internal_error` for a bug. The skeleton's lesson operations now live in lane A's `teaching.ts`, `streaming.ts` and
+`lessons.ts` (`curriculum.context` in lane B's `curriculum.ts`). `tests/operations.test.ts` checks the entry point, the stub rules, and which of the 50 promised
 operations (`tests/test_stable_operations.py`) are registered.
 
 ## Per-user files and settings (lane D)
@@ -203,6 +202,46 @@ the library, the launcher and whether a host runs; exit 1 on a failure. `local/c
 Never run `setup`, `doctor`'s probe or the launcher against the owner's real folders: set `HOME`, `XDG_CONFIG_HOME`,
 `XDG_DATA_HOME`, `THROUGHLINE_HOME`, `THROUGHLINE_SKILLS_DIR`, `THROUGHLINE_APPLICATIONS` and `CODEX_CLI_PATH` to scratch
 paths.
+
+## Build, install and update (lane D)
+
+Throughline 1.0 ships as one self-contained executable per platform (Proposed ADR 0032, superseding ADR 0021 for 1.0):
+
+- **Build (`app/scripts/build.ts`, `bun run build`)**: builds the Svelte page (`vite build` into `app/dist/web`), then compiles `local/cli.ts` with `bun build --compile --minify --bytecode --format=esm --asset=dist/web --no-compile-autoload-dotenv --no-compile-autoload-bunfig` and `--define=THROUGHLINE_BUILD_VERSION=...` for all six targets (`linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64`, `windows-x64`, `windows-arm64`), and writes `SHA256SUMS` beside them in `app/dist/bin/` (gitignored). `local/page.ts` serves the embedded page from `Bun.embeddedFiles` in compiled binaries and falls back to `app/dist/web` in a checkout. CI's `build-artefacts` job builds all six targets on `rewrite` pushes/PRs and uploads `app/dist/bin` as a workflow artifact (never tagging or releasing).
+- **Install (`app/install/install.sh`, `app/install/install.ps1`, `app/install/README.md`)**: stops any running host, downloads `throughline-<os>-<arch>[.exe]` and `SHA256SUMS` from `THROUGHLINE_DOWNLOAD_URL` (default `https://github.com/keweijun/throughline/releases/latest/download`), verifies SHA-256 before touching the installed executable, installs into `~/.local/bin` (`$XDG_BIN_HOME`) or `%LOCALAPPDATA%\Programs\Throughline` (adding it to the user `PATH` on Windows), and runs `throughline setup`. `app/install/README.md` documents Windows SmartScreen/Defender unsigned-binary guidance and macOS quarantine notes.
+- **Self-update (`app/local/updates.ts`, mounted by `updateRoutes` in `app/local/serve.ts`)**: `GET /api/about`, `GET /api/update[?fresh=1]` (6-hour cache, numeric version compare, development checkouts never behind, `THROUGHLINE_UPDATE_URL` override, `update_check_failed` 502), and `GET`/`POST /api/update/install`. Updating no longer spawns Codex: the host downloads `SHA256SUMS` and the new platform binary, verifies SHA-256, stages it beside the running executable, renames the running executable to `<exe>.old`, moves the new executable into place, writes `.throughline/update.json` and `update-result.json`, releases its port and `host.json`, spawns `<exe> open --port <port> --no-browser` detached, and exits. Startup (`cli.ts`, `open.ts`) deletes leftover `<exe>.old`.
+
+**Measurements (18 December 2026, Bun 1.4.5 on Linux x64 WSL2, `bun scripts/build.ts --measure`)**:
+
+| Target | Size | Gzipped | Cross-compile time |
+|---|---|---|---|
+| `throughline-linux-x64` | 122.7 MB | 59.0 MB | 0.4 s |
+| `throughline-linux-arm64` | 122.7 MB | 59.4 MB | 0.5 s |
+| `throughline-darwin-x64` | 111.7 MB | 50.9 MB | 0.5 s |
+| `throughline-darwin-arm64` | 102.7 MB | 48.5 MB | 0.7 s |
+| `throughline-windows-x64.exe` | 128.8 MB | 62.3 MB | 0.6 s |
+| `throughline-windows-arm64.exe` | 113.7 MB | 57.3 MB | 0.6 s |
+
+- Full 6-target build including `vite build` (`0.9 s`), gzip measurements, and startup benchmark: 13 s.
+- Start-up on `linux-x64` (median wall time): `throughline --version` 10 ms; `course.status` 11 ms.
+- End-to-end local verification (port 8698, isolated scratch folders): `install.sh` downloaded, verified, installed, ran `setup --no-open`, and rejected a tampered `SHA256SUMS`; live compiled self-update swapped a running `1.0.0` host to `1.1.0` on the same port (verify + swap in ~160 ms on loopback), resumed with a new PID and version `1.1.0`, cleared `update.json`/`update-result.json`, and deleted `throughline.old` on startup.
+
+## Lane D: changed from the Python app, and dropped
+
+- **One open course per host, `course_changed`, `X-Throughline-Course`**: dropped. Python's host held one course at a
+  time, so a page had to say which course it loaded and was refused (409 `course_changed`) after another tab switched.
+  Every course URL here names its course by key (`/api/courses/:key/...`) and the server holds any number open, so a
+  page can never write into another course; the library's `open` only converts and reports the key.
+- **Listing never migrates**: `throughline courses` and the library read an old-format course without converting it
+  (`convert: "needed"`); Python's listing migrated it as a side effect. A course from a newer Throughline is listed
+  with its `course_too_new` error, in either format.
+- **Updates without Codex** (ADR 0032, proposed): the host swaps in the new executable after checking its SHA-256; no
+  `codex exec`. Before cut-over the update check finds no version on `stable` and shows nothing.
+- **`doctor`** names Bun and the executable instead of Python.
+- **Legacy host key** (`host-key`, 0.52–0.54) and stopping hosts from before sign-in codes by that key: dropped (the
+  spec's "handling of older running hosts"). A host that refuses the current key is still stopped by its pid.
+- **Logs**: `host.log` is written by the host's own small rotating writer (2 MiB × 3), not Python's logging handler;
+  what a crash prints before it goes to `host-output.log`, as before.
 
 ## Browser tests
 
@@ -435,10 +474,77 @@ Not finished in this lane:
 - **Chapter page**: exercise counts and source coverage counts are not in the live copy; the page leaves them out.
   A failed build shows "failed" without its message (`chapter_builds.error` is in `data`; give it a column).
 - **Desktop notifications** are wired but nothing turns them on until Settings offers it (lane D).
-- **Browser specs** for reader, figures, studio, chapters and chapter-build wait for their fixture hosts to be ported
-  (`app/tests/browser/hosts/`); not done in this lane.
+- **Browser specs** of lane B's area run against the new app (fixture hosts in `app/tests/browser/hosts/`): figures 1/1,
+  chapter-build 2/2, studio 23/27, chapters 6/10, reader 8/22, lists 1/2, context-menus 1/2. Every failure left stops at
+  another lane's page: Questions, Notes, "Ask about this passage", practice citations, key points, Review (lane A);
+  Settings, help, the library page and its Studio (lane D). `app/tests/browser/fixture.ts` maps the specs' old
+  single-course URLs (`**/api/sources/...`, `**/api/sections/enter`) and their `GET /api/state` reads onto the new
+  routes and the live copy, so the specs stay unchanged.
 
 Dropped: `renderer_unavailable` (PDF support is always there); the Codex-too-old `codex://` fallback stays as today.
+
+## Learning (lane A)
+
+**Prompts.** `core/teach/wording.ts` now holds every string, number and table of `prompts.py` (and the widget library,
+`WIDGET_LIBRARY`), generated by `scripts/port-wording.py`; nothing model-facing is typed by hand. The prompt functions
+beyond a lesson's (side questions, practice, review sets, chapter quizzes, preparation, memory requests and
+consolidation, key points jobs, chapter sheets, drills) are `core/teach/requests.ts`, each compared with Python's in
+`tests/requests.test.ts`.
+
+**One reply parser** (`core/teach/reply.ts`): `taggedJson`/`taggedObject` (Python's `tagged_json`), `parseJson`
+(`parse_json`), `stripNotes` (`memory.strip`) and every block pattern. Changed from Python, as the spec decided: JSON that
+fails only because a model left LaTeX backslashes unescaped (`\alpha`, `\sum`) is read again with each backslash that
+starts no valid JSON escape doubled. Python dropped such a block (a step's plan, a check, a memory note, exercises). JSON
+Python reads is read exactly as Python reads it (`tests/reply.test.ts` compares both).
+
+**Operations so far**: every module of lane A is registered: `teaching`, `streaming`, `lessons` (these replaced the
+skeleton's `lesson-skeleton.ts`), `branches`, `practice`, `evidence`, `review`, `drills`, `sheets`, `mistakes`,
+`preparation`, `memory`, `key-points`, `annotations`, `preferences`, `widgets` (`core/ops/`), with the shared memory
+logic in `core/course/memory.ts` and Python string semantics (`casefold`, `strip`, `split`, `==` of JSON values) in
+`core/course/pystr.ts`. Each has a test that runs the same requests through both apps from fixture course 7 and reads
+its namespaces on fixtures 1–7 (`tests/{memory,notes,teaching,branches,practice,evidence,review,preparation}.test.ts`).
+Course changes and hand-offs are lane B's modules. `deferred.list` answers `{deferred_explanations}` as Python does (the
+skeleton answered `{items}`).
+
+**Exercise outcome columns**: `core/course/exercises.ts` ports `practice.part_count`, `practice.part_statuses` and
+`review.outcome`; the converter's mapping stores them on the live `exercises` row (`part_count`, `part_statuses`,
+`attempt_count`, `outcome`), so the page shows parts correct and solved / needs another try without bodies.
+`tests/exercises.test.ts` compares them with Python's on every task of fixtures 1–7 and on made-up cases.
+
+**The turn engine beyond lessons** (`core/teach/learning.ts`, `features.ts`). The `Teacher` keeps the turn lifecycle and
+the lesson flow (Navigation); it constructs `teacher.learning`, which holds the host's other features: side questions
+(`ask`, `reply`, `choose`, `returnToMainline`), practice (`generate`, `replace`, `act`, `stopPractice`, crash
+reconciliation in `practiceState`), drills, review answers and warm-ups, memory requests and section-end consolidation,
+key points from a lesson's last step and the idle key points and chapter sheet jobs, course changes, preparation
+(`schedule`, retried explicitly), `setPreferences`, moving on (`enter` consolidates the section left, `nextSection`,
+`skipChapter`), and the crash recovery of questions and memory. The Teacher calls into it through four hooks, in the
+Python host's feature order: `beforeStart` (pauses background work, reconciles preparation), `afterComplete` (every
+feature's `on_complete` after navigation's, each guarded so one failing hook leaves the others to run), `extraImages`
+(a side question's or answer's attached images) and `fast` (a drill's turns and its assessments on the small model).
+`teacher.resume` is `host.resume_turn`. The background loop (`learning.start()`, started by the server with lane B's
+build loop) prepares the next section and writes missing key points while the learner's own work is idle; any turn
+ending wakes it (`teacher.whenIdle`). Features call operations by name through `runOp`, each in its own transaction, as
+Python's features call `self.operation`.
+
+`buildPrompt` (`core/teach/prompts.ts`) dispatches every channel as `host.build_prompt` did. `tests/turns.test.ts`
+runs four scenarios through `scripts/python-turns.py` and the port with the same canned replies
+(`tests/fixtures/turn-replies.json`) and compares every prompt byte for byte, times and uuids aside: a side question
+with its decision and a follow-up; exercises generated, an answer assessed by part, a hint and a question about an
+exercise; a memory request, preparation of the next section, leaving a section (consolidation), the idle key points
+and chapter sheet jobs; a drill and More questions. One real Codex side question (`scripts/real-question.ts`,
+gpt-6.1-sol priority, on a copy of the real course): first words after 5.7 s, the reply complete in 13.5 s, its
+decision (short, local) recorded.
+
+**Routes** (`core/server/learning.ts`): Python's endpoints under `/api/courses/:course`: questions, annotations, memory,
+practice, drills, review answers and warm-ups, sheets, preferences, `sections/next`, `turns/:id/resume`,
+`preparation/retry`; `sections/:id/enter` now goes through `learning.enter`. An action's JSON body may be empty.
+
+**The clock**: `now()` (`core/course/operations.ts`) is `time.time()` to the microsecond and never repeats. With
+`Date.now()`, records written within one millisecond tied on `created_at`, and lists Python sorts by time came out in
+another order (seen as a flaky annotations comparison).
+
+**The page**: lessons are typeset only near the view (`web/src/lib/inview.ts`; see Measurements). `lib/panel.ts`,
+`PanelScope` and `PanelGroups` are today's list helpers for the Questions and Notes tabs.
 
 ## Measurements (18 December 2026, the owner's largest course)
 
@@ -509,6 +615,12 @@ operation registry and trimming `changes` landed): conversion 2.2 s, every docum
 gzipped), built in 9 ms; clicks (5 runs, fake model), event median / max: open a section 16 / 32 ms, Study from here
 16 / 32, start a lesson 16 / 32, Continue 16 / 16, answer a check 16 / 16; marks medians 45–46 ms. Targets met.
 
+**Re-measured by lane D after its pages landed** (18 December 2026, `rewrite` at 5963d88d, fresh copy of the real
+course): conversion 3.9 s (2.1 s writing), every document verified, 180.7 MB to 57.7 MB; first load 855 KB (231 KB
+gzipped), built in 11 ms, route drawn 416 ms after navigation; clicks (5 runs, fake model), event median / max: open a
+section 32 / 56 ms, Study from here 24 / 24, start a lesson 16 / 16, Continue 16 / 24, answer a check 16 / 16. Targets
+met.
+
 ## Changed from the notes, and why
 
 - **`data` columns everywhere**, and a codec (`core/db/record.ts`) that splits a document into columns and `data` and
@@ -551,10 +663,8 @@ gzipped), built in 9 ms; clicks (5 runs, fake model), event median / max: open a
   again free; not done yet. At normal CPU speed every open is under the target.
 - **Conversion on open of a library** is not wired: `serve` converts the folders it is given. Lane D owns the library,
   its listing and the conversion progress on the library card.
-- **The turn engine covers lessons only**: mainline turns and prepared steps, their completion hooks for the step plan,
-  check, memory note and course change. Key points from the last step, side questions, practice, drills, preparation
-  (background), memory consolidation, chapter builds, recaps and regenerating a paused turn are lane A's or B's;
-  `buildPrompt` refuses other channels. Source images sent with a first lesson are done (see "Sources and the reader").
+- **The turn engine** serves every channel (see "Learning (lane A)"); chapter builds are lane B's channel handler.
+  Recaps stay readable and are refused for regeneration (`recap_retired`), as in Python.
 - **`Records` reads whole small tables** for some lookups (`all('memory')`, `list('web_branches')`); fine at this size,
   worth plain queries when a lane touches them.
 - **Streaming text is persisted every 250 ms** as `stream.events` batches, each one change of the turn row; a crash

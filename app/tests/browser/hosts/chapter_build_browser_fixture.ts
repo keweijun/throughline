@@ -34,6 +34,7 @@ const MEASUREMENT = JSON.stringify({
 
 // Builds Measurement after a moment; every reply for Time evolution is rejected.
 serve({
+  folders: [root],
   library,
   models: fakeModel(async (prompt, turn) => {
     let text: string;

@@ -6,12 +6,12 @@
 import type { Doc } from '../db/record';
 import { OperationError, type Records } from '../course/records';
 import type { Plan } from '../course/operations';
-import { pyShuffle } from '../course/pyrandom';
-import { pyLen, pySlice, pyStrip } from '../course/pystr';
+import { pyLen, pyStrip } from '../course/pystr';
 import { recordResult } from './handoffs';
+import { FormatError, reviewQuestions } from './practice';
 import { get, isDoc, now, requireText, truthy } from './python';
 import type { OpContext, Operations } from './registry';
-import { MAX_QUESTIONS, scopeBasis, scopeSections, warmUps } from './review';
+import { scopeBasis, scopeSections, warmUps } from './review';
 
 const SESSIONS = 'drill_sessions';
 const KINDS = ['drill', 'chapter', 'warm_up'] as const;
@@ -23,153 +23,6 @@ const MAX_LABEL = 120;
 const MAX_TITLE = 200;
 const MAX_NOTE = 1000;
 const MAX_WRITTEN = 30; // a mock exam's sanity cap; Codex decides the paper's length
-
-// ---- private helpers ported from practice.py (and lessons._check) --------------------------------------------------
-
-const MAX_PART_LABEL = 40;
-const MAX_CHECK_OPTIONS = 5;
-const MAX_CHECK_TEXT = 1000;
-const MAX_CHECK_TITLE = 200;
-
-class FormatError extends Error {}
-
-function checkText(value: unknown, limit = MAX_CHECK_TEXT): string {
-  if (typeof value !== 'string' || !pyStrip(value) || pyLen(pyStrip(value)) > limit)
-    throw new OperationError('invalid_check', `Check question text must be nonempty and at most ${limit} characters`);
-  return pyStrip(value);
-}
-
-/** lessons._check (throughline/lessons.py): {idea, question, options: [{text, explanation}], correct}, options shuffled
- * once with Python's random.Random(seed). */
-function validateCheck(value: unknown, seed: string): Doc {
-  if (!isDoc(value)) throw new OperationError('invalid_check', 'A check question is {idea, question, options, correct}');
-  const options = get(value, 'options');
-  const correct = get(value, 'correct');
-  if (!Array.isArray(options) || options.length < 2 || options.length > MAX_CHECK_OPTIONS)
-    throw new OperationError('invalid_check', `A check question has 2 to ${MAX_CHECK_OPTIONS} options`);
-  if (typeof correct !== 'number' || !Number.isInteger(correct) || correct < 0 || correct >= options.length)
-    throw new OperationError('invalid_check', 'correct must be the index of an option');
-  const cleaned = options.map((option) => {
-    if (!isDoc(option)) throw new OperationError('invalid_check', 'Each option is {text, explanation}');
-    return { text: checkText(get(option, 'text'), MAX_CHECK_TITLE * 2), explanation: checkText(get(option, 'explanation')) };
-  });
-  if (new Set(cleaned.map((o) => o.text)).size < cleaned.length) throw new OperationError('invalid_check', 'Options repeat a text');
-  const order = pyShuffle([...cleaned.keys()], seed);
-  return {
-    idea: checkText(get(value, 'idea'), MAX_CHECK_TITLE),
-    question: checkText(get(value, 'question')),
-    options: order.map((i) => cleaned[i]),
-    correct: order.indexOf(correct),
-  };
-}
-
-/** practice._part (throughline/practice.py). */
-function isValidPart(p: unknown): boolean {
-  if (typeof p === 'string') return Boolean(pyStrip(p));
-  if (!isDoc(p)) return false;
-  if (Object.keys(p).some((k) => k !== 'label' && k !== 'text' && k !== 'concept_ids')) return false;
-  const text = get(p, 'text');
-  if (typeof text !== 'string' || !pyStrip(text)) return false;
-  if ('label' in p) {
-    const label = p.label;
-    if (typeof label !== 'string') return false;
-    const trimmed = pyStrip(label);
-    if (!trimmed || pyLen(trimmed) > MAX_PART_LABEL) return false;
-  }
-  if ('concept_ids' in p) {
-    const cids = p.concept_ids;
-    if (!Array.isArray(cids) || !cids.every((c) => typeof c === 'string')) return false;
-  }
-  return true;
-}
-
-/** practice._check_parts (throughline/practice.py). */
-function checkParts(q: Doc): void {
-  if ('parts' in q && (!Array.isArray(q.parts) || !q.parts.length || !q.parts.every(isValidPart))) {
-    throw new FormatError(`parts must list each part as nonempty text or {label, text} with a label of at most ${MAX_PART_LABEL} characters`);
-  }
-}
-
-/** practice._review_questions (throughline/practice.py): validates review questions over `allowed` sections; drops
- * malformed recall questions unless `strict` is true. */
-function reviewQuestions(
-  r: Records,
-  plan: Plan,
-  value: Doc,
-  result: Doc,
-  opts: { strict?: boolean; allowed?: string[]; cap?: number } = {},
-): Doc[] {
-  const strict = opts.strict ?? false;
-  const questions = get(result, 'questions');
-  if (!Array.isArray(questions) || !questions.length) throw new FormatError('Expected a list of questions');
-  const cap = opts.cap || MAX_QUESTIONS;
-  if (strict && questions.length > cap) throw new FormatError(`At most ${cap} questions`);
-  const allowed = opts.allowed ?? scopeSections(r, plan, (r.all('review_sets').get(value.set_id as string) as Doc | undefined) ?? {});
-  const allowedSet = new Set(allowed);
-  const kept: Doc[] = [];
-  const slice = questions.slice(0, cap);
-  for (let index = 0; index < slice.length; index++) {
-    const q = slice[index];
-    if (!isDoc(q) || typeof get(q, 'question') !== 'string' || !pyStrip(q.question as string)) throw new FormatError('question must be nonempty text');
-    const rawTested = get(q, 'tests_concept_ids');
-    if (!Array.isArray(rawTested) || !rawTested.length || rawTested.some((c) => typeof c !== 'string' || !allowedSet.has(c))) {
-      throw new FormatError('tests_concept_ids must list sections this review may test: ' + allowed.join(', '));
-    }
-    const tested = [...new Set(rawTested as string[])];
-    const kind = get(q, 'kind', 'apply');
-    if (kind === 'recall') {
-      let check: Doc;
-      try {
-        const idea = truthy(get(q, 'idea')) ? q.idea : pySlice(q.question as string, 200);
-        check = validateCheck({ ...q, idea }, `${value.id}:${index}`);
-      } catch (exc) {
-        if (!(exc instanceof OperationError)) throw exc;
-        if (strict) throw new FormatError(`Question ${index + 1}: ${exc.message}`);
-        continue;
-      }
-      kept.push({
-        kind: 'recall',
-        question: check.question,
-        idea: check.idea,
-        options: check.options,
-        correct: check.correct,
-        tests_concept_ids: tested,
-      });
-      continue;
-    }
-    if (kind !== 'apply') throw new FormatError('kind must be apply or recall');
-    checkParts(q);
-    const parts = get(q, 'parts');
-    if (
-      truthy(parts) &&
-      (parts as unknown[]).some(
-        (p) => isDoc(p) && ((get(p, 'concept_ids', []) as string[]) ?? []).some((c) => !tested.includes(c)),
-      )
-    ) {
-      throw new FormatError('A part may test only sections its question tests');
-    }
-    kept.push({
-      kind: 'apply',
-      question: q.question,
-      tests_concept_ids: tested,
-      ...(truthy(parts) ? { parts } : {}),
-    });
-  }
-  if (strict) {
-    // A paper's marks, as Codex gives them: kept with the question, shown beside it.
-    for (let i = 0; i < Math.min(slice.length, kept.length); i++) {
-      const q = slice[i] as Doc;
-      const marks = get(q, 'marks');
-      if (marks !== null && marks !== undefined) {
-        if (typeof marks !== 'number' || !Number.isInteger(marks) || marks < 1 || marks > 100)
-          throw new FormatError('marks is a whole number from 1 to 100');
-        kept[i].marks = marks;
-      }
-    }
-  }
-  if (!kept.length) throw new FormatError('No usable question');
-  return kept;
-}
 
 // ---- drill operations -----------------------------------------------------------------------------------------------
 

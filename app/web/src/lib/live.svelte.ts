@@ -12,6 +12,7 @@
 // - Rows are replaced whole, never mutated: a view compares or keeps them by identity. Optimistic edits (lib/course)
 //   write rows here too, through `Edit`, which can put back what it replaced.
 import { SvelteMap } from 'svelte/reactivity';
+import { site } from './base';
 
 export type Row = Record<string, unknown>;
 type Table = { columns: string[]; rows: unknown[][] };
@@ -125,7 +126,7 @@ export class Live {
   }
 
   async #load() {
-    const response = await fetch(`/api/courses/${encodeURIComponent(this.key!)}/live`);
+    const response = await fetch(site(`/api/courses/${encodeURIComponent(this.key!)}/live`));
     if (!response.ok) throw new Error(`Request failed (${response.status})`);
     const first = (await response.json()) as FirstLoad;
     for (const [name, table] of Object.entries(first.tables)) {
@@ -156,7 +157,7 @@ export class Live {
     const key = this.key;
     if (!key) return;
     this.#source?.close();
-    const source = new EventSource(`/api/courses/${encodeURIComponent(key)}/events?after=${this.seq}`);
+    const source = new EventSource(site(`/api/courses/${encodeURIComponent(key)}/events?after=${this.seq}`));
     this.#source = source;
     source.onopen = () => (this.connection = 'live');
     source.addEventListener('rows', (event) => this.#apply(JSON.parse((event as MessageEvent).data) as RowChange[]));

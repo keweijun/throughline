@@ -2,6 +2,7 @@
   import { t } from '../lib/i18n.svelte';
   import { course as app, type Turn, type TurnStatus } from '../lib/course.svelte';
   import type { MessageKey } from '../lib/i18n.svelte';
+  import { host } from '../lib/host.svelte';
 
   const lessonStatus: Record<TurnStatus, { label: MessageKey; tone: string }> = {
     running: { label: 'Writing', tone: 'accent' },
@@ -52,7 +53,7 @@
   <span class="turn-controls">
     {#if turn.status === 'running'}
       <span class="chip" role="status"><span class="live-dot" aria-hidden="true"></span>{label ?? t(status.label)}</span>
-      {#if controls}
+      {#if controls && host.offer.learn}
         <button class="btn btn-quiet btn-small" aria-busy={busy} disabled={busy} onclick={() => run(onstop ?? (() => app.pause(turn.id)))}>{stopLabel ?? t('Stop')}</button>
       {/if}
     {:else}

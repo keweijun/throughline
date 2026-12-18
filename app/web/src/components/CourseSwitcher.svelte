@@ -6,6 +6,7 @@
   import { courseColour } from '../lib/courseColour';
   import { courseList } from '../lib/courseList';
   import { course as app } from '../lib/course.svelte';
+  import { host } from '../lib/host.svelte';
 
   let open = $state(false);
   let filter = $state('');
@@ -14,6 +15,7 @@
   let search = $state<HTMLInputElement>();
   const title = $derived(app.title);
   const matches = $derived(courseList(app.library, filter));
+  const choose = (name: string, key?: string) => (host.openCourse && key ? host.openCourse(key) : void app.openCourse(name));
 
   $effect(() => {
     if (!open) return;
@@ -69,7 +71,7 @@
         {#each matches as c (c.path)}
           {@const current = c.path === app.library?.active}
           <button class="choice" style:--course-ink={courseColour(c.title ?? c.name)} aria-label={c.title ?? c.name}
-            aria-current={current ? 'page' : undefined} onclick={() => { close(); if (!current) void app.openCourse(c.name); }}>
+            aria-current={current ? 'page' : undefined} onclick={() => { close(); if (!current) choose(c.name, c.key); }}>
             <span>{c.title ?? c.name}{#if c.current}<small>{c.current}</small>{/if}</span>
             {#if current}<Icon icon={Check} size={16} />{/if}
           </button>

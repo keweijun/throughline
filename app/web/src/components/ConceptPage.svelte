@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { whenNear } from '../lib/inview';
+  let practiceNear = $state(false);
+  const near = (element: Element, onNear: () => void) => ({ destroy: whenNear(element, onNear) });
   import { Bookmark, BookmarkCheck, ChevronDown, X } from 'lucide';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
@@ -274,7 +277,11 @@
       <LessonRequest conceptId={conceptId} hasLesson={app.hasLesson(conceptId)} open={!!app.openLesson(conceptId)} />
     {/if}
 
-    <Practice conceptId={conceptId} {isCurrent} />
+    <!-- Exercises are drawn once they come within a screen of the view, as lessons are typeset (lib/inview): each
+         carries Markdown, formulas and an editor, which would otherwise all be built in the frame after the click. -->
+    <div class="practice-slot" use:near={() => (practiceNear = true)}>
+      {#if practiceNear}<Practice conceptId={conceptId} {isCurrent} />{/if}
+    </div>
 
     {#if isCurrent}
       <NextSection conceptId={conceptId} />

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { host } from '../lib/host.svelte';
   import Icon from './Icon.svelte';
   import { Check, Image } from 'lucide';
   import { markdown, type FileLink } from '../lib/markdown';
@@ -199,14 +200,15 @@
   <div class="user">
     {#each content as input, i (i)}
       {#if input.type === 'text' && input.text.startsWith(CONTEXT)}
-        <span class="origin" title={input.text.slice(CONTEXT.length)}>{input.text.slice(CONTEXT.length)}</span>
+        {@const origin = host.studio.text?.('said', input.text.slice(CONTEXT.length)) ?? input.text.slice(CONTEXT.length)}
+        <span class="origin" title={origin}>{origin}</span>
       {:else if input.type === 'text' && parseReply(input.text)}
         <!-- Answers to Codex's questions, sent in the form Codex reads, shown as what the learner answered. -->
         <dl class="replies">
           {#each parseReply(input.text) ?? [] as reply (reply.questionItemId)}<dt>{reply.question}</dt><dd>{reply.answer}</dd>{/each}
         </dl>
       {:else if input.type === 'text'}
-        <p class="said">{#each segments(input) as part, j (j)}{#if part.chip}<span class="chip">{part.text}</span>{:else}{part.text}{/if}{/each}</p>
+        <p class="said">{#each segments(input) as part, j (j)}{#if part.chip}<span class="chip">{part.text}</span>{:else}{host.studio.text?.('said', part.text) ?? part.text}{/if}{/each}</p>
       {:else if input.type === 'localImage'}
         <span class="attachment"><Icon icon={Image} size={16} /> {base(input.path)}</span>
       {:else if input.type === 'mention' && !content.some((c) => c.type === 'text' && c.text.includes(input.name))}
@@ -250,7 +252,7 @@
 
 {#snippet message(item: Extract<StudioItem, { type: 'agentMessage' }>)}
   {#if item.text}
-    <div class="prose said-by-codex" class:commentary={item.phase === 'commentary' && item !== answer} use:markdown={{ passage: false, language: locale.language, text: item.text, streaming: working, onFile: openFile }}></div>
+    <div class="prose said-by-codex" class:commentary={item.phase === 'commentary' && item !== answer} use:markdown={{ passage: false, language: locale.language, text: host.studio.text?.('agent', item.text, item.id) ?? item.text, streaming: working, onFile: openFile }}></div>
   {/if}
   {#if item.questions?.length}
     <StudioQuestions item={item.id} questions={item.questions} current={last} />
@@ -309,14 +311,14 @@
     </ol>
   {/if}
 
-  {#if working && last && !answer}
+  {#if working && last && !answer && !(host.studio.hosted && turn.items.at(-1)?.id.startsWith('line-'))}
     <p class="working" role="status"><span class="dot live-dot" aria-hidden="true"></span>{thinking || t("Working…")}</p>
   {/if}
   {#if answer}{@render message(answer)}{/if}
   {#if turn.status === 'interrupted'}
     <p class="ended">{t("Stopped")}</p>
   {:else if turn.status === 'failed' || turn.error}
-    <p class="ended error" role="alert">{turn.error?.message || t("Codex could not finish this.")}</p>
+    <p class="ended error" role="alert">{(turn.error?.message && (host.studio.text?.('error', turn.error.message) ?? turn.error.message)) || t("Codex could not finish this.")}</p>
   {/if}
 </div>
 

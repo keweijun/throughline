@@ -32,6 +32,11 @@ export const SKIPS: SpecSkip[] = [
     title: 'a burst of changes reloads the state once more at most, and a preparation change reloads only preparation',
     reason: 'Dropped in the rewrite: it counts Python whole-state /api/state reloads; the live copy applies changes row by row and has no state reload to coalesce.',
   },
+  {
+    spec: 'reader.spec.ts',
+    title: 'keyboard shortcuts move between sections and open the panels',
+    reason: "Single-letter shortcuts were dropped in 1.0 (the owner's decision)",
+  },
 ];
 
 /** Narrow replacements for specs that assume the earlier navigation, a Python-only endpoint, error name, or binary. */
@@ -241,6 +246,33 @@ export const REWRITES: SpecRewrite[] = [
     find: '#toggle-sidebar',
     replace: '#switch-course',
   })),
+  {
+    spec: 'reader.spec.ts',
+    reason: 'Single-letter shortcuts were dropped; click the Source button instead.',
+    find: "await page.keyboard.press('s');",
+    replace: "await page.locator('#toggle-source').click();",
+  },
+  {
+    spec: 'reader.spec.ts',
+    reason: 'Single-letter shortcuts were dropped; click the Notes button instead.',
+    find: "await page.keyboard.press('n');",
+    replace: "await page.locator('#toggle-notes').click();",
+  },
+  {
+    spec: 'reader.spec.ts',
+    reason: 'Help no longer has a Keyboard shortcuts section; Search keeps the only shortcut badge (Ctrl+K / ⌘K).',
+    find: `  await help.getByText('Keyboard shortcuts').click();
+  await expect(help.locator('kbd', { hasText: 'd' }).first()).toBeVisible();`,
+    replace: `  await expect(help.locator('kbd', { hasText: /Ctrl\\+K|⌘K/ })).toBeVisible();`,
+  },
+  {
+    spec: 'reader.spec.ts',
+    reason: 'Single-letter shortcuts were dropped; click the Help button instead.',
+    find: `  // Studio has no control of its own to point at; Help opens it on the Course page.
+  await page.keyboard.press('?');`,
+    replace: `  // Studio has no control of its own to point at; Help opens it on the Course page.
+  await page.locator('#open-help').click();`,
+  },
 ];
 
 /** Applies every rewrite and skip registered for `spec` to its source text, throwing if any target no longer matches. */

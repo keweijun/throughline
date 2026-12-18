@@ -7,8 +7,11 @@
   import Lesson from './Lesson.svelte';
   import LessonRequest from './LessonRequest.svelte';
   import Practice from './Practice.svelte';
+  import NextSection from './NextSection.svelte';
+  import KeyPoints from './KeyPoints.svelte';
   import StudioIntro from './StudioIntro.svelte';
   import CodexLink from './CodexLink.svelte';
+  import { learning } from '../lib/learning.svelte';
   import { host } from '../lib/host.svelte';
 
   // Today's section page (web/src/components/ConceptPage.svelte), drawn at once from the live copy (title, position,
@@ -28,6 +31,10 @@
   const earlier = $derived(lessons.filter((l) => app.replaced(l)));
   const current = $derived(lessons.filter((l) => !app.replaced(l)));
   const position = $derived(app.position);
+  // Key points (ADR 0024) end the lesson at the learner's position and open a finished section they come back to;
+  // while a lesson is being taught, the points it will rewrite wait.
+  const points = $derived(learning.sectionKeyPoints(conceptId));
+  const teaching = $derived(!!app.openLesson(conceptId) || lessons.some((l) => l.status === 'running'));
   const chapter = $derived(app.chapterOf(conceptId));
   const overview = $derived(conceptId ? app.overviews.get(conceptId) : undefined);
 
@@ -124,6 +131,10 @@
       {/if}
     </header>
 
+    {#if points && !isCurrent && !teaching}
+      <div class="points top"><KeyPoints value={points} /></div>
+    {/if}
+
     {#if lessons.length}
       <div class="lessons">
         {#if earlier.length}
@@ -150,11 +161,19 @@
       </div>
     {/if}
 
+    {#if points && isCurrent && !teaching}
+      <div class="points end"><KeyPoints value={points} /></div>
+    {/if}
+
     {#if isCurrent && host.offer.learn}
       <LessonRequest conceptId={conceptId} hasLesson={app.hasLesson(conceptId)} open={!!app.openLesson(conceptId)} />
     {/if}
 
     <Practice conceptId={conceptId} {isCurrent} />
+
+    {#if isCurrent}
+      <NextSection conceptId={conceptId} />
+    {/if}
   </article>
 {/if}
 
@@ -324,6 +343,14 @@
   }
 
 
+
+  .points.top {
+    margin-bottom: 2rem;
+  }
+
+  .points.end {
+    margin-top: 2.5rem;
+  }
 
   .lessons {
     display: grid;

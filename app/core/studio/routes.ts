@@ -244,14 +244,21 @@ export function studioRoutes(app: Hono<Env>, seams: Seams, places: StudioPlaces)
     return c.json(await Studio.upload(root, c.req.query('name') ?? '', c.req.raw.body, folder));
   });
 
+  // Images attached to answers, side questions and notes belong to the course and work without Studio; only the
+  // library's intake needs it.
+  const imageFolder = async (c: Context<Env>) => {
+    if (c.req.query('scope') === 'library') return (await scoped(c)).studio.intake();
+    const key = c.req.query('course');
+    const opened = key ? await places.open(c.get('who'), key) : null;
+    if (!opened) throw new StudioError('unknown_course', 'No such course');
+    return opened.entry.folder;
+  };
   app.post('/api/images', async (c) => {
-    const { course, opened, studio } = await scoped(c);
-    const folder = course === LIBRARY ? studio.intake() : opened!.entry.folder;
+    const folder = await imageFolder(c);
     return c.json({ image: saveImage(folder, new Uint8Array(await c.req.arrayBuffer())) });
   });
   app.get('/api/images/:name', async (c) => {
-    const { course, opened, studio } = await scoped(c);
-    const path = imagePath(course === LIBRARY ? studio.intake() : opened!.entry.folder, c.req.param('name'));
+    const path = imagePath(await imageFolder(c), c.req.param('name'));
     return new Response(Bun.file(path), { headers: { 'content-type': IMAGE_TYPES[path.split('.').pop()!] } });
   });
 

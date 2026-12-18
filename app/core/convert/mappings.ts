@@ -571,6 +571,7 @@ const practiceTasks: Mapping = {
       ...columns,
       id: key,
       ...exerciseColumns(doc),
+      history_count: (history ?? []).length,
       updated_at: (columns.created_at as number | null) ?? 0,
       data,
     });
@@ -631,6 +632,7 @@ const BRANCH: FieldSpec[] = [
   external('replies'),
   // What the Questions panel shows of a thread without its bodies (lane A).
   json('anchor'),
+  json('restore_point'),
   json('decision'),
   text('choice'),
   text('supplement_turn_id'),

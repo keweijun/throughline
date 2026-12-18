@@ -71,23 +71,63 @@ async function open(page: Page, module: string, children: ChildProcess[], option
   const base = `http://127.0.0.1:${out.toString().trim()}`;
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  // The reader's and section routes name the course now (/api/courses/<key>/...): adapt the old spec globs to them.
+  // The reader's, annotation and section routes name the course now (/api/courses/<key>/...): adapt the old spec globs to them.
+  const adaptGlob = (url: unknown) =>
+    typeof url !== 'string'
+      ? url
+      : url === '**/api/sections/enter'
+        ? '**/api/courses/*/sections/*/enter'
+        : url === '**/api/annotations'
+          ? '**/api/courses/*/annotations'
+          : url.replace('**/api/sources/', '**/api/courses/*/sources/');
   const route = page.route.bind(page);
   page.route = ((url: Parameters<Page['route']>[0], ...rest: unknown[]) =>
-    (route as (...args: unknown[]) => ReturnType<Page['route']>)(typeof url === 'string' ? url.replace('**/api/sources/', '**/api/courses/*/sources/') : url, ...rest)) as Page['route'];
+    (route as (...args: unknown[]) => ReturnType<Page['route']>)(adaptGlob(url), ...rest)) as Page['route'];
+  const unroute = page.unroute.bind(page);
+  page.unroute = ((url: Parameters<Page['unroute']>[0], ...rest: unknown[]) =>
+    (unroute as (...args: unknown[]) => ReturnType<Page['unroute']>)(adaptGlob(url), ...rest)) as Page['unroute'];
   const waitForResponse = page.waitForResponse.bind(page);
   page.waitForResponse = ((url: Parameters<Page['waitForResponse']>[0], ...rest: unknown[]) =>
-    (waitForResponse as (...args: unknown[]) => ReturnType<Page['waitForResponse']>)(
-      url === '**/api/sections/enter' ? '**/api/courses/*/sections/*/enter' : url,
-      ...rest,
-    )) as Page['waitForResponse'];
-  // Specs that read GET /api/state to inspect final server state read the live copy instead (no legacy /api/state route).
+    (waitForResponse as (...args: unknown[]) => ReturnType<Page['waitForResponse']>)(adaptGlob(url), ...rest)) as Page['waitForResponse'];
+  const waitForRequest = page.waitForRequest.bind(page);
+  page.waitForRequest = ((url: Parameters<Page['waitForRequest']>[0], ...rest: unknown[]) => {
+    if (typeof url === 'function') {
+      const match = url as (req: Parameters<Extract<Parameters<Page['waitForRequest']>[0], (...a: never[]) => unknown>>[0]) => boolean | Promise<boolean>;
+      return (waitForRequest as (...args: unknown[]) => ReturnType<Page['waitForRequest']>)(
+        async (req: Parameters<typeof match>[0]) => {
+          if (await match(req)) return true;
+          const adapted = new Proxy(req, {
+            get(target, prop, receiver) {
+              if (prop === 'url') return () => target.url().replace(/\/api\/courses\/[^/]+\//, '/api/');
+              const value = Reflect.get(target, prop, receiver);
+              return typeof value === 'function' ? value.bind(target) : value;
+            },
+          });
+          return await match(adapted);
+        },
+        ...rest,
+      );
+    }
+    return (waitForRequest as (...args: unknown[]) => ReturnType<Page['waitForRequest']>)(url, ...rest);
+  }) as Page['waitForRequest'];
+  // Specs that read GET /api/state or POST /api/questions adapt to the new /api/courses/<key>/... routes and live copy.
   const request = page.request;
   const get = request.get.bind(request);
+  const courseKey = async () => {
+    const session = (await (await get(`${base}/api/session`)).json()) as { courses: { key: string }[] };
+    return session.courses[0]?.key;
+  };
+  const post = request.post.bind(request);
+  request.post = (async (url: string, ...rest: unknown[]) => {
+    if (url.startsWith(`${base}/api/questions`)) {
+      const key = await courseKey();
+      url = `${base}/api/courses/${encodeURIComponent(key)}${url.slice(`${base}/api`.length)}`;
+    }
+    return (post as (...args: unknown[]) => ReturnType<typeof post>)(url, ...rest);
+  }) as typeof request.post;
   request.get = (async (url: string, ...rest: unknown[]) => {
     if (url !== `${base}/api/state`) return (get as (...args: unknown[]) => ReturnType<typeof get>)(url, ...rest);
-    const session = (await (await get(`${base}/api/session`)).json()) as { courses: { key: string }[] };
-    const key = session.courses[0]?.key;
+    const key = await courseKey();
     const liveResponse = await get(`${base}/api/courses/${encodeURIComponent(key)}/live`);
     const live = (await liveResponse.json()) as { tables: Record<string, { columns: string[]; rows: unknown[][] }> };
     const rows = (name: string) =>
@@ -97,8 +137,11 @@ async function open(page: Page, module: string, children: ChildProcess[], option
       course: settings.metadata ?? {},
       position: settings.position ?? {},
       turns: rows('turns'),
-      annotations: rows('annotations'),
+      annotations: rows('annotations').map((a) => ({ ...a, concept_id: a.concept_id ?? a.section_id })),
       key_points: rows('key_points'),
+      drills: rows('drill_sessions'),
+      sheets: rows('sheets'),
+      session: { recent_interactions: rows('interactions') },
     };
     return Object.assign(Object.create(Object.getPrototypeOf(liveResponse)), liveResponse, { json: async () => state });
   }) as typeof request.get;

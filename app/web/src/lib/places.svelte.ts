@@ -3,6 +3,7 @@
 import { t } from './i18n.svelte';
 import { host } from './host.svelte';
 import { course as app, type Handoff } from './course.svelte';
+import { learning } from './learning.svelte';
 import { drafts } from './drafts.svelte';
 import { notify } from './notify.svelte';
 import { reader } from './reader.svelte';
@@ -13,13 +14,30 @@ export function studioShown() {
   return app.courseOpen;
 }
 
+/** Whether Review is on screen; the third of the course's three places (ADR 0017). */
+export function reviewShown() {
+  return learning.reviewOpen;
+}
+
 /** Shows Studio: a hand-off, the Studio notice and `d` all go through here, with `thread` opened if given and the box
  * focused when `focus`. */
 export function showStudio({ thread = null, focus = false }: { thread?: string | null; focus?: boolean } = {}) {
   // Studio is course-level, the first of the course's three places (ADR 0017).
+  learning.reviewOpen = false;
   if (!studioShown()) app.showCourse();
   if (thread && studio.threadId !== thread) void studio.open(thread);
   if (focus) studio.focusRequest++;
+}
+
+/** Shows Review on what was open there last in this course (its home the first time). */
+export function showReview() {
+  learning.showReview();
+}
+
+/** Back to Learn, on whatever it showed. */
+export function showLearn() {
+  learning.reviewOpen = false;
+  app.showLearn();
 }
 
 /** Opens Studio on a new chat about `origin`, its box focused with `prompt` typed in for the learner to finish. */
@@ -76,11 +94,18 @@ export async function handOff(value: Omit<Handoff, 'thread_id' | 'created_at'>, 
   return { problem: t('Studio is working on it, but this card could not keep track of it. Open the chat in Studio.'), thread: sent.thread };
 }
 
-/** Opens what Studio made for a hand-off: the section it added exercises to. Sessions and sheets open in Review, which
- * is lane A's; until it is on the page they open the chat that made them. */
+/** Opens what Studio made for a hand-off (issue #229): a session or sheet in Review, or the section it added exercises to. */
 export function showResult(result: NonNullable<Handoff['result']>, thread: string) {
-  if (result.kind === 'exercises' && result.concept_id) app.view(result.concept_id);
-  else showStudio({ thread });
+  if (result.kind === 'session' && result.id) {
+    learning.drillOpen = result.id;
+    showReview();
+  } else if (result.kind === 'sheet' && result.id) {
+    showReview();
+    learning.showReviewView('sheets', result.id);
+  } else if (result.kind === 'exercises' && result.concept_id) {
+    learning.reviewOpen = false;
+    app.view(result.concept_id);
+  } else showStudio({ thread });
 }
 
 // Studio's work can take minutes; a learner who turned on notifications hears when it ends or needs them.

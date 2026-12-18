@@ -163,6 +163,11 @@ function pyNumber(value: number): string {
   const text = String(value);
   const exp = /e([+-])(\d+)$/.exec(text);
   if (exp) return text.replace(/e([+-])(\d+)$/, `e${exp[1]}${exp[2].padStart(2, '0')}`);
+  if (value !== 0 && Math.abs(value) < 1e-4 && !exp) {
+    // JavaScript writes 1e-6 <= |x| < 1e-4 as a decimal; Python's repr switches to the exponent form below 1e-4.
+    const [mantissa, power] = value.toExponential().split('e');
+    return `${mantissa}e-${power.replace('-', '').padStart(2, '0')}`;
+  }
   if (Math.abs(value) >= 1e16) {
     const [mantissa, power] = value.toExponential().split('e');
     return `${mantissa}e+${power.replace('+', '').padStart(2, '0')}`;

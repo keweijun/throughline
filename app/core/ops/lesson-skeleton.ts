@@ -18,7 +18,6 @@ function turnOrFail(r: Records, id: string): Doc {
 
 export const OPERATIONS: Operations = {
   'session.resume': { read: true, run: ({ records, plan }, q) => ops.sessionResume(records, plan, (q.recent_limit as number | undefined) ?? 8) },
-  'curriculum.context': { read: true, run: ({ records, plan }, q) => ops.context(records, plan, q.concept_id as string | undefined) },
   'interaction.record': { run: ({ records, plan }, q) => ({ interaction: ops.recordInteraction(records, plan, q) }) },
   'mainline.enter': { run: ({ records, plan }, q) => ops.mainlineEnter(records, plan, q) },
   'deferred.list': { read: true, run: ({ records }) => ({ items: ops.deferredList(records) }) },

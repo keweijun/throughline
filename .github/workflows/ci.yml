@@ -106,6 +106,8 @@ jobs:
         working-directory: .
       - run: bun install --frozen-lockfile
       - run: bun run check
+      # The page, which tests that start a host serve.
+      - run: bun run build:web
       - run: bun test
 
   # The Python app's browser specs (web/tests, unchanged) against the new app, for every spec whose fixture hosts are

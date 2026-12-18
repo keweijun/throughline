@@ -17,6 +17,8 @@ import { coursePath, defaultRoot } from './library/paths';
 import { VERSION } from './version';
 
 export const COMMANDS = ['setup', 'open', 'stop', 'courses', 'doctor', 'export', 'import'];
+/** Run by `open` and the launcher, not listed in --help. */
+const HIDDEN = ['host'];
 
 /** JSON with every non-ASCII character escaped, like Python's json.dumps(..., ensure_ascii=True). */
 export function asciiJson(value: unknown): string {
@@ -53,7 +55,7 @@ const processOutput: Output = {
 
 /** Runs the command; resolves with its exit code. */
 export async function main(argv: string[], io: Output = processOutput): Promise<number> {
-  if (argv.length && COMMANDS.includes(argv[0])) {
+  if (argv.length && (COMMANDS.includes(argv[0]) || HIDDEN.includes(argv[0]))) {
     const { runCommand } = await import('./commands');
     return runCommand(argv, io);
   }

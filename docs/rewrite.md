@@ -138,6 +138,72 @@ Changed from the Python app: `throughline courses` and the library listing no lo
 (Python's `course.status` ran the migration); an old course reports `convert: "needed"` and `needs_review: 0` until it
 is first opened, since counting coverage needs the converted tables.
 
+## The host, `open` and `stop` (lane D)
+
+`throughline open [course] [--port 8765] [--no-browser]` (`local/open.ts`) reuses the host recorded in
+`<library>/.throughline/host.json` if it answers `/api/health` with its pid and gives the current key a sign-in code,
+else starts one: this same program run detached as `throughline host --port N --record` (hidden from `--help`;
+`selfCommand()` is the compiled binary or `bun local/cli.ts`), retried on a free port. `open <course>` asks the host to
+open it (converting it first), then prints the address with a one-time sign-in code. `stop` asks for `/api/shutdown`; a
+host that turns the key away is ended by pid. `local/host.ts` is the host's guard, as the Python app's: loopback
+Host and Origin, `Sec-Fetch-Site`, bounded bodies (1 MiB JSON; larger for package, file and image uploads), and the
+host key (`.throughline/host.key`, user-only) in `X-Throughline-Key` or the HttpOnly sign-in cookie
+`throughline-<port>` that `/?code=` sets. `startServer({host})` mounts it on an outer app (Hono applies middleware only
+to routes added after it); without `host` (tests, `bun local/main.ts serve`) nothing is guarded. The host logs to
+`.throughline/host.log` (2 MiB × 3) and `host-output.log`. CI builds the page before `bun test`, since the open/stop
+test starts a real host.
+
+## Course packages (lane D)
+
+`local/packages.ts` ports `throughline/packages.py`; the format is today's, unchanged (ADR 0020, docs/stability.md): a
+zip of `manifest.json`, a `course.sqlite3` in the **old** single-table `documents` format at schema 7, `sources/<id>/<sha256>`
+and, in an Everything package, the `answer_images/` the carried records name. Zips are read and written by
+`core/platform/zip.ts` (node:zlib, ZIP64 included; no dependency).
+
+- **Export** (`exportCourse(folder, out, level)`, `throughline export <course> [--out] [--level]`): `course.status`
+  first (which converts an old-format course), then `VACUUM INTO` a snapshot beside writers, and `oldDocuments(db)`
+  rebuilds every old document from it through the converter's mappings: raw namespaces (`stream_snapshots`,
+  `preparation_payloads`) give back their stored text, unknown namespaces come from `legacy_documents` verbatim, and
+  `course/schema` is written as `{"version": 7}`. Parsed documents are written with `pyDumps`, so the packaged values
+  are the bytes the Python app stores. `share()` then keeps what the level carries, as Python's does, line for line;
+  the source and image checks, the manifest and the `_fits` guard follow. `tests/packages.test.ts` exports the fixture
+  course at every level through both apps and compares the export results, the entry list, the manifest (key order
+  included, `throughline` aside) and every packaged document as text.
+- **Import** (`importPackage(file, root, {name, mode})`, `throughline import <package> [--name] [--fresh | --keep-notes]`):
+  the same checks and error codes (`ENTRY`, duplicates, zip bomb, manifest ≤ 1 MiB, `package_too_new`,
+  `course_too_new`, `invalid_package`); staged in `<library>/.throughline/imports/<uuid>/`, the shared records go into an
+  old-format `course.sqlite3` with a fresh `course/metadata.id` and, unless continued, `course/imported`; sources and
+  used images are unpacked and hash-checked; then `convert()` turns it into format 1000 (any schema 1–7) and the
+  folder is renamed to a free name. The routes of today's app (`/api/library/packages`, `/api/library/courses/:name/package[/:level]`)
+  are in `local/library/package-routes.ts`.
+
+Differences from the Python app, on purpose: an imported course of the current old format (7) leaves no
+`backups/course-format-7.sqlite3` (the converter makes one; it is the file the import just wrote, and the Python
+import kept no backup when nothing migrated); a package of an older schema keeps its backup, as Python's migration did.
+A record the converter cannot place refuses the package with `invalid_package` rather than failing as a bug. `pyDumps`
+now writes floats below 1e-4 in Python's exponent form (`9.6e-05`), which the export comparison found (turn metrics).
+
+## setup, doctor, the launcher and the Codex checks (lane D)
+
+`throughline setup [--no-launcher] [--no-open] [--language en|zh-CN]` (`local/setup.ts`) does what the Python command
+does: installs the skill into `$THROUGHLINE_SKILLS_DIR` or `~/.agents/skills/throughline` (never over a folder that is
+not ours; removes the pre-0.5 `guided-learning` skill), creates the library and its `AGENTS.md` (only when absent or
+ours), moves courses from earlier default locations (`~/Documents/Throughline`, the old `guided-learning` data
+folders) with their archive marks and trash, adds the launcher, remembers where Codex is (`codex_path` in
+settings.json), opens the app and prints the welcome guide. The skill and icons are embedded in the program from
+`throughline/skill` and `throughline/icons` (`local/assets.ts`, imports `with { type: 'text' | 'file' }`), the one copy
+until cut-over; a test checks the embedded skill is every file there, byte for byte. The launcher
+(`local/launcher.ts`) runs `<program> open`, where the program is the installed binary (`selfCommand()`): a Start menu
+shortcut, `Throughline.app` (`THROUGHLINE_APPLICATIONS` overrides `/Applications` in tests) or a `.desktop` file;
+`/api/launcher` and its desktop, dock and show actions are mounted on the local server. `doctor`
+(`local/setup.ts`) prints the version, platform and runtime, the host log, the Codex checks with a live one-word probe,
+the library, the launcher and whether a host runs; exit 1 on a failure. `local/checks.ts` is `checks.py`:
+`GET/POST /api/checks`, cheap checks every time and the probe once per host in the background.
+
+Never run `setup`, `doctor`'s probe or the launcher against the owner's real folders: set `HOME`, `XDG_CONFIG_HOME`,
+`XDG_DATA_HOME`, `THROUGHLINE_HOME`, `THROUGHLINE_SKILLS_DIR`, `THROUGHLINE_APPLICATIONS` and `CODEX_CLI_PATH` to scratch
+paths.
+
 ## Browser tests
 
 The Python app's Playwright specs in `web/tests/` run unchanged against the new app:
@@ -195,6 +261,11 @@ triggers, and the first load and the stream send its rows. A live row is its typ
 kept from the old format that no column holds) never goes to the page, so a field the page needs gets a column. Large
 text belongs in a body table keyed by its owner; code that changes a body also changes its owner's live row (a
 `sequence`, `updated_at` or count), which tells a page holding the body to fetch it again.
+
+**Trimming `changes`.** Each change row records when it was made (`changes.at`). Every ten minutes an open course
+deletes changes older than a day that no connected page still needs (`Course.trim`, `LiveCopy.trim`): each event
+stream reports the seq it has sent (`Course.reached`), and rows above the oldest of those are kept. The newest change
+is always kept, so seqs never restart. A page whose `after` is older than what is left gets `reset` and loads again.
 
 **The page reads its copy**: one `GET /api/courses/:c/live` (every live table as columns and rows, with the `seq` it
 was read at), then one `EventSource` on `/events?after=seq`, which sends `rows` (each changed row, or null when deleted,
@@ -302,6 +373,49 @@ tests/test_studio.py's cases over HTTP (19 tests). `serve --fake-studio` runs St
 process), not an OS file lock: Bun has no flock. Python's `studio.json.lock` file is not taken, so the old app and the
 new one should not run Studio at the same time (they never do: one replaces the other).
 
+## Building and changing a course (lane B)
+
+`core/ops/curriculum.ts`, `chapter_builds.ts`, `course_changes.ts`, `handoffs.ts` (with `recordResult` for lane A's
+sheet, drill and practice operations), `covers.ts`, `background.ts`: every operation compared with Python's results on
+the fixture course (`tests/curriculum.test.ts`, `tests/course-ops.test.ts`), and the reads, the outline and build steps
+on a copy of the real course. `core/ops/python.ts` holds Python's truthiness, equality and `repr` for messages.
+
+**Plan writes**: `Records.put('curriculum', 'model', …)` now deletes the plan rows a new plan no longer has, and keeps
+`sections.updated_at` on sections that did not change; the plan head stores a `~version` hash, which the plan cache key
+(course.ts) includes, so a save that changes only coverage or a title is noticed.
+
+**Chapter builds** (core/studio/builds.ts, ported from server/builds.py) run while a course is open: the server starts
+one `ChapterBuilds` per open course; it wakes when a turn ends and every 2 s, starts a queued build when no learner
+turn runs, and saves or retries the reply. Build turns run through the teacher's new channel hook
+(`teacher.channel(name, {prompt, completed})`, which lane A's background channels can use too). The build prompt is
+compared with Python's on the fixture course (`tests/builds.test.ts`) and on the real course (40 KB, identical).
+Wording: `core/studio/build-wording.ts`, generated by `scripts/port-build-wording.py`.
+
+**Routes** (core/studio/course-routes.ts): `POST /chapters/:id/build`, `POST /chapters/:id/skip`, `POST /handoffs`,
+`PUT /course-changes/:id`, answering `{result, seq}`.
+
+Dropped: none. `background.*` (the chat-era note queue) is ported as it is: the owner's decision 2 drops it only "if
+nothing uses it", and the course format still holds its records; nothing in the app calls it.
+
+## Lane B: what is left or dropped
+
+Done and compared with Python: sources and readings, the reader, figures, search, coverage, Studio (server, page,
+seam), hand-offs, course changes, covers, the curriculum operations, chapter builds in the background, source images
+with a first lesson. One real Codex Studio turn ran on a copy of the real course (tools, reply in 31 s, title written).
+
+Not finished in this lane:
+- **The library page's Studio** (`?scope=library` works on the server; the library page is lane D's) and the "Codex made
+  a course" offer there.
+- **Bookmarks, "Ask about this page", Questions and Notes** in the side panel: seams in lib/reader.svelte.ts for lane A.
+- **Restoring the open source after a reload** (`screen:<course>`, lane A's screen restore).
+- **Chapter page**: exercise counts and source coverage counts are not in the live copy; the page leaves them out.
+  A failed build shows "failed" without its message (`chapter_builds.error` is in `data`; give it a column).
+- **Desktop notifications** are wired but nothing turns them on until Settings offers it (lane D).
+- **Browser specs** for reader, figures, studio, chapters and chapter-build wait for their fixture hosts to be ported
+  (`app/tests/browser/hosts/`); not done in this lane.
+
+Dropped: `renderer_unavailable` (PDF support is always there); the Codex-too-old `codex://` fallback stays as today.
+
 ## Measurements (18 December 2026, the owner's largest course)
 
 Machine: the owner's WSL2 laptop, Chromium headless through Playwright, 1440 × 900. The course is format 7, 180.7 MB,
@@ -366,6 +480,11 @@ course (two scenarios, six prompts, in `bun test`) and on a copy of the real cou
 with a missed check and two Continues, four prompts of ~100 KB; first lesson of the next section, two; Continue of the
 unfinished lesson, one).
 
+**Re-measured by lane D** (18 December 2026, same machine, after the library, conversion of formats 1–6, the
+operation registry and trimming `changes` landed): conversion 2.2 s, every document verified; first load 848 KB (229 KB
+gzipped), built in 9 ms; clicks (5 runs, fake model), event median / max: open a section 16 / 32 ms, Study from here
+16 / 32, start a lesson 16 / 32, Continue 16 / 16, answer a check 16 / 16; marks medians 45–46 ms. Targets met.
+
 ## Changed from the notes, and why
 
 - **`data` columns everywhere**, and a codec (`core/db/record.ts`) that splits a document into columns and `data` and
@@ -420,8 +539,6 @@ unfinished lesson, one).
   Citations show as plain labels; chapter names fold their chapter instead of opening a chapter page; the lesson request
   box is a textarea (CodeMirror is not a dependency yet); practice, key points, side questions, notes, Studio, Review,
   settings and the library are the lanes'.
-- **The `changes` table is never trimmed** yet. Trim rows older than the oldest connected page's seq or a day; a page
-  whose `after` is older than the oldest row gets `reset`.
 - **No compiled single binary yet** (lane D): the page is served from `app/dist/web`.
 - **Starting a lesson with no position**: the Python host enters the first route section when a course has no
   position yet (`host.start_lesson`); the page and `Teacher.startLesson` do not, so a new course shows "No learning

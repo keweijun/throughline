@@ -116,7 +116,17 @@ export async function main(argv: string[], io: Output = processOutput): Promise<
 /** The `throughline` program: on its own it opens the app, as the launcher does. */
 export async function throughline(argv = process.argv.slice(2)): Promise<number> {
   cleanupOldExecutable();
+  // `guided-learning`, the command's name before 0.66, stays installed through 1.x (docs/stability.md) so updates from
+  // any 0.x finish; on its own it does not open the app.
+  if (calledAs() === 'guided-learning') return main(argv);
   return main(argv.length ? argv : ['open']);
+}
+
+/** The name the program was run under: the installed binary or its `guided-learning` link. */
+export function calledAs(path = process.argv0 || process.execPath): string {
+  // Windows has no symbolic links for this: install.ps1's guided-learning.cmd says so in the environment.
+  if (process.env.THROUGHLINE_CALLED_AS) return process.env.THROUGHLINE_CALLED_AS;
+  return path.split(/[\\/]/).pop()!.replace(/\.exe$/i, '').toLowerCase();
 }
 
 if (import.meta.main) process.exit(await throughline());

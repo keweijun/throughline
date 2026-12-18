@@ -327,6 +327,13 @@ CREATE TABLE side_questions (            -- live (web_branches)
   selected_turn_id TEXT,
   selected_task_id TEXT,
   created_at       REAL,
+  anchor           TEXT CHECK (json_valid(anchor)),
+  decision         TEXT CHECK (json_valid(decision)),
+  choice           TEXT,
+  supplement_turn_id TEXT,
+  returned         INTEGER,
+  from_sender      INTEGER,
+  images           TEXT CHECK (json_valid(images)),
   data             TEXT CHECK (json_valid(data))
 ) STRICT;
 CREATE INDEX side_questions_section ON side_questions (section_id, created_at);
@@ -339,6 +346,7 @@ CREATE TABLE side_question_replies (     -- live
   selection   TEXT,
   turn_id     TEXT,
   created_at  REAL,
+  images      TEXT CHECK (json_valid(images)),
   data        TEXT CHECK (json_valid(data)),
   PRIMARY KEY (question_id, position)
 ) STRICT;

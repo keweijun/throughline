@@ -88,5 +88,25 @@ export function sectionBodies(r: Records, plan: Plan, sectionId: string): Doc {
   ))
     checks[`${row.lesson_id}/${row.position}`] = JSON.parse(row.check_q);
   const ctx = context(r, plan, sectionId);
-  return { section_id: sectionId, turns, refs, checks, overview: overview(r, plan, ctx) };
+  return { section_id: sectionId, turns, refs, checks, overview: overview(r, plan, ctx), ...learningBodies(r, sectionId, turns) };
+}
+
+/** What the section's learning views read beyond its lessons (lane A): its exercises as the practice view shows them
+ * (question, parts, history: practice.list's tasks), its side questions with their answers' texts, and its key points.
+ * A section's are a few kilobytes; the whole course's are hundreds, so they come with the section, not the first load. */
+function learningBodies(r: Records, sectionId: string, turns: Record<string, string>): Doc {
+  const tasks = r
+    .list<Doc>('practice_tasks')
+    .filter((t) => t.concept_id === sectionId || ((t.tests_concept_ids as string[] | undefined) ?? []).includes(sectionId));
+  const questions = r.list<Doc>('web_branches').filter((b) => ((b.anchor as Doc | undefined)?.concept_id ?? (b.restore_point as Doc | undefined)?.concept_id) === sectionId);
+  for (const branch of questions) {
+    const ids = [branch.turn_id, branch.supplement_turn_id, ...((branch.replies as Doc[] | undefined) ?? []).map((x) => x.turn_id)].filter((x): x is string => typeof x === 'string');
+    for (const id of ids) {
+      if (id in turns) continue;
+      const row = r.db.get<{ text: string }>('SELECT text FROM turn_texts WHERE turn_id = ?', id);
+      if (row) turns[id] = shown(row.text);
+    }
+  }
+  const points = r.db.get<{ points: string }>('SELECT points FROM key_point_bodies WHERE section_id = ?', sectionId);
+  return { tasks, questions, key_points: points ? JSON.parse(points.points) : null };
 }

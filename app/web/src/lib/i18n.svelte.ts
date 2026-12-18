@@ -1055,6 +1055,7 @@ const messages = {
   "Regenerate lesson": "重新生成讲解",
   "Regenerate step": "重新生成这一步",
   "Set aside for now": "暂时搁置",
+  "Regenerate supplement": "重新生成补讲",
 } as const;
 export type MessageKey
  = keyof typeof messages;

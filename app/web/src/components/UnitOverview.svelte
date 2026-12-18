@@ -1,9 +1,13 @@
 <script lang="ts">
-  import { t } from '../lib/i18n.svelte';
+  import { t, type MessageKey } from '../lib/i18n.svelte';
   import { course as app, type Overview } from '../lib/course.svelte';
+  import { learning } from '../lib/learning.svelte';
+  import { reader } from '../lib/reader.svelte';
+  import { labelFor } from '../lib/markdown';
 
-  // Today's section overview, from the section body's overview and the copy's route. Sources and set-aside material
-  // come with the sources lane.
+  const verification = (value: string | undefined): { label: MessageKey; tone: 'good' | 'caution' } =>
+    value === 'verified' ? { label: 'Checked', tone: 'good' } : { label: 'Not checked yet', tone: 'caution' };
+
   // `goal`: the section's goal, shown here when the header leaves it out; `asked`: the header already shows the core question.
   let { sectionId, overview: o, goal = '', asked = false }: { sectionId: string; overview: Overview; goal?: string; asked?: boolean } = $props();
 
@@ -11,6 +15,9 @@
   const prerequisites = $derived((app.section(sectionId)?.prerequisites ?? []).map((id) => app.section(id)).filter((s) => !!s));
   const chapter = $derived(app.chapterOf(sectionId));
   const opensChapter = $derived(chapter?.section_ids[0] === sectionId);
+  const sources = $derived(learning.sectionSources.get(sectionId) ?? []);
+  const setAside = $derived(learning.sectionSetAside.get(sectionId) ?? []);
+  const sourceTitle = (id: string) => reader.sources.find((s) => s.id === id)?.path.split(/[\\/]/).pop() ?? id;
 </script>
 
 <div class="overview">
@@ -45,6 +52,43 @@
         {#if next}<div><dt>{t("Up next")}</dt><dd>{next.title}</dd></div>{/if}
       </dl>
     {/if}
+  {/if}
+
+  <div class="sources">
+    <h3>{t("Sources")}</h3>
+    {#if sources.length}
+      <ul>
+        {#each sources as ref}
+          {@const v = verification(ref.verification)}
+          <li>
+            <button class="btn btn-quiet btn-small btn-flush" onclick={() => reader.openSource(ref)}>
+              {sourceTitle(ref.source_id)}, {labelFor(ref)}
+            </button>
+            <span class="chip chip-{v.tone}">{t(v.label)}</span>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="note">{t("No source pages are linked to this section yet.")}</p>
+    {/if}
+  </div>
+
+  {#if setAside.length}
+    <div class="sources">
+      <h3>{t("Set aside for now")}</h3>
+      <p class="note">{t("Material for this section that the course plan left out of the lessons for now. It stays on the route for later review.")}</p>
+      <ul>
+        {#each setAside as ref}
+          <li>
+            <button class="btn btn-quiet btn-small btn-flush" onclick={() => reader.openSource(ref)}>
+              {sourceTitle(ref.source_id)}, {labelFor(ref)}
+            </button>
+            <span class="chip chip-caution">{ref.disposition === 'deferred' ? t("Deferred") : t("Not checked yet")}</span>
+            {#if ref.reason}<span class="reason">{ref.reason}</span>{/if}
+          </li>
+        {/each}
+      </ul>
+    </div>
   {/if}
 </div>
 
@@ -90,4 +134,41 @@
     color: var(--pencil);
   }
 
+  .sources {
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  h3 {
+    font-size: var(--step--1);
+    font-weight: 600;
+    color: var(--pencil);
+    margin-bottom: 0.35rem;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  li .btn {
+    white-space: normal;
+    text-align: left;
+  }
+
+  .reason {
+    flex-basis: 100%;
+    color: var(--pencil);
+    font-size: var(--step--1);
+  }
 </style>

@@ -41,6 +41,8 @@ export const NAMESPACES: Record<string, Level> = {
   lessons: 'lessons', streams: 'lessons', practice_tasks: 'lessons',
   // Key points come with the lessons they sum up (`share`); the changes the sender asked for stay theirs.
   key_points: 'lessons', chapter_sheets: 'lessons',
+  // The concept graph is part of the course plan.
+  concept_graph: 'route',
   // Frozen prompts hold the sender's course memory, profile and session, so they never leave a course below Everything.
   stream_snapshots: 'everything',
   // The sender's own learning, and the work queued for it.

@@ -23,6 +23,7 @@ import { OPERATIONS as background } from './background';
 import { OPERATIONS as review } from './review';
 import { OPERATIONS as drills } from './drills';
 import { OPERATIONS as sheets } from './sheets';
+import { OPERATIONS as conceptGraph } from './concept-graph';
 import { OPERATIONS as mistakes } from './mistakes';
 import { OPERATIONS as practice } from './practice';
 import { STUBS } from './stubs';
@@ -49,6 +50,7 @@ register(background);
 register(review);
 register(drills);
 register(sheets);
+register(conceptGraph);
 register(mistakes);
 register(practice);
 

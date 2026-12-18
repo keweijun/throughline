@@ -28,6 +28,7 @@
   import PassagePeek from './components/PassagePeek.svelte';
   import PanelRail from './components/PanelRail.svelte';
   import CitationPeek from './components/CitationPeek.svelte';
+  import ConceptCard from './components/ConceptCard.svelte';
   import { reader, type PanelTab } from './lib/reader.svelte';
   import { panelCoversLesson } from './lib/media';
   import { readScreen, saveScreen, scrollToSpot, spotOf, type ScrollSpot, type Screen } from './lib/screen';
@@ -408,6 +409,7 @@
 <PassagePeek />
 {#if host.offer.library}<SettingsDialog />{/if}
 <CitationPeek />
+<ConceptCard />
 <Help />
 {#if host.offer.library}<Welcome />{/if}
 <Search />

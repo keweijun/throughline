@@ -32,3 +32,5 @@ for name in NAMES:
         print(f'export const {name} = {json.dumps(value, ensure_ascii=False)};')
 guides = {k: v['guide'] for k, v in widgets.LIBRARY.items()}
 print('export const WIDGET_GUIDES: Record<string, string> = ' + json.dumps(guides, ensure_ascii=False, indent=2) + ';')
+library = {k: {'summary': v['summary'], 'subjects': v['subjects'], 'guide': v['guide']} for k, v in widgets.LIBRARY.items()}
+print('export const WIDGET_LIBRARY: Record<string, { summary: string; subjects: string; guide: string }> = ' + json.dumps(library, ensure_ascii=False, indent=2) + ';')

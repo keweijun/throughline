@@ -11,7 +11,10 @@ import { bothAt, hasPython, PYTHON, ref } from './ops';
 
 const TIMES =
   /"(created_at|updated_at|assessed_at|started_at|revealed_at|replaced_at|revised_at|retired_at|skipped_at|withdrawn_at|at|first_delta_s|first_200_chars_s|full_s|save_s)":[0-9.e+-]+/g;
-const normalise = (value: unknown) => JSON.parse(JSON.stringify(value).replace(TIMES, '"$1":0'));
+// A format failure stores the json module's message, whose wording differs between Python versions (3.12 locally, 3.13
+// in CI); the port keeps 3.12's. What follows "no mastery recorded: " is compared only as present.
+const JSON_DETAIL = /(no mastery recorded: )(Expecting|Illegal|Extra data|Unterminated|Invalid)[^"]*/g;
+const normalise = (value: unknown) => JSON.parse(JSON.stringify(value).replace(TIMES, '"$1":0').replace(JSON_DETAIL, '$1<json error>'));
 
 function compare(expected: unknown[], actual: unknown[]) {
   expect(actual.length).toBe(expected.length);

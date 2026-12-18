@@ -5,8 +5,8 @@ What changed for learners in each release of Throughline, newest first. Each rel
 ## 1.0.0
 
 - **Faster everywhere, especially on large courses.** Opening a course, moving between sections, starting a lesson, answering checks and switching views now respond right away, even in courses with hundreds of lessons. Courses convert to a faster format the first time you open them, with a full backup of the earlier file kept in `backups/` first; listing your library no longer converts courses ahead of time.
-- **One-file install, with no Python or `uv`.** Throughline now installs as a single program on macOS, Linux and Windows (~50–62 MB download), with no Python, `uv` or Node.js required. Running the install script over an earlier 0.x install replaces it and keeps all your courses and settings.
-- **Updates without Codex.** **Settings → About → Update** now downloads, verifies and installs the new release itself in a few seconds and restarts on the same page, even when Codex is busy or signed out.
+- **One-file install, with no Python or `uv`.** Throughline now installs as a single program on macOS, Linux and Windows (~107–134 MB download), with no Python, `uv` or Node.js required. Running the install script over an earlier 0.x install replaces it and keeps all your courses and settings.
+- **Updates without Codex.** **Settings → About → Update** now downloads, verifies and installs the new release itself and restarts on the same page, even when Codex is busy or signed out.
 - **Keep several courses open at once.** Different courses can stay open in separate browser tabs without one tab switching the course under another.
 - **Cleaner layout and more room to read.** The course title at the top left switches between courses, while Help and Settings sit at the bottom of the right rail (with a dot or badge on the Settings gear when an update is ready or needs attention), leaving more space for lessons, Studio and Review.
 - **Fewer lost teacher replies with formulas.** Lesson steps, checks, exercises and memory notes that contain LaTeX formulas are no longer dropped when the teacher leaves a backslash unescaped.

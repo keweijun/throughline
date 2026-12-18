@@ -5,7 +5,7 @@ Runs the real platform installers (`sh install.sh`, `powershell -File install.ps
 against a local HTTP server serving the built single-file executables, with Bun, Node, and Python stripped
 from the PATH the installer and Throughline see.
 
-Checks (phases 1-6):
+Checks (phases 1-7):
   1. install     - installer downloads, verifies SHA256SUMS, places executable where README says,
                    runs it, and refuses a tampered binary without touching the installed executable.
   2. setup       - platform launcher (.lnk / Throughline.app / .desktop), Codex skill, and library folder.
@@ -17,6 +17,10 @@ Checks (phases 1-6):
                    PATH, lists the course without premature conversion, and converts on first open with backup.
   6. update-path - a running Python 0.x host detects 1.0 on `stable`, the README's Codex update steps run as
                    written, and the new 1.0 host answers on the same port with the course converted.
+  7. skill-update-path - a running Python 0.76.1 host runs 0.76.1's own SKILL.md update steps as written
+                   against a local `stable` mirror of this branch at 1.0.0, redirecting through the Python
+                   package shim to the single-file 1.0 executable with no Python `throughline` left on PATH
+                   and the course converted with its backup kept.
 """
 
 from __future__ import annotations
@@ -1068,12 +1072,68 @@ def clean_before_upgrade(base_env: dict[str, str]) -> None:
     shutil.rmtree(expected_library(base_env), ignore_errors=True)
 
 
-def install_python_throughline_from_stable(base_env: dict[str, str], check_name: str) -> tuple[dict[str, str], str, str, str]:
-    """Install Python Throughline from `stable` the way a 0.x learner did; return (stable_env, old_found, old_shell_path, old_ver)."""
-    log("Installing Python Throughline from `stable`...")
+OLD_PYTHON_TAG = "v0.76.1"
+OLD_PYTHON_VERSION = "0.76.1"
+
+
+def read_git_file_at_tag(tag: str, rel_path: str, check_name: str) -> str:
+    """Read `rel_path` from git tag `tag`, fetching the tag lazily if shallow checkout omitted it."""
+    git_env = dict(os.environ)
+    show = run_cmd(["git", "show", f"{tag}:{rel_path}"], env=git_env, cwd=REPO, timeout=30.0)
+    if show.returncode != 0:
+        fetch = run_cmd(
+            ["git", "fetch", "--no-tags", "--depth=1", "origin", f"refs/tags/{tag}:refs/tags/{tag}"],
+            env=git_env,
+            cwd=REPO,
+            timeout=60.0,
+        )
+        if fetch.returncode != 0:
+            raise CheckFailure(
+                check_name,
+                f"Could not fetch {tag} tag to read {rel_path} (rc={fetch.returncode}): {fetch.stderr}",
+            )
+        show = run_cmd(["git", "show", f"{tag}:{rel_path}"], env=git_env, cwd=REPO, timeout=30.0)
+    if show.returncode != 0:
+        raise CheckFailure(check_name, f"Could not read {tag}:{rel_path}: {show.stderr}")
+    return show.stdout
+
+
+def install_python_throughline_v0761(
+    base_env: dict[str, str],
+    scratch: Path,
+    check_name: str,
+) -> tuple[dict[str, str], str, str, str]:
+    """Install Python Throughline 0.76.1 from the `v0.76.1` tag (never reading `stable`); return (stable_env, old_found, old_shell_path, old_ver)."""
+    log(f"Installing Python Throughline {OLD_PYTHON_VERSION} from tag {OLD_PYTHON_TAG} (independent of `stable`)...")
     stable_env = dict(os.environ)
-    for var in ("THROUGHLINE_HOME", "GUIDED_LEARNING_HOME", "THROUGHLINE_INSTALL_DIR", "THROUGHLINE_SKILLS_DIR", "THROUGHLINE_UPDATE_URL", "THROUGHLINE_DOWNLOAD_URL", "XDG_BIN_HOME"):
+    for var in ("THROUGHLINE_HOME", "GUIDED_LEARNING_HOME", "THROUGHLINE_INSTALL_DIR", "THROUGHLINE_SKILLS_DIR", "THROUGHLINE_UPDATE_URL", "THROUGHLINE_DOWNLOAD_URL", "THROUGHLINE_INSTALL_SCRIPT_URL", "XDG_BIN_HOME"):
         stable_env.pop(var, None)
+
+    script_name = "install.ps1" if os.name == "nt" else "install.sh"
+    raw_installer = read_git_file_at_tag(OLD_PYTHON_TAG, script_name, check_name)
+    stable_pkg = "throughline[pdf] @ git+https://github.com/keweijun/throughline@stable"
+    tagged_pkg = f"throughline[pdf] @ git+https://github.com/keweijun/throughline@{OLD_PYTHON_TAG}"
+    if raw_installer.count(stable_pkg) != 1:
+        raise CheckFailure(
+            check_name,
+            f"Expected {OLD_PYTHON_TAG}:{script_name} to contain {stable_pkg!r} once, found {raw_installer.count(stable_pkg)}",
+        )
+    patched_installer = raw_installer.replace(stable_pkg, tagged_pkg, 1)
+    non_comment_stable = [
+        line.strip()
+        for line in patched_installer.splitlines()
+        if line.strip() and not line.lstrip().startswith("#") and "stable" in line
+    ]
+    if non_comment_stable:
+        raise CheckFailure(
+            check_name,
+            f"Patched {OLD_PYTHON_TAG}:{script_name} still references `stable` in executable lines: {non_comment_stable!r}",
+        )
+    script_dir = scratch / f"v0761-installer-{check_name}"
+    script_dir.mkdir(parents=True, exist_ok=True)
+    installer_path = script_dir / script_name
+    installer_path.write_text(patched_installer, encoding="utf-8")
+
     if os.name == "nt":
         stable_env["USERPROFILE"] = base_env["USERPROFILE"]
         stable_env["LOCALAPPDATA"] = base_env["LOCALAPPDATA"]
@@ -1083,8 +1143,11 @@ def install_python_throughline_from_stable(base_env: dict[str, str], check_name:
         for k in list(stable_env):
             if k.lower() == "psmodulepath":
                 del stable_env[k]
-        ps_cmd = "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/keweijun/throughline/stable/install.ps1))) -NoOpen"
-        old_inst = run_cmd(["powershell", "-NoProfile", "-Command", ps_cmd], env=stable_env, timeout=300.0)
+        old_inst = run_cmd(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(installer_path), "-NoOpen"],
+            env=stable_env,
+            timeout=300.0,
+        )
     else:
         stable_env["HOME"] = base_env["HOME"]
         if "XDG_CONFIG_HOME" in base_env:
@@ -1093,7 +1156,7 @@ def install_python_throughline_from_stable(base_env: dict[str, str], check_name:
             stable_env["XDG_DATA_HOME"] = base_env["XDG_DATA_HOME"]
         if "THROUGHLINE_APPLICATIONS" in base_env:
             stable_env["THROUGHLINE_APPLICATIONS"] = base_env["THROUGHLINE_APPLICATIONS"]
-        # Give stable's installer a realistic learner PATH (without ~/.local/bin) and SHELL so `uv tool update-shell`
+        # Give 0.76.1's installer a realistic learner PATH (without ~/.local/bin) and SHELL so `uv tool update-shell`
         # updates the shell rc files just as it does on a learner's computer.
         if platform.system().lower() == "darwin":
             stable_env["SHELL"] = "/bin/zsh"
@@ -1101,24 +1164,26 @@ def install_python_throughline_from_stable(base_env: dict[str, str], check_name:
         else:
             stable_env["SHELL"] = "/bin/bash"
             stable_env["PATH"] = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-        sh_cmd = "curl -LsSf https://raw.githubusercontent.com/keweijun/throughline/stable/install.sh | sh -s -- --no-open"
-        old_inst = run_cmd(["sh", "-c", sh_cmd], env=stable_env, timeout=300.0)
+        old_inst = run_cmd(["sh", str(installer_path), "--no-open"], env=stable_env, timeout=300.0)
 
     log(old_inst.stdout)
     if old_inst.stderr:
-        log(f"[stable installer stderr]\n{old_inst.stderr}")
+        log(f"[{OLD_PYTHON_TAG} installer stderr]\n{old_inst.stderr}")
     if old_inst.returncode != 0:
-        raise CheckFailure(check_name, f"Installing Python Throughline from stable failed (rc={old_inst.returncode})")
+        raise CheckFailure(check_name, f"Installing Python Throughline from {OLD_PYTHON_TAG} failed (rc={old_inst.returncode})")
 
     old_found, old_shell_path = fresh_shell_which_throughline(stable_env)
-    log(f"After stable install, fresh shell resolves `throughline` -> {old_found!r}")
+    log(f"After {OLD_PYTHON_TAG} install, fresh shell resolves `throughline` -> {old_found!r}")
     if not old_found:
-        raise CheckFailure(check_name, f"Fresh shell could not find Python Throughline after stable install (PATH={old_shell_path!r})")
+        raise CheckFailure(check_name, f"Fresh shell could not find Python Throughline after {OLD_PYTHON_TAG} install (PATH={old_shell_path!r})")
     old_ver_res = run_cmd([old_found, "--version"], env=dict(stable_env, PATH=old_shell_path), timeout=30.0)
     old_ver = old_ver_res.stdout.strip()
     log(f"Python Throughline version: {old_ver!r}")
-    if old_ver_res.returncode != 0 or not old_ver.startswith("0."):
-        raise CheckFailure(check_name, f"Expected Python Throughline 0.x version, got rc={old_ver_res.returncode} out={old_ver!r} err={old_ver_res.stderr!r}")
+    if old_ver_res.returncode != 0 or old_ver != OLD_PYTHON_VERSION:
+        raise CheckFailure(
+            check_name,
+            f"Expected Python Throughline {OLD_PYTHON_VERSION!r}, got rc={old_ver_res.returncode} out={old_ver!r} err={old_ver_res.stderr!r}",
+        )
     return stable_env, old_found, old_shell_path, old_ver
 
 
@@ -1205,12 +1270,12 @@ def extract_readme_codex_steps(readme_path: Path) -> tuple[str, str]:
     return install_cmd, exe_m.group(1).strip()
 
 
-def check_upgrade(server: LocalArtifactServer, base_env: dict[str, str], expected_new_version: str) -> None:
-    log("\n=== Check 5: upgrade from Python Throughline (stable) ===")
+def check_upgrade(server: LocalArtifactServer, base_env: dict[str, str], expected_new_version: str, scratch: Path) -> None:
+    log(f"\n=== Check 5: upgrade from Python Throughline ({OLD_PYTHON_TAG}) ===")
     clean_before_upgrade(base_env)
 
-    # 1. Install Python Throughline the exact way `stable`'s README tells a learner to.
-    stable_env, old_found, old_shell_path, _ = install_python_throughline_from_stable(base_env, "upgrade")
+    # 1. Install Python Throughline 0.76.1 from the v0.76.1 tag (independent of what `stable` holds).
+    stable_env, old_found, old_shell_path, _ = install_python_throughline_v0761(base_env, scratch, "upgrade")
 
     # 2. Populate the learner's library with a Python-format (format 7) course and verify Python Throughline sees it.
     library = expected_library(base_env)
@@ -1372,8 +1437,8 @@ def check_python_update_path(
     log(f"README Codex install command: {readme_install_cmd}")
     log(f"README Codex executable expr: {readme_exe_expr}")
 
-    # 3. Install Python Throughline 0.x from `stable` and seed a format-7 course.
-    stable_env, old_found, old_shell_path, old_ver = install_python_throughline_from_stable(base_env, "update-path")
+    # 3. Install Python Throughline 0.76.1 from the v0.76.1 tag and seed a format-7 course.
+    stable_env, old_found, old_shell_path, old_ver = install_python_throughline_v0761(base_env, scratch, "update-path")
     library = expected_library(base_env)
     course_dir = library / "quantum"
     load_python_fixture_course(course_dir)
@@ -1509,12 +1574,304 @@ def check_python_update_path(
             pass
 
 
+def extract_v0761_skill_update_steps() -> tuple[str, str, str, str]:
+    """Read v0.76.1's throughline/skill/SKILL.md from git and extract its four update commands verbatim."""
+    skill_text = read_git_file_at_tag(OLD_PYTHON_TAG, "throughline/skill/SKILL.md", "skill-update-path")
+
+    update_line = next(
+        (line.strip() for line in skill_text.splitlines() if line.strip().startswith("To update Throughline when the learner asks:")),
+        None,
+    )
+    if not update_line:
+        raise CheckFailure("skill-update-path", "Could not find update instruction line in v0.76.1 SKILL.md")
+
+    cmds = re.findall(r"`([^`]+)`", update_line)
+    stop_cmd = next((c for c in cmds if c == "throughline stop"), None)
+    uninstall_old_cmd = next((c for c in cmds if c.startswith("uv tool uninstall ")), None)
+    install_cmd = next((c for c in cmds if c.startswith("uv tool install ")), None)
+    setup_cmd = next((c for c in cmds if c == "throughline setup"), None)
+    if not all((stop_cmd, uninstall_old_cmd, install_cmd, setup_cmd)):
+        raise CheckFailure("skill-update-path", f"Unexpected commands in v0.76.1 SKILL.md update line: {cmds!r}")
+    assert stop_cmd and uninstall_old_cmd and install_cmd and setup_cmd
+    if "https://github.com/keweijun/throughline@stable" not in install_cmd:
+        raise CheckFailure("skill-update-path", f"Unexpected stable URL in v0.76.1 SKILL.md install command: {install_cmd!r}")
+    return stop_cmd, uninstall_old_cmd, install_cmd, setup_cmd
+
+
+def build_local_stable_git_repo(dest: Path, announced_version: str) -> Path:
+    """Create a local git repository on branch `stable` with this branch's Python package at `announced_version`."""
+    dest.mkdir(parents=True, exist_ok=True)
+    pyproject_text = (REPO / "pyproject.toml").read_text(encoding="utf-8")
+    patched, count = re.subn(
+        r'^version\s*=\s*"[^"]+"',
+        f'version = "{announced_version}"',
+        pyproject_text,
+        count=1,
+        flags=re.MULTILINE,
+    )
+    if count != 1:
+        raise CheckFailure("skill-update-path", "Could not patch version in pyproject.toml for local stable repo")
+    (dest / "pyproject.toml").write_text(patched, encoding="utf-8")
+    for fname in ("LICENSE", "THIRD_PARTY_LICENSES.md", "README.md"):
+        shutil.copy2(REPO / fname, dest / fname)
+    shutil.copytree(REPO / "licenses", dest / "licenses")
+    shutil.copytree(REPO / "throughline", dest / "throughline", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+
+    git_env = dict(os.environ)
+    for git_args in (
+        ["git", "-c", "core.autocrlf=false", "init", "-b", "stable"],
+        ["git", "config", "user.name", "Throughline Walkthrough"],
+        ["git", "config", "user.email", "walkthrough@example.com"],
+        ["git", "-c", "core.autocrlf=false", "add", "."],
+        ["git", "-c", "core.autocrlf=false", "commit", "-m", f"Local stable {announced_version}"],
+    ):
+        res = run_cmd(git_args, env=git_env, cwd=dest, timeout=60.0)
+        if res.returncode != 0:
+            raise CheckFailure("skill-update-path", f"{' '.join(git_args)} failed: {res.stdout}\n{res.stderr}")
+    return dest
+
+
+def find_all_commands_on_path(names: tuple[str, ...], path_str: str) -> list[Path]:
+    """Return every executable matching any of `names` across every directory in `path_str`."""
+    found: list[Path] = []
+    seen: set[str] = set()
+    for raw_dir in path_str.split(os.pathsep):
+        raw_dir = raw_dir.strip()
+        if not raw_dir:
+            continue
+        folder = Path(raw_dir)
+        if not folder.is_dir():
+            continue
+        for name in names:
+            cand = folder / name
+            if not cand.is_file():
+                continue
+            if os.name != "nt" and not os.access(cand, os.X_OK):
+                continue
+            key = os.path.normcase(str(cand))
+            if key not in seen:
+                seen.add(key)
+                found.append(cand)
+    return found
+
+
+def check_skill_update_path(
+    server: LocalArtifactServer,
+    base_env: dict[str, str],
+    release_route: str,
+    announced_version: str,
+    expected_new_version: str,
+    scratch: Path,
+) -> None:
+    """Walk a 0.76.1 learner asking Codex in chat to update (running v0.76.1 SKILL.md steps as written)."""
+    log("\n=== Check 7: 0.76.1 SKILL.md update path (Python 0.76.1 -> Python 1.0 redirect -> single-file 1.0) ===")
+    clean_before_upgrade(base_env)
+
+    # 1. Extract v0.76.1's own SKILL.md update commands verbatim.
+    stop_cmd, uninstall_old_cmd, install_cmd, setup_cmd = extract_v0761_skill_update_steps()
+    log(f"v0.76.1 SKILL.md steps: {stop_cmd!r} -> {uninstall_old_cmd!r} -> {install_cmd!r} -> {setup_cmd!r}")
+
+    # 2. Stage a local `stable` HTTP mirror (root installers + version files) and local git repo (`stable` branch at 1.0.0).
+    mock_stable = scratch / "mock-stable-skill"
+    (mock_stable / "app").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(REPO / "install.sh", mock_stable / "install.sh")
+    shutil.copy2(REPO / "install.ps1", mock_stable / "install.ps1")
+    (mock_stable / "pyproject.toml").write_text(
+        f'[project]\nname = "throughline"\nversion = "{announced_version}"\n',
+        encoding="utf-8",
+    )
+    (mock_stable / "app" / "package.json").write_text(
+        json.dumps({"name": "throughline", "version": announced_version}) + "\n",
+        encoding="utf-8",
+    )
+    server.routes["stable-skill"] = mock_stable
+
+    mock_repo = build_local_stable_git_repo(scratch / "mock-stable-repo", announced_version)
+    local_install_cmd = install_cmd.replace(
+        "https://github.com/keweijun/throughline@stable",
+        f"{mock_repo.as_uri()}@stable",
+    )
+
+    # 3. Install Python Throughline 0.76.1 from the v0.76.1 tag, seed `quantum`, and start it running.
+    stable_env, old_found, old_shell_path, old_ver = install_python_throughline_v0761(base_env, scratch, "skill-update-path")
+    library = expected_library(base_env)
+    course_dir = library / "quantum"
+    load_python_fixture_course(course_dir)
+
+    port = free_port()
+    expected_new_exe = expected_default_exe(base_env)
+    old_host_env = dict(stable_env, PATH=old_shell_path)
+    old_host_env["THROUGHLINE_UPDATE_URL"] = f"{server.base_url}/stable-skill/pyproject.toml"
+
+    def run_shell(cmd_str: str, env: dict[str, str], timeout: float = 180.0) -> subprocess.CompletedProcess[str]:
+        if os.name == "nt":
+            return run_cmd(["powershell", "-NoProfile", "-Command", cmd_str], env=env, timeout=timeout)
+        return run_cmd(["sh", "-c", cmd_str], env=env, timeout=timeout)
+
+    try:
+        open_old = run_cmd([old_found, "open", "quantum", "--no-browser", "--port", str(port)], env=old_host_env, timeout=60.0)
+        if open_old.returncode != 0:
+            dump_host_logs(library)
+            raise CheckFailure("skill-update-path", f"Starting Python 0.76.1 host failed (rc={open_old.returncode}): {open_old.stdout}\n{open_old.stderr}")
+        health_old = wait_for_health(port, timeout=30.0)
+        key = (library / ".throughline" / "host.key").read_text(encoding="ascii").strip()
+        auth = {"X-Throughline-Key": key}
+        st_about_old, _, body_about_old = http_request(f"http://127.0.0.1:{port}/api/about", headers=auth)
+        if st_about_old != 200 or json.loads(body_about_old).get("version") != old_ver:
+            raise CheckFailure("skill-update-path", f"Running Python host /api/about returned {st_about_old} {body_about_old!r}, expected {old_ver!r}")
+        log(f"Running Python host {old_ver} (PID {health_old.get('pid')}) on port {port}")
+
+        # 4. Run v0.76.1's four skill steps in order, in the pre-update shell environment.
+        codex_env = dict(stable_env, PATH=old_shell_path)
+        codex_env["THROUGHLINE_DOWNLOAD_URL"] = f"{server.base_url}/{release_route}"
+        codex_env["THROUGHLINE_INSTALL_SCRIPT_URL"] = (
+            f"{server.base_url}/stable-skill/install.{'ps1' if os.name == 'nt' else 'sh'}"
+        )
+        codex_env["THROUGHLINE_UPDATE_URL"] = f"{server.base_url}/stable-skill/app/package.json"
+
+        log(f"Step 1: {stop_cmd}")
+        s1 = run_shell(stop_cmd, codex_env, timeout=60.0)
+        if s1.returncode != 0:
+            dump_host_logs(library)
+            raise CheckFailure("skill-update-path", f"Step 1 `{stop_cmd}` failed (rc={s1.returncode}): {s1.stdout}\n{s1.stderr}")
+        wait_for_host_stopped(port, library, timeout=20.0)
+        pre_convert_docs = read_old_documents(course_dir / "course.sqlite3")
+
+        log(f"Step 2: {uninstall_old_cmd} (not installed is fine)")
+        s2 = run_shell(uninstall_old_cmd, codex_env, timeout=60.0)
+        log(f"Step 2 rc={s2.returncode}")
+
+        log(f"Step 3: {local_install_cmd}")
+        s3 = run_shell(local_install_cmd, codex_env, timeout=240.0)
+        log(s3.stdout)
+        if s3.stderr:
+            log(f"[step 3 stderr]\n{s3.stderr}")
+        if s3.returncode != 0:
+            raise CheckFailure("skill-update-path", f"Step 3 `{local_install_cmd}` failed (rc={s3.returncode})")
+
+        log(f"Step 4: {setup_cmd}")
+        s4 = run_shell(setup_cmd, codex_env, timeout=240.0)
+        log(s4.stdout)
+        if s4.stderr:
+            log(f"[step 4 stderr]\n{s4.stderr}")
+        if s4.returncode != 0:
+            dump_host_logs(library)
+            raise CheckFailure("skill-update-path", f"Step 4 `{setup_cmd}` failed (rc={s4.returncode})")
+        if "single program" not in (s4.stdout + "\n" + s4.stderr):
+            raise CheckFailure("skill-update-path", f"Step 4 did not run the Python redirect shim:\n{s4.stdout}\n{s4.stderr}")
+
+        # 5. Verify a fresh shell resolves `throughline` to the single-file 1.0 executable,
+        #    no Python `throughline` command remains anywhere on PATH, and the 1.0 skill is installed.
+        new_found, new_shell_path = fresh_shell_which_throughline(stable_env)
+        log(f"After skill update, fresh shell resolves `throughline` -> {new_found!r}")
+        if not new_found:
+            raise CheckFailure("skill-update-path", f"Fresh shell could not find `throughline` (PATH={new_shell_path!r})")
+        resolved_found = os.path.normcase(os.path.realpath(new_found))
+        resolved_expected = os.path.normcase(os.path.realpath(str(expected_new_exe)))
+        if resolved_found != resolved_expected:
+            raise CheckFailure(
+                "skill-update-path",
+                f"Fresh shell resolved {new_found!r}, expected single-file executable {str(expected_new_exe)!r} (PATH={new_shell_path!r})",
+            )
+
+        ver_res = run_cmd([new_found, "--version"], env=dict(stable_env, PATH=new_shell_path), timeout=30.0)
+        if ver_res.returncode != 0 or ver_res.stdout.strip() != expected_new_version:
+            raise CheckFailure(
+                "skill-update-path",
+                f"`{new_found} --version` returned rc={ver_res.returncode} out={ver_res.stdout!r}, expected {expected_new_version!r}",
+            )
+
+        cmd_names = ("throughline.exe", "throughline.cmd", "throughline.bat") if os.name == "nt" else ("throughline", "guided-learning")
+        all_paths = os.pathsep.join([new_shell_path, old_shell_path])
+        all_throughlines = find_all_commands_on_path(cmd_names, all_paths)
+        stray = [
+            p for p in all_throughlines
+            if os.path.normcase(os.path.realpath(str(p))) != resolved_expected
+        ]
+        if stray:
+            raise CheckFailure("skill-update-path", f"Stray Python `throughline` command(s) still left on PATH: {[str(p) for p in stray]}")
+        if os.name == "nt":
+            for old_name in ("throughline.exe", "guided-learning.exe"):
+                old_uv_cmd = Path(base_env["USERPROFILE"]) / ".local" / "bin" / old_name
+                if old_uv_cmd.exists():
+                    raise CheckFailure("skill-update-path", f"Old Python uv executable still exists: {old_uv_cmd}")
+        elif expected_new_exe.is_symlink():
+            raise CheckFailure("skill-update-path", f"Expected native binary at {expected_new_exe}, still found symlink -> {os.readlink(expected_new_exe)}")
+
+        uv_bin = shutil.which("uv", path=all_paths)
+        if uv_bin:
+            uv_list = run_cmd([uv_bin, "tool", "list"], env=dict(stable_env, PATH=all_paths), timeout=30.0)
+            if uv_list.returncode == 0 and re.search(r"(?m)^throughline\b", uv_list.stdout):
+                raise CheckFailure("skill-update-path", f"`uv tool list` still lists Python throughline:\n{uv_list.stdout}")
+
+        installed_skill = expected_skills_dir(base_env) / "throughline" / "SKILL.md"
+        skill_text = installed_skill.read_text(encoding="utf-8") if installed_skill.is_file() else ""
+        if "uv tool install" in skill_text or "install.sh" not in skill_text:
+            raise CheckFailure("skill-update-path", f"Installed SKILL.md was not updated to 1.0 instructions: {installed_skill}")
+
+        # 6. Stop any host started by `throughline setup`, then open `quantum` on `port` and verify conversion + backup.
+        run_cmd([new_found, "stop"], env=dict(stable_env, PATH=new_shell_path), timeout=30.0)
+        host_json = library / ".throughline" / "host.json"
+        if host_json.is_file():
+            try:
+                started_port = int(json.loads(host_json.read_text(encoding="utf-8"))["port"])
+                wait_for_host_stopped(started_port, library, timeout=15.0)
+            except Exception:
+                pass
+
+        open_new = run_cmd(
+            [new_found, "open", "quantum", "--no-browser", "--port", str(port)],
+            env=dict(stable_env, PATH=new_shell_path),
+            timeout=90.0,
+        )
+        if open_new.returncode != 0:
+            dump_host_logs(library)
+            raise CheckFailure("skill-update-path", f"`throughline open quantum` after skill update failed (rc={open_new.returncode}): {open_new.stdout}\n{open_new.stderr}")
+
+        wait_for_health(port, timeout=30.0)
+        key_new = (library / ".throughline" / "host.key").read_text(encoding="ascii").strip()
+        auth_new = {"X-Throughline-Key": key_new}
+
+        st_about_new, _, body_about_new = http_request(f"http://127.0.0.1:{port}/api/about", headers=auth_new)
+        if st_about_new != 200 or json.loads(body_about_new).get("version") != expected_new_version:
+            dump_host_logs(library)
+            raise CheckFailure("skill-update-path", f"New host /api/about returned {st_about_new} {body_about_new!r}, expected {expected_new_version!r}")
+
+        st_lib, _, body_lib = http_request(f"http://127.0.0.1:{port}/api/library", headers=auth_new)
+        if st_lib != 200:
+            raise CheckFailure("skill-update-path", f"New host GET /api/library failed ({st_lib}): {body_lib!r}")
+        lib_q = next((c for c in json.loads(body_lib).get("courses", []) if c.get("name") == "quantum"), None)
+        if not lib_q:
+            raise CheckFailure("skill-update-path", f"Course `quantum` missing from new host library: {body_lib!r}")
+        course_key = lib_q.get("key") or "quantum"
+        verify_converted_course(port, auth_new, library, course_dir, course_key, pre_convert_docs, "skill-update-path")
+
+        log(
+            f"PASS [skill-update-path]: 0.76.1 SKILL.md steps redirected via Python shim to single-file "
+            f"{expected_new_version} ({expected_new_exe}), no Python command left on PATH, `quantum` converted with backup"
+        )
+    finally:
+        if expected_new_exe.is_file():
+            run_cmd([str(expected_new_exe), "stop"], env=base_env, timeout=15.0)
+        elif Path(old_found).is_file():
+            run_cmd([old_found, "stop"], env=old_host_env, timeout=15.0)
+        try:
+            wait_for_host_stopped(port, library, timeout=15.0)
+        except RuntimeError:
+            pass
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Walk through the Throughline 1.0 install, setup, command, self-update, and upgrade flow.")
     parser.add_argument("--binaries", type=Path, required=True, help="Directory holding throughline-<os>-<arch>[.exe] and SHA256SUMS")
     parser.add_argument("--update-from", type=Path, help="Directory holding release-versioned base binary for self-update and update-path")
     parser.add_argument("--update-to", type=Path, help="Directory holding higher-version binary + package.json for self-update")
-    parser.add_argument("--phase", choices=("core", "upgrade", "all"), default="core", help="Which checks to run: core (1-4), upgrade (5-6), or all (1-6)")
+    parser.add_argument(
+        "--phase",
+        choices=("core", "upgrade", "skill-update", "all"),
+        default="core",
+        help="Which checks to run: core (1-4), upgrade (5-6), skill-update (7), or all (1-7)",
+    )
     parser.add_argument(
         "--allow-real-home",
         action="store_true",
@@ -1564,7 +1921,7 @@ def main() -> int:
         base_env = dict(os.environ)
         base_env["PATH"] = clean_path
         # Clear any ambient overrides so the defaults are tested cleanly.
-        for var in ("THROUGHLINE_HOME", "GUIDED_LEARNING_HOME", "THROUGHLINE_INSTALL_DIR", "THROUGHLINE_SKILLS_DIR", "THROUGHLINE_UPDATE_URL", "THROUGHLINE_DOWNLOAD_URL", "XDG_BIN_HOME"):
+        for var in ("THROUGHLINE_HOME", "GUIDED_LEARNING_HOME", "THROUGHLINE_INSTALL_DIR", "THROUGHLINE_SKILLS_DIR", "THROUGHLINE_UPDATE_URL", "THROUGHLINE_DOWNLOAD_URL", "THROUGHLINE_INSTALL_SCRIPT_URL", "XDG_BIN_HOME"):
             base_env.pop(var, None)
 
         if not args.allow_real_home:
@@ -1590,8 +1947,7 @@ def main() -> int:
             check_command(exe, library, base_env, pkg_version, scratch)
             check_self_update(server, base_env, exe, pkg_version, update_from_version, update_to_version, scratch)
 
-        if args.phase in ("upgrade", "all"):
-            check_upgrade(server, base_env, pkg_version)
+        if args.phase in ("upgrade", "skill-update", "all"):
             if update_from_version:
                 update_route = "update-from"
                 announced_version = update_from_version
@@ -1600,7 +1956,13 @@ def main() -> int:
                 update_route = "release"
                 announced_version = "1.0.0" if is_dev_version(pkg_version) else pkg_version
                 target_new_version = pkg_version
+
+        if args.phase in ("upgrade", "all"):
+            check_upgrade(server, base_env, pkg_version, scratch)
             check_python_update_path(server, base_env, update_route, announced_version, target_new_version, scratch)
+
+        if args.phase in ("skill-update", "all"):
+            check_skill_update_path(server, base_env, update_route, announced_version, target_new_version, scratch)
 
         log(f"\nALL CHECKS PASSED (phase={args.phase})")
         return 0

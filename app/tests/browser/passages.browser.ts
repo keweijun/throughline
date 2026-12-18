@@ -28,7 +28,7 @@ test('a marked passage answers the pointer: its note or question shows on hover,
   await page.locator('#toggle-notes').click();
   let point = await passagePoint(page, 'mine');
   await page.mouse.move(point.x, point.y, { steps: 3 });
-  const peek = page.locator('.passage-peek');
+  const peek = page.getByRole('tooltip');
   await expect(peek).toContainText('Your note on this passage');
   await expect(peek).toContainText('Compare with the phase example');
   expect(await page.evaluate(() => CSS.highlights.get('hover-mine')?.size)).toBe(1);

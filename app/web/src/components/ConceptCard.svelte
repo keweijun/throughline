@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { locale } from '../lib/i18n.svelte';
+  import { locale, t } from '../lib/i18n.svelte';
   import { concepts, type ConceptNode } from '../lib/concepts.svelte';
   import { course } from '../lib/course.svelte';
   import { live } from '../lib/live.svelte';
   import { markdown } from '../lib/markdown';
-  import { pop } from '../lib/motion';
+  import HoverCard, { HoverTimer } from './HoverCard.svelte';
 
   /**
    * The card a concept link opens, as a citation's peek does for a page. Hover (or focus) a linked word to see
@@ -15,12 +15,9 @@
   let id = $state<string | null>(null);
   let trail = $state<string[]>([]);
   let pinned = $state(false);
-  let left = $state(0);
-  let top = $state(0);
-  let above = $state(false);
+  let rect = $state<DOMRect | null>(null);
   let card: HTMLElement | undefined = $state();
-  let showTimer: ReturnType<typeof setTimeout> | undefined;
-  let hideTimer: ReturnType<typeof setTimeout> | undefined;
+  const timer = new HoverTimer(() => close());
 
   // The open course's graph loads with the course.
   $effect(() => {
@@ -50,26 +47,12 @@
   const section = $derived(node ? course.section(node.section) : undefined);
   // The chapter's number on the route, from 1.
   const chapterNumber = (sectionId: string) => course.chapters.findIndex((c) => c.section_ids.includes(sectionId)) + 1;
-  const zh = $derived(locale.language === 'zh-CN');
-  const words = $derived(
-    zh
-      ? { core: '核心概念', supporting: '辅助概念', taught: '已讲过', notYet: '还没讲到', chapter: (n: number) => `第 ${n} 章`, needs: '先要懂', leads: '后面用到', confused: '易混淆', back: '返回', more: (n: number) => `另 ${n} 个` }
-      : { core: 'Core idea', supporting: 'Supporting idea', taught: 'Taught', notYet: 'Not taught yet', chapter: (n: number) => `Chapter ${n}`, needs: 'Builds on', leads: 'Used by', confused: 'Confused with', back: 'Back', more: (n: number) => `${n} more` },
-  );
-
   const linkOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('button.concept-link[data-concept]') : null);
-
-  function place(anchor: HTMLElement) {
-    const rect = anchor.getBoundingClientRect();
-    above = rect.bottom + 300 > window.innerHeight;
-    left = Math.max(12, Math.min(rect.left - 20, window.innerWidth - 372));
-    top = above ? rect.top - 10 : rect.bottom + 10;
-  }
 
   function open(anchor: HTMLElement, pin: boolean) {
     const next = anchor.dataset.concept!;
     if (!concepts.node(next)) return; // a concept the graph does not know (or no graph): the words stay plain text
-    place(anchor);
+    rect = anchor.getBoundingClientRect();
     trail = [];
     id = next;
     pinned = pin;
@@ -77,26 +60,18 @@
 
   function enter(event: Event) {
     const link = linkOf(event.target);
-    if (link) {
-      clearTimeout(hideTimer);
-      clearTimeout(showTimer);
-      if (pinned && id) return;
-      showTimer = setTimeout(() => open(link, false), event.type === 'focusin' ? 0 : 260);
-    } else if ((event.target as Element)?.closest?.('.concept-card')) clearTimeout(hideTimer);
+    if (link && !(pinned && id)) timer.enter(!!id, () => open(link, false), event.type === 'focusin');
   }
 
   function leave(event: Event) {
-    if (pinned) return;
-    if (!linkOf(event.target) && !(event.target as Element)?.closest?.('.concept-card')) return;
-    clearTimeout(showTimer);
-    hideTimer = setTimeout(() => (id = null), 220);
+    if (!pinned && linkOf(event.target)) timer.leave();
   }
 
   function click(event: MouseEvent) {
     const link = linkOf(event.target);
     if (link) {
       event.preventDefault();
-      clearTimeout(showTimer);
+      timer.stay();
       open(link, true);
       return;
     }
@@ -106,6 +81,7 @@
 
   function close() {
     id = null;
+    rect = null;
     pinned = false;
     trail = [];
   }
@@ -122,72 +98,47 @@
   }
 
   // A neighbour in another chapter says which.
-  const chapterLabel = (n: ConceptNode) => (node && chapterNumber(n.section) !== chapterNumber(node.section) ? words.chapter(chapterNumber(n.section)) : '');
+  const chapterLabel = (n: ConceptNode) => (node && chapterNumber(n.section) !== chapterNumber(node.section) ? t('Chapter {number}', { number: chapterNumber(n.section) }) : '');
 </script>
 
-<svelte:document onpointerover={enter} onpointerout={leave} onfocusin={enter} onfocusout={leave} onclick={click} onkeydown={(e) => e.key === 'Escape' && close()} />
+<svelte:document onpointerover={enter} onpointerout={leave} onfocusin={enter} onfocusout={leave} onclick={click} onkeydown={(e) => e.key === 'Escape' && timer.close()} />
+<svelte:window onscrollcapture={() => !pinned && timer.close()} />
 
-{#if node && around}
-  <div
-    bind:this={card}
-    class="concept-card popover"
-    class:above
-    class:pinned
-    transition:pop={{ from: above ? 'above' : 'below' }}
-    style:left="{left}px"
-    style:top="{top}px"
-    role="dialog"
-    aria-label={node.name}
-  >
-    <p class="eyebrow">
-      {#if trail.length}<button class="back" onclick={back}>‹ {words.back}</button><span aria-hidden="true">·</span>{/if}
-      <span class="level" class:core={node.level === 'core'}>{node.level === 'core' ? words.core : words.supporting}</span>
-      {#if section}<span aria-hidden="true">·</span><span class="where">{words.chapter(chapterNumber(node.section))} · {section.title}</span>{/if}
-    </p>
-    <h3>{node.name}</h3>
-    {#if node.summary}<div class="summary prose" use:markdown={{ passage: false, language: locale.language, text: node.summary }}></div>{/if}
-    <p class="status"><i class:on={concepts.taught(node)}></i>{concepts.taught(node) ? words.taught : words.notYet}</p>
+{#if node && around && rect}
+  <HoverCard anchor={rect} size="wide" interactive label={node.name} onpointerenter={() => timer.stay()} onpointerleave={() => !pinned && timer.leave()}>
+    <div class="body" bind:this={card}>
+      <p class="hc-eyebrow">
+        {#if trail.length}<button class="back" onclick={back}>‹ {t('Go back')}</button><span aria-hidden="true">·</span>{/if}
+        <span class="level" class:core={node.level === 'core'}>{node.level === 'core' ? t('Core idea') : t('Supporting idea')}</span>
+        {#if section}<span aria-hidden="true">·</span><span class="where">{t('Chapter {number}', { number: chapterNumber(node.section) })} · {section.title}</span>{/if}
+      </p>
+      <h3 class="hc-title">{node.name}</h3>
+      {#if node.summary}<div class="hc-text summary prose" use:markdown={{ passage: false, language: locale.language, text: node.summary }}></div>{/if}
+      <p class="status"><i class:on={concepts.taught(node)}></i>{concepts.taught(node) ? t('Taught') : t('Not taught yet')}</p>
 
-    {#each [['needs', around.needs], ['leads', around.leads], ['confused', around.confused]] as const as [key, list] (key)}
-      {#if list.length}
-        <div class="rel" class:confused={key === 'confused'}>
-          <span class="label">{words[key]}</span>
-          <span class="items">
-            {#each list.slice(0, 4) as other (other.id)}
-              <button onclick={() => go(other)}><i class:on={concepts.taught(other)}></i>{other.name}{#if chapterLabel(other)}<small>{chapterLabel(other)}</small>{/if}</button>
-            {/each}
-            {#if list.length > 4}<span class="more">{words.more(list.length - 4)}</span>{/if}
-          </span>
-        </div>
-      {/if}
-    {/each}
-  </div>
+      {#each [['Needs first', around.needs], ['Used by', around.leads], ['Confused with', around.confused]] as const as [label, list] (label)}
+        {#if list.length}
+          <div class="rel" class:confused={label === 'Confused with'}>
+            <span class="label">{t(label)}</span>
+            <span class="items">
+              {#each list.slice(0, 4) as other (other.id)}
+                <button onclick={() => go(other)}><i class:on={concepts.taught(other)}></i>{other.name}{#if chapterLabel(other)}<small>{chapterLabel(other)}</small>{/if}</button>
+              {/each}
+              {#if list.length > 4}<span class="more">{t('{count} more', { count: list.length - 4 })}</span>{/if}
+            </span>
+          </div>
+        {/if}
+      {/each}
+    </div>
+  </HoverCard>
 {/if}
 
 <style>
-  .concept-card {
-    position: fixed;
-    z-index: 60;
+  /* The card's parts sit in one column with the card's own spacing. */
+  .body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 0.45rem;
-    width: min(22rem, calc(100vw - 24px));
-    padding: 0.85rem 0.95rem 0.9rem;
-    font-size: var(--step--1);
-  }
-
-  .concept-card.above {
-    transform: translateY(-100%);
-  }
-
-  .eyebrow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.3rem;
-    margin: 0;
-    color: var(--pencil);
-    font-size: 0.78rem;
   }
 
   .level {
@@ -212,15 +163,6 @@
     color: var(--accent);
     font: inherit;
     cursor: pointer;
-  }
-
-  h3 {
-    margin: 0;
-    font-family: var(--serif);
-    font-size: 1.2rem;
-    font-weight: 600;
-    line-height: 1.25;
-    color: var(--ink);
   }
 
   .summary {

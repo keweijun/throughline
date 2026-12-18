@@ -292,6 +292,12 @@ export interface InstallOptions {
   onDone?: (result: UpdateResult) => void;
 }
 
+/** In a checkout the program is Bun running cli.ts; a compiled executable needs nothing before its own arguments. */
+function restartPrefix(executable?: string): string[] {
+  if (executable) return [];
+  return /(^|[\\/])bun(\.exe)?$/i.test(process.execPath) ? [join(dirname(fileURLToPath(import.meta.url)), 'cli.ts')] : [];
+}
+
 function defaultSpawnRestart(exe: string, args: string[], logFile: string): void {
   mkdirSync(dirname(logFile), { recursive: true });
   if (process.platform === 'win32') {
@@ -451,10 +457,26 @@ export interface UpdateRouteOptions {
   onDone?: (result: UpdateResult) => void;
 }
 
-/** Mounts `/api/about`, `/api/update`, and `GET`/`POST /api/update/install` on the local server. */
+/** Mounts `/api/about`, `/api/update`, `GET`/`POST /api/update/install` and `POST /api/restart` on the local server. */
 export function updateRoutes(app: Hono<any>, options: UpdateRouteOptions = {}): void {
   const folder = () => options.stateDir ?? stateDir();
   const currentVersion = () => options.version ?? VERSION;
+
+  // Starting Throughline again, as an update does but with the same executable: Settings → About offers it for when
+  // something seems stuck, such as a Codex that was updated underneath it. Only a host that can release its port can.
+  app.post('/api/restart', async (c) => {
+    if (!options.release) return c.json({ error: 'This Throughline cannot restart itself', code: 'restart_unavailable' }, 409);
+    if (options.studioBusy?.()) return c.json({ error: 'Codex is working in Studio; restart when it is done', code: 'studio_running' }, 409);
+    const port = options.port?.() ?? 8765;
+    const logFile = join(folder(), LOG);
+    setTimeout(async () => {
+      appendLog(logFile, `Restarting on port ${port}`);
+      await options.release!();
+      (options.spawnRestart ?? defaultSpawnRestart)(options.executable ?? process.execPath, [...restartPrefix(options.executable), 'open', '--port', String(port), '--no-browser'], logFile);
+      (options.exit ?? (() => process.exit(0)))();
+    }, 50);
+    return c.json({ restarting: true });
+  });
 
   app.get('/api/about', (c) => c.json({ version: currentVersion() }));
 

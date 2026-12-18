@@ -170,6 +170,8 @@ class Course {
   courses = $state<{ key: string; title: string }[]>([]);
   /** The host wants its key from this browser: the page says how to open Throughline instead of anything else. */
   signedOut = $state(false);
+  /** The learner quit Throughline from Settings: the page says so instead of reconnecting. */
+  quit = $state(false);
   /** The course library (GET /api/library). */
   library = $state<Library | null>(null);
   libraryOpen = $state(false);
@@ -482,6 +484,27 @@ class Course {
   async checkForUpdate(fresh = false) {
     this.update = await api.get<UpdateCheck>(fresh ? '/api/update?fresh=1' : '/api/update');
     return this.update;
+  }
+
+  /** Starts Throughline again (Settings → About): the host relaunches itself on the same port, and the page reloads once
+   * the new one answers. For when something seems stuck, such as a Codex updated underneath it. */
+  async restart() {
+    const { pid } = await api.get<{ pid: number }>('/api/health');
+    await api.post('/api/restart', {});
+    const began = Date.now();
+    while (Date.now() - began < 60_000) {
+      await pause(500);
+      const health = await api.get<{ pid: number }>('/api/health').catch(() => null);
+      if (health && health.pid !== pid) return location.reload();
+    }
+    throw new Error(t('Throughline did not start again. Open it from the launcher.'));
+  }
+
+  /** Stops Throughline (Settings → About): Codex and the host end, and this page says how to open it again. */
+  async quitApp() {
+    await api.post('/api/shutdown', {});
+    this.settingsOpen = false;
+    this.quit = true;
   }
 
   /** Ask the local host to install the latest version and restart (ADR 0032). */

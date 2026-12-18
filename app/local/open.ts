@@ -276,7 +276,7 @@ export async function hostCommand(argv: string[], io: Output): Promise<number> {
     return 1;
   }
   releasing = async () => {
-    hostLog('INFO', 'Throughline restarting for update');
+    hostLog('INFO', 'Throughline restarting');
     await started.stop();
     if (record) forgetHostRecord();
   };

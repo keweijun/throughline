@@ -34,6 +34,9 @@ export interface AgentSession {
   /** Refuses a request the agent sent. */
   refuse(id: string | number, message: string): void;
   alive(): boolean;
+  /** False once what the session runs from is gone, such as a Codex desktop app that updated itself and removed the
+   * old version's folder: the process still answers, but cannot start the tools it needs. Optional; true if absent. */
+  current?(): boolean;
   /** Ends the session; `kill` when it stopped answering. */
   close(kill?: boolean): Promise<void>;
 }

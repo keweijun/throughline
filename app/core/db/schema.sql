@@ -254,8 +254,10 @@ CREATE TABLE exercises (                 -- live (practice_tasks)
   set_id        TEXT,
   session_id    TEXT,
   chapter_id    TEXT,
-  part_count    INTEGER NOT NULL DEFAULT 1,   -- derived (lane A must port practice.part_count exactly)
-  attempt_count INTEGER NOT NULL DEFAULT 0,   -- derived
+  part_count    INTEGER NOT NULL DEFAULT 1,   -- derived: practice.part_count (core/course/exercises.ts)
+  attempt_count INTEGER NOT NULL DEFAULT 0,   -- derived: the task's assessments
+  part_statuses TEXT CHECK (json_valid(part_statuses)),  -- derived: practice.part_statuses
+  outcome       TEXT,                          -- derived: review.outcome (right, missed, partly, unanswered)
   created_at    REAL,
   updated_at    REAL NOT NULL,
   data          TEXT CHECK (json_valid(data))

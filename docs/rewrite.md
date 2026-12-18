@@ -245,7 +245,7 @@ Throughline 1.0 ships as one self-contained executable per platform (Proposed AD
 
 ## Local navigation
 
-In the local app, select the course title at the top left to search courses, open All courses or start a new course. Help and Settings stay at the top right. The course route stays on the left in Learn. Search sits under Notes on the right and still opens with Ctrl/Cmd+K or two presses of Shift. A host can keep its own grouped sidebar outside the course (ADR 0017).
+In the local app, select the course title at the top left to search courses, open All courses or start a new course. The title uses the same text size as Studio, Learn and Review. The course route stays on the left in Learn. The right rail uses 20px icons in 44px buttons. Questions, Source, Notes and Search (Ctrl/Cmd+K or two presses of Shift) sit at the top in a course, while Help and Settings stay at the bottom of the right rail in both courses and the library. The Settings gear shows an accent dot when an update is available, a progress ring while installing, a warning badge on failure, and a plain gear otherwise. A marked gear opens About directly. Throughline Online keeps its own grouped sidebar outside the course (ADR 0017).
 
 ## Browser tests
 

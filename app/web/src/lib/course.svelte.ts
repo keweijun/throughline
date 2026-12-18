@@ -378,6 +378,8 @@ class Course {
   }
 
   showLibrary() {
+    // A host whose people have no library (host.offer.library false) never shows it.
+    if (!host.offer.library) return;
     this.libraryOpen = true;
     this.libraryView = 'list';
     void this.loadLibrary();

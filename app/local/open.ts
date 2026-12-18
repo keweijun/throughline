@@ -11,6 +11,7 @@ import { mkdirSync, openSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Output } from './cli';
 import { VERSION } from './version';
+import { scheduleOldExecutableCleanup } from './updates';
 import { defaultRoot } from './library/paths';
 import {
   forgetHostRecord,
@@ -219,6 +220,7 @@ export async function stopCommand(io: Output): Promise<number> {
 /** `throughline host`: the learning host itself (throughline/web.py), as `open` starts it. Not in --help: the
  * launcher and `open` run it. */
 export async function hostCommand(argv: string[], io: Output): Promise<number> {
+  scheduleOldExecutableCleanup();
   const flag = (name: string) => {
     const i = argv.indexOf(name);
     return i >= 0 ? argv[i + 1] : undefined;
@@ -232,7 +234,16 @@ export async function hostCommand(argv: string[], io: Output): Promise<number> {
   const settings = new TeacherSettings(flag('--config'), { model: flag('--model'), small_model: flag('--small-model'), effort: flag('--effort'), small_effort: flag('--small-effort') });
   const signIn = new SignIn(hostKey());
   let stopping: (() => Promise<void>) | null = null;
-  const tryListen = (p: number) => startServer({ folders: [], library, settings, studio: localStudio(library), port: p, host: { signIn, onStop: () => void stopping?.() } });
+  let releasing: (() => Promise<void>) | null = null;
+  const tryListen = (p: number) =>
+    startServer({
+      folders: [],
+      library,
+      settings,
+      studio: localStudio(library),
+      port: p,
+      host: { signIn, onStop: () => void stopping?.(), release: () => releasing?.() ?? Promise.resolve() },
+    });
   let started;
   try {
     started = tryListen(port);
@@ -240,6 +251,11 @@ export async function hostCommand(argv: string[], io: Output): Promise<number> {
     io.err(`Port ${port} is busy (${(error as Error).message})`);
     return 1;
   }
+  releasing = async () => {
+    hostLog('INFO', 'Throughline restarting for update');
+    await started.stop();
+    if (record) forgetHostRecord();
+  };
   stopping = async () => {
     hostLog('INFO', 'Throughline stopping');
     await started.stop();

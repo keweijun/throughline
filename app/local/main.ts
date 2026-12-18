@@ -17,8 +17,7 @@ import { codexModels, localSeams, localStudio } from './seams';
 import { LibraryCourses, libraryRoutes } from './library/routes';
 import { CodexAgent } from '../core/studio/codex-agent';
 import type { ModelAccess } from '../core/model/runner';
-
-const PAGE = resolve(import.meta.dir, '../dist/web');
+import { findPage, pageRoutes } from './page';
 
 function flag(args: string[], name: string): string | undefined {
   const index = args.indexOf(name);
@@ -81,16 +80,7 @@ async function main() {
     // Settings, the model list and dismissed tips, per user (local/settings.ts).
     settingsRoutes(app, { settings: new TeacherSettings(undefined, { model, service_tier: tier }), models: fakeStudio ? async () => [] : undefined });
     // The built page, with index.html for every other path (the page routes itself).
-    app.get('*', async (c) => {
-      const path = c.req.path === '/' ? '/index.html' : c.req.path;
-      const file = Bun.file(join(PAGE, path));
-      if (!path.includes('..') && (await file.exists())) {
-        const headers: Record<string, string> = { 'content-type': file.type };
-        if (path.startsWith('/assets/')) headers['cache-control'] = 'public, max-age=31536000, immutable';
-        return new Response(file, { headers });
-      }
-      return new Response(Bun.file(join(PAGE, 'index.html')), { headers: { 'content-type': 'text/html; charset=utf-8' } });
-    });
+    pageRoutes(app, findPage());
     const listening = Bun.serve({ port, hostname: '127.0.0.1', fetch: app.fetch, idleTimeout: 0 });
     console.log(`Throughline (rewrite) on http://127.0.0.1:${listening.port}`);
     const stop = async () => {

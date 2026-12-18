@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { DeleteIcon, GoIcon, NoteIcon } from '../lib/menu-icons';
+  import Icon from './Icon.svelte';
+  import { BookmarkIcon, PageBookmarkIcon, DeleteIcon, GoIcon, NoteIcon } from '../lib/menu-icons';
   import { duration, scrollBehavior } from '../lib/motion';
   import InlineConfirm from './InlineConfirm.svelte';
   import Composer from './Composer.svelte';
@@ -44,7 +45,6 @@
     if (!scopeChosen) scope = counts.section ? 'section' : counts.chapter ? 'chapter' : 'all';
   });
   const groups = $derived(groupBySection(all.filter(matches), scope, sectionOf, ownerOf));
-  const shown = $derived(groups.reduce((n, g) => n + g.items.length, 0));
 
   const total = $derived(learning.annotations.length);
 
@@ -99,6 +99,17 @@
     }
     confirming = null;
     void learning.removeAnnotation(item.id);
+  }
+
+  function locationLabel(item: Annotation) {
+    if (item.source?.label) return item.source.label;
+    if (item.task_id) return t("Exercise");
+    if (item.key_points) return t("Key points");
+    if (item.sheet_id) return learning.sheets.find((s) => s.id === item.sheet_id)?.title ?? t("Sheets");
+    const channel = course.turn(item.turn_id)?.channel;
+    if (channel === 'drill') return t("Drill session");
+    if (channel === 'sidequestion') return t("Answer to a side question");
+    return '';
   }
 
   // A note's menu (ADR 0031) offers what its buttons do.
@@ -157,13 +168,43 @@
 
   <div class="panel-list">
     {#snippet note(item: Annotation)}
-      <article id="annotation-{item.id}" class="item card {item.kind}" class:flash={flash === item.id} use:contextMenu={() => noteMenu(item)}>
-        <p class="kind">
-          {label(item)}{#if item.source?.label}<span class="where"> · {item.source.label}</span>{:else if item.task_id}<span class="where"> · {t("Exercise")}</span>{:else if item.key_points}<span class="where"> · {t("Key points")}</span>{:else if item.sheet_id}<span class="where"> · {learning.sheets.find((s) => s.id === item.sheet_id)?.title ?? t("Sheets")}</span>{:else if course.turn(item.turn_id)?.channel === 'drill'}<span class="where"> · {t("Drill session")}</span>{:else if course.turn(item.turn_id)?.channel === 'sidequestion'}<span class="where"> · {t("Answer to a side question")}</span>{/if}{#if item.from_sender}<span class="where"> · {t("From the shared course")}</span>{/if}
-        </p>
-        {#if item.passage}
-          <blockquote class="prose" use:markdown={{ passage: false, language: locale.language, text: item.passage }}></blockquote>
-        {/if}
+      {@const where = locationLabel(item)}
+      {@const jump = item.kind !== 'note' && editing !== item.id && confirming !== item.id}
+      <article id="annotation-{item.id}" class="item {item.kind}" class:flash={flash === item.id} use:contextMenu={() => noteMenu(item)}>
+        <div class="entry">
+          {#snippet caption()}
+            <span class="kind" class:visually-hidden={item.kind === 'highlight' && !!item.passage}>{label(item)}</span>
+            {#if where}<span>{where}</span>{/if}
+            {#if item.from_sender}<span>{t("From the shared course")}</span>{/if}
+          {/snippet}
+          {#if jump && !item.passage}
+            <button class="caption jump" aria-label={t("Go to")} title={t("Go to")} onclick={() => learning.goTo(item)}>
+              <Icon icon={item.source ? PageBookmarkIcon : BookmarkIcon} size={16} />
+              {@render caption()}
+            </button>
+          {:else}
+            <div class="caption">{@render caption()}</div>
+          {/if}
+          {#if item.passage}
+            {#if jump}
+              <button
+                class="passage jump prose"
+                aria-label={t("Go to")}
+                aria-describedby="passage-{item.id}"
+                title={t("Go to")}
+                onclick={(event) => {
+                  if (event.target instanceof Element && event.target.closest('a')) return;
+                  if (event.detail && !window.getSelection()?.isCollapsed) return;
+                  void learning.goTo(item);
+                }}
+              >
+                <span id="passage-{item.id}" use:markdown={{ passage: false, language: locale.language, text: item.passage }}></span>
+              </button>
+            {:else}
+              <blockquote class="passage prose" use:markdown={{ passage: false, language: locale.language, text: item.passage }}></blockquote>
+            {/if}
+          {/if}
+        </div>
         {#if editing === item.id}
           <Composer
             id="note-edit-{item.id}"
@@ -187,19 +228,18 @@
           <AttachedImages images={item.images ?? []} small />
           {#if confirming === item.id}
             <InlineConfirm compact danger message={t("Delete this note?")} confirmLabel={t("Delete")} onconfirm={() => remove(item)} oncancel={() => (confirming = null)} />
-          {:else}
-          <div class="actions">
-            {#if item.kind !== 'note'}
-              <button class="btn btn-quiet btn-small" onclick={() => learning.goTo(item)}>{t("Go to")}</button>
-            {/if}
-            <!-- A note that came with a shared course is the sender's (ADR 0020): it can be deleted, not changed. -->
-            {#if host.offer.learn && !item.from_sender}
-              <button class="btn btn-quiet btn-small" onclick={() => start(item)}>{item.note ? t("Edit") : t("Add note")}</button>
-            {/if}
-            {#if host.offer.learn}
-              <button class="btn btn-quiet btn-small" onclick={() => remove(item)}>{t("Delete")}</button>
-            {/if}
-          </div>
+          {:else if host.offer.learn}
+            <div class="actions">
+              {#if !item.from_sender}
+                {@const editLabel = item.note ? t("Edit") : t("Add note")}
+                <button class="btn btn-quiet btn-small btn-round" aria-label={editLabel} title={editLabel} onclick={() => start(item)}>
+                  <Icon icon={NoteIcon} size={16} />
+                </button>
+              {/if}
+              <button class="btn btn-quiet btn-small btn-round delete" aria-label={t("Delete")} title={t("Delete")} onclick={() => remove(item)}>
+                <Icon icon={DeleteIcon} size={16} />
+              </button>
+            </div>
           {/if}
         {/if}
       </article>
@@ -239,44 +279,106 @@
 </section>
 
 <style>
+  .panel-view > .panel-head {
+    margin-bottom: 0.5rem;
+  }
+
+  .panel-list {
+    --panel-item-gap: 0;
+  }
+
   .item {
     --flash: var(--mine-wash);
     display: grid;
-    gap: 0.35rem;
-    padding: 0.6rem 0.7rem;
-    border-left: 3px solid var(--mine);
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    row-gap: 0.35rem;
+    padding-block: 0.7rem;
+    border-bottom: var(--frame-border);
+  }
+
+  .entry {
+    display: grid;
+    align-content: center;
+    min-height: var(--control-small);
+    grid-template-columns: minmax(0, 1fr);
+    padding-right: 0.4rem;
+  }
+
+  .caption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.1rem 0.45rem;
+    font-size: var(--step--1);
+    color: var(--pencil);
+    overflow-wrap: anywhere;
+  }
+
+  .caption:has(> :not(.visually-hidden)) + .passage {
+    margin-top: 0.35rem;
   }
 
   .kind {
-    font-size: var(--step--1);
     font-weight: 600;
     color: var(--ink-soft);
   }
 
-  .where {
-    font-weight: 400;
-    color: var(--pencil);
+  .jump {
+    background: transparent;
+    border: none;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+    user-select: text;
   }
 
-  blockquote {
-    margin: 0;
-    padding: 0.35rem 0.6rem;
+  .jump:hover,
+  .jump:focus-visible {
     background: var(--mine-wash);
-    font-family: var(--serif);
+  }
+
+  .passage {
+    margin: 0;
+    padding-left: 0.7rem;
+    border-left: 3px solid var(--mine);
     font-size: var(--step-0);
     max-height: 7rem;
     overflow: auto;
   }
 
+  .passage :global(.katex-display) {
+    margin: 0;
+  }
+
+  .passage :global(.katex-display > .katex) {
+    text-align: left;
+  }
+
   .text {
+    font-family: var(--sans);
     font-size: var(--step-0);
     overflow-wrap: anywhere;
   }
 
+  .item > :global(:not(.entry, .actions)) {
+    grid-column: 1 / -1;
+  }
+
   .actions {
+    grid-area: 1 / 2;
     display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.2rem;
+    opacity: 0;
+  }
+
+  .item:hover .actions,
+  .item:focus-within .actions {
+    opacity: 1;
+  }
+
+  .delete:hover,
+  .delete:focus-visible {
+    color: var(--danger);
+    background: var(--danger-wash);
   }
 </style>

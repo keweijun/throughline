@@ -30,7 +30,7 @@
 <section class="sheet" aria-labelledby="sheet-title">
   <!-- What Studio can make from the chapter sits by the heading of what it would sum up (issue #229). -->
   <header>
-    <h2 id="sheet-title">{t("Key points")}</h2>
+    <h2 class="title-card" id="sheet-title">{t("Key points")}</h2>
     {#if sections.length && host.offer.learn && host.offer.studio !== false}
       <StudioHandoff
         variant="link"
@@ -88,19 +88,6 @@
     color: var(--pencil);
   }
 
-  .link {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .link:hover {
-    text-decoration: underline;
-  }
-
   header {
     display: flex;
     flex-wrap: wrap;
@@ -109,10 +96,6 @@
     gap: 0.4rem 1rem;
   }
 
-  h2 {
-    font-size: var(--step-0);
-    font-weight: 600;
-  }
 
   .connection {
     margin-top: -0.6rem;

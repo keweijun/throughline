@@ -76,15 +76,15 @@
   {#if sent?.result && status === 'done'}
     <!-- What Studio made, where it lives: a session or sheet in Review, or the section it added exercises to. -->
     <span class="status" role="status">{t("Done: {what}", { what: sent.result.title ?? (sent.result.kind === 'exercises' ? t("exercises added") : label) })}</span>
-    <button class="link" onclick={() => showResult(sent.result!, sent.thread_id)}>{t("Open it")}</button>
-    <button class="link quiet" onclick={() => showStudio({ thread: sent.thread_id })}>{t("The chat")}</button>
+    <button class="link link-small" onclick={() => showResult(sent.result!, sent.thread_id)}>{t("Open it")}</button>
+    <button class="link link-small quiet" onclick={() => showStudio({ thread: sent.thread_id })}>{t("The chat")}</button>
   {:else if sent}
     <span class="status" role="status">
       {#if status === 'working'}<span class="live-dot"></span>{t("Studio is working on it")}
       {:else if status === 'waiting'}{t("Studio needs your answer")}
       {:else}{t("Done in Studio")}{/if}
     </span>
-    <button class="link" onclick={() => showStudio({ thread: sent.thread_id })}>{t("Open")}</button>
+    <button class="link link-small" onclick={() => showStudio({ thread: sent.thread_id })}>{t("Open")}</button>
   {:else if sending}
     <span class="status" role="status"><span class="live-dot"></span>{t("Sending to Studio")}</span>
   {/if}
@@ -113,12 +113,12 @@
   {:else if variant === 'chip'}
     <button class="btn btn-small" onclick={start}><Icon icon={ArrowUpRight} size={16} /> {label}</button>
   {:else}
-    <button class="link studio-link" onclick={start}><Icon icon={ArrowUpRight} size={16} /> {label}</button>
+    <button class="link link-small studio-link" onclick={start}><Icon icon={ArrowUpRight} size={16} /> {label}</button>
   {/if}
   {#if problem}
     <p class="problem error-message">
       {problem}
-      {#if unrecorded}<button class="link" onclick={() => showStudio({ thread: unrecorded! })}>{t("Open")}</button>
+      {#if unrecorded}<button class="link link-small" onclick={() => showStudio({ thread: unrecorded! })}>{t("Open")}</button>
       {:else if !host.studio.hosted}{t("The request is copied: paste it into a Codex chat.")}{/if}
     </p>
   {/if}
@@ -181,20 +181,6 @@
     color: var(--ink-soft);
   }
 
-  .link {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    font-size: var(--step--1);
-    cursor: pointer;
-    text-align: left;
-  }
-
-  .link:hover {
-    text-decoration: underline;
-  }
 
   .link.quiet {
     color: var(--pencil);

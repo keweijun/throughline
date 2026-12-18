@@ -65,7 +65,7 @@
 {#if !running || running.section_id !== conceptId}
   <div class="request" class:card={!hasLesson} class:first={!hasLesson} class:quiet={hasLesson && !writing}>
     {#if !hasLesson}
-      <h2>{t("Start this section")}</h2>
+      <h2 class="title-dialog">{t("Start this section")}</h2>
       {@const chapter = app.chapterOf(conceptId)}
       <p>
         {#if !chapter || chapter.section_ids[0] === conceptId}{t("The teacher opens with an overview of the whole chapter, then teaches this section in short steps. You can pause at any time.")}
@@ -143,11 +143,6 @@
     background: var(--sheet);
   }
 
-  h2 {
-    font-family: var(--serif);
-    font-size: var(--step-2);
-    font-weight: 600;
-  }
 
   p {
     color: var(--ink-soft);

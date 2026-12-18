@@ -4,10 +4,13 @@
   /**
    * A confirmation shown next to what asked for it, never as a popup: what will happen, the action and a way back.
    * The action takes the focus, so a learner who pressed Delete with the keyboard confirms with Enter; Escape cancels.
+   * With `choices`, the learner picks one of several actions (why they skip an exercise, say); the first takes focus.
    */
   let {
     message,
-    confirmLabel,
+    label,
+    confirmLabel = '',
+    choices = [],
     cancelLabel,
     onconfirm,
     oncancel,
@@ -16,9 +19,13 @@
     compact = false,
   }: {
     message: string;
-    confirmLabel: string;
+    /** The group's name for screen readers, when the message is too long to serve as one. */
+    label?: string;
+    confirmLabel?: string;
+    /** Several actions instead of one, each with its own label. */
+    choices?: { label: string; run: () => void }[];
     cancelLabel?: string;
-    onconfirm: () => void;
+    onconfirm?: () => void;
     oncancel: () => void;
     /** The action removes or hides something: its button is drawn in the danger colour. */
     danger?: boolean;
@@ -40,10 +47,20 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="inline-confirm confirmation" class:compact role="group" aria-label={message} onkeydown={keydown}>
+<div class="inline-confirm confirmation" class:compact role="group" aria-label={label ?? message} onkeydown={keydown}>
   <p>{message}</p>
   <div class="buttons">
-    <button bind:this={action} class="btn btn-small" class:btn-danger={danger} aria-busy={busy} disabled={busy} onclick={onconfirm}>{confirmLabel}</button>
+    {#if choices.length}
+      {#each choices as choice, i (choice.label)}
+        {#if i === 0}
+          <button bind:this={action} class="btn btn-small" class:btn-danger={danger} aria-busy={busy} disabled={busy} onclick={choice.run}>{choice.label}</button>
+        {:else}
+          <button class="btn btn-small" class:btn-danger={danger} disabled={busy} onclick={choice.run}>{choice.label}</button>
+        {/if}
+      {/each}
+    {:else}
+      <button bind:this={action} class="btn btn-small" class:btn-danger={danger} aria-busy={busy} disabled={busy} onclick={onconfirm}>{confirmLabel}</button>
+    {/if}
     <button class="btn btn-quiet btn-small" disabled={busy} onclick={oncancel}>{cancelLabel ?? t('Cancel')}</button>
   </div>
 </div>

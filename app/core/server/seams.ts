@@ -3,7 +3,7 @@
 // answers them with its own implementations.
 
 import type { ModelAccess } from '../model/runner';
-import type { Studio } from '../studio/studio';
+import type { StudioService } from '../studio/studio';
 
 /** Who is asking. */
 export interface Identity {
@@ -59,7 +59,8 @@ export interface Seams {
    * Studio works on course folders with tools over chats the learner returns to. Locally one Studio over Codex's App
    * Server (core/studio/codex-agent.ts) serves the learner's library; a host with many accounts gives each account
    * its own Studio built over its own StudioAgent (core/studio/agent.ts) and StudioHost, say Codex in a sandbox, or
-   * none (null: Studio shows as unavailable), and the routes stay the same. */
-  studio?(who: Identity): Studio | null;
+   * none (null: Studio shows as unavailable), and the routes stay the same. A host may also supply a StudioService of
+   * its own instead of the core's Studio, to keep chats in its own records or show a reader the owner's chats. */
+  studio?(who: Identity): StudioService | null;
   offers: Offers;
 }

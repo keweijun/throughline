@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { host } from '../lib/host.svelte';
   import { ArchiveIcon, GoIcon, RenameIcon } from '../lib/menu-icons';
   import { t } from '../lib/i18n.svelte';
   import { ago } from '../lib/format';
@@ -68,7 +69,7 @@
 <section class="chats" aria-labelledby="studio-chats-title">
   <div class="head">
     <h2 id="studio-chats-title">{t('Chats')}</h2>
-    <button class="btn btn-quiet btn-small" disabled={!studio.threadId} onclick={() => studio.newThread()}>{t('New chat')}</button>
+    {#if host.offer.learn}<button class="btn btn-quiet btn-small" disabled={!studio.threadId} onclick={() => studio.newThread()}>{t('New chat')}</button>{/if}
   </div>
   <ul>
       {#each listed as thread (thread.id)}

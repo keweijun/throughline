@@ -696,7 +696,7 @@ const messages = {
   "Match the system": "跟随系统",
   "Navy": "海军蓝",
   "Next section": "下一节",
-  "Open a course or make a new one. To switch courses, select the course name at the top or widen the sidebar.": "打开一门课或新建课程。要切换课程，点击顶部的课程名或展开侧栏。",
+  "Open a course or make a new one. To switch courses, select the course name at the top left.": "打开一门课或新建课程。要切换课程，点击左上角的课程名。",
   "Plum": "梅紫色",
   "Previous section": "上一节",
   "Questions to answer from memory on what you have studied, whenever you ask for them.": "凭记忆回答已学内容的问题，想练时随时可以要。",

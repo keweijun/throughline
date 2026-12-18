@@ -477,7 +477,7 @@ describe('practice', () => {
       { op: 'practice.list' },
     ]);
     compare(expected, actual);
-  });
+  }, 60000); // Replaying the full sequence in Python can exceed Bun's five-second default on CI.
 
   test.skipIf(!hasPython)('defer, skip (with preference suggestion), withdraw and list match Python', async () => {
     const [expected, actual] = await bothAt(fixtureCourse(7), () => [

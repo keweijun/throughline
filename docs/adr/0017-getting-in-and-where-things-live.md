@@ -70,13 +70,13 @@ The column scrolls on its own, however many chats and preferences there are, so 
 
 ### Navigation in the library and in a course
 
-The navy sidebar belongs to Throughline. It carries All courses, the course switcher, Help and Settings. Widening it with the logo reveals names and a searchable list of course titles and current sections. The browser remembers the width. The narrow sidebar leaves courses out, since abbreviated titles need room and initials can repeat.
+In the local rewrite, the library is the only destination outside a course. A global sidebar repeated the course switcher and took space from the lesson. The course route stays at the left edge in Learn. Throughline Online keeps its own grouped sidebar for its additional destinations.
 
-The bar above the workspace belongs to the open course. Selecting the course name opens the same list in a popover under the name and focuses its filter, keeping the sidebar width and the lesson in place. It matches the title, short name, current section or folder name. The list marks the open course and omits archived courses unless one is open. The library card's ⋯ menu holds whole-course actions (ADR 0022).
+At the top left, selecting the course name opens a searchable list and focuses its filter. It matches the title, short name, current section or folder name. The list marks the open course and omits archived courses unless one is open. **All courses** opens the library, where a card's ⋯ menu holds whole-course actions (ADR 0022). Where Studio can make courses, **New course** opens the library's Studio directly.
 
-**Studio · Learn · Review** stay centred in the course bar. A soft ink tint marks the current place. Search sits at the right of the same bar because its results belong to this course. Keeping the bar above the workspace lets a learner open a source or question without shifting these controls or covering the first lines of a lesson. Learn and Studio keep their course columns against the same edge. A raised sheet separates the lesson from the route and tools.
+**Studio · Learn · Review** stay centred in the course bar. A soft ink tint marks the current place. Help and Settings stay at the top right in courses and the library. Opening a panel leaves the bar in place. The raised reading sheet can grow to 53 rem on a wide desktop and yields space to the panel.
 
-The right rail opens Questions, Source and Notes, in that order. Selecting the open view closes it. Both narrow rails give their icons accessible names and show tooltips on hover and keyboard focus.
+The right rail opens Questions, Source and Notes, in that order, followed by Search for the whole course. Selecting the open panel view closes it. Search opens a dialog and preserves the panel. Icons have accessible names and show tooltips on hover and keyboard focus. Clicking a tool clears its tooltip so the panel controls are visible.
 
 Review stays one of the three places rather than a part of Studio: it is studying, used often. A plain course button, and before it a course title that opened the page, were tried first; learners did not read a title as something to click, and "Courses" beside a course's name (课程 beside 物理化学) read as two names for the same thing.
 

@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { MessagesSquare, Files, SquarePen, type IconNode } from 'lucide';
+  import { MessagesSquare, Files, Search, SquarePen, type IconNode } from 'lucide';
   import { t } from '../lib/i18n.svelte';
   import { reader as app, type PanelTab } from '../lib/reader.svelte';
   import Icon from './Icon.svelte';
+  import { course } from '../lib/course.svelte';
 
-  // Lane A sets the count of open questions when it ports Questions.
+  // Hide a clicked tool's tip until the pointer leaves so it cannot cover the panel controls.
+  let activated = $state<PanelTab | 'search' | null>(null);
   const openQuestions = $derived(app.openQuestions);
 
-  // What accompanies the reading, in the side panel's order (ADR 0017): Questions, used most; Source; Notes. Questions
-  // and Notes show once their views are ported (lane A), so the rail never offers an empty view.
+  // What accompanies the reading, in the side panel's order (ADR 0017): Questions, used most; Source; Notes.
   const all: { tab: PanelTab; label: () => string; key: string; icon: IconNode }[] = [
     { tab: 'questions', label: () => t('Questions'), key: '/', icon: MessagesSquare },
     { tab: 'source', label: () => t('Source'), key: 's', icon: Files },
@@ -36,12 +37,24 @@
       aria-label={view.label()}
       data-tip={view.label() + '  ' + view.key}
       aria-keyshortcuts={view.key}
+      class:activated={activated === view.tab}
+      onpointerdown={() => (activated = view.tab)}
+      onpointerleave={() => (activated = null)}
       onclick={() => toggle(view.tab)}
     >
       <Icon icon={view.icon} />
       {#if view.tab === 'questions' && openQuestions}<span class="count badge">{openQuestions}</span>{/if}
     </button>
   {/each}
+  <button id="open-search" class="view rail-tool"
+    aria-label={t('Search this course')} aria-keyshortcuts="Control+k Meta+k"
+    data-tip={t('Search this course (Shift Shift)')}
+    class:activated={activated === 'search'}
+    onpointerdown={() => (activated = 'search')}
+    onpointerleave={() => (activated = null)}
+    onclick={() => (course.searchOpen = true)}>
+    <Icon icon={Search} />
+  </button>
 </nav>
 
 <style>
@@ -72,6 +85,10 @@
     width: var(--tool-size);
     height: var(--tool-size);
     cursor: pointer;
+  }
+
+  .view.activated:not(:focus-visible)::after {
+    display: none;
   }
 
   .view:hover,

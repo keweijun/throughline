@@ -33,7 +33,9 @@ export function stageOffset(clientY: number) {
  */
 export function scrollStageByKey(event: KeyboardEvent) {
   const el = stage();
-  if (!el || event.target !== document.body || event.metaKey || event.ctrlKey || event.altKey) return false;
+  const reading = event.target === document.body ||
+    (event.target instanceof HTMLElement && event.target.hasAttribute('data-stage-focus'));
+  if (!el || !reading || event.metaKey || event.ctrlKey || event.altKey) return false;
   const page = el.clientHeight * 0.9;
   const by: Record<string, number> = {
     ArrowDown: 48,

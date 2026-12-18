@@ -295,6 +295,7 @@
     margin: 4rem auto;
   }
 
+  /* A preview is a choice, distinct from an empty panel. */
   .previewing {
     display: flex;
     flex-wrap: wrap;
@@ -303,8 +304,9 @@
     gap: 0.75rem;
     margin-bottom: 2rem;
     padding: 0.7rem 0.9rem;
-    border: 1px dashed var(--rule-strong);
+    border: 0;
     border-radius: var(--radius);
+    background: var(--ground);
     font-size: var(--step-0);
     color: var(--ink-soft);
   }

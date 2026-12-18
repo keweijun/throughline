@@ -384,6 +384,11 @@
     z-index: 1;
   }
 
+  /* The marks carry the colour; keep the passage actions legible on either sheet. */
+  .bar > .btn-quiet:not(.danger) {
+    color: var(--ink);
+  }
+
   .bar > .asking {
     padding: 0 0.5rem 0 0.6rem;
     font-size: var(--step--1);

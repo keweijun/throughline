@@ -4,7 +4,7 @@
 import type { Doc } from '../db/record';
 import type { Records } from '../course/records';
 import { OperationError } from '../course/records';
-import { context, language, type Plan } from '../course/operations';
+import { context, deferredList, language, type Plan } from '../course/operations';
 import { STEP_BLOCK } from '../teach/prompts';
 
 /** What the learner sees of a reply: without the host's blocks (lesson-step, memory note, course change, key points). */
@@ -142,5 +142,6 @@ function learningBodies(r: Records, sectionId: string, turns: Record<string, str
     }
   }
   const points = r.db.get<{ points: string }>('SELECT points FROM key_point_bodies WHERE section_id = ?', sectionId);
-  return { tasks, questions, key_points: points ? JSON.parse(points.points) : null };
+  const deferred_explanations = deferredList(r).filter((e) => e.target_concept_id === sectionId);
+  return { tasks, questions, key_points: points ? JSON.parse(points.points) : null, deferred_explanations };
 }

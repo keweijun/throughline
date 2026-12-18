@@ -28,6 +28,7 @@ export function learningRoutes<E extends { Variables: { open: Open } }>(app: Hon
   app.post(`${base}/questions/:id/return`, (c) => act(c, ({ teacher }) => teacher.learning.returnToMainline(param(c, 'id'))));
 
   // Annotations: creating never edits a note with a known id.
+  app.get(`${base}/annotations`, async (c) => c.json(await executeOn(c.get('open').course, { op: 'annotations.list' })));
   app.post(`${base}/annotations`, (c) =>
     act(c, async ({ course }, body) => {
       const annotationId = id(body.id);

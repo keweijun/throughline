@@ -13,7 +13,7 @@
 //   server's rows have replaced the guesses and `edit.settle()` drops whatever guess is left. An error settles at once
 //   (the copy is as before) and shows the message in the error toast.
 import { tick } from 'svelte';
-import { SvelteMap } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { api, ApiError, signIn } from './api';
 import { live, Edit, type Row } from './live.svelte';
 import { locale, t, type Language } from './i18n.svelte';
@@ -877,11 +877,14 @@ class Course {
     return index >= 0 && index < this.routeIndex(this.currentId) && !this.hasLesson(sectionId ?? null);
   }
 
+  /** Optimistic placeholder turns before the server confirms them, so moveStops does not warn on a click that already finished. */
+  #optimistic = new SvelteSet<string>();
+
   /** What moving the position would stop: the lesson step being written in the current section, which the move pauses.
    * Said beside the move's button before it happens; null when nothing is being written. */
   get moveStops(): string | null {
     const turn = this.runningLesson;
-    if (!turn) return null;
+    if (!turn || this.#optimistic.has(turn.id)) return null;
     return t("A lesson in {section} is still being written. Moving on stops it; you can regenerate it when you come back.", {
       section: this.section(turn.section_id)?.title ?? '',
     });
@@ -1076,7 +1079,11 @@ class Course {
     this.#placeholder(edit, id, sectionId, at);
     await tick();
     performance.mark('effect:start-lesson');
-    return this.#act('/lessons', { id, prompt, ...(kind === 'new' ? { kind } : {}) }, edit);
+    try {
+      return await this.#act('/lessons', { id, prompt, ...(kind === 'new' ? { kind } : {}) }, edit);
+    } finally {
+      this.#optimistic.delete(id);
+    }
   }
 
   /** Continue: the next step's placeholder shows at once. A step written ahead takes its place when its rows arrive. */
@@ -1091,11 +1098,16 @@ class Course {
     this.#placeholder(edit, id, lesson.section_id, now());
     await tick();
     performance.mark('effect:continue-lesson');
-    return this.#act(`/lessons/${encodeURIComponent(lessonId)}/steps`, { id }, edit);
+    try {
+      return await this.#act(`/lessons/${encodeURIComponent(lessonId)}/steps`, { id }, edit);
+    } finally {
+      this.#optimistic.delete(id);
+    }
   }
 
   /** A running turn with no text yet, as the server writes one when it starts. */
   #placeholder(edit: Edit, id: string, sectionId: string, at: number) {
+    this.#optimistic.add(id);
     edit.put('turns', {
       id, channel: 'mainline', status: 'running', section_id: sectionId, chapter_id: null, title: this.section(sectionId)?.title ?? null,
       language: locale.language, attempt: 1, sequence: 0, text_bytes: 0, error: null, record_user: 1, started_at: at, revealed_at: null,

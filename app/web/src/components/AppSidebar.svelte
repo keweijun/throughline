@@ -5,6 +5,7 @@
   import { course as app } from '../lib/course.svelte';
   import { live } from '../lib/live.svelte';
   import Icon from './Icon.svelte';
+  import { host } from '../lib/host.svelte';
 
   // Today's app sidebar with what this page has: the brand and the learner's courses. The library, Help and Settings
   // come with their lanes.
@@ -38,11 +39,12 @@
 
   function open(key: string) {
     if (key === live.key) return;
-    location.search = `?course=${encodeURIComponent(key)}`;
+    if (host.openCourse) host.openCourse(key);
+    else location.search = `?course=${encodeURIComponent(key)}`;
   }
 </script>
 
-<nav id="app-sidebar" class="sidebar" class:expanded aria-label={t('Throughline')}>
+<nav id="app-sidebar" class="sidebar" class:expanded class:hosted={!!host.slots.rail} aria-label={host.name || t('Throughline')}>
   <div class="top">
     <button
       id="toggle-sidebar"
@@ -57,11 +59,13 @@
       {#if !expanded}
         <span class="expand"><Icon icon={PanelLeftOpen} /></span>
       {:else}
-        <span class="label brand-name">{t('Throughline')}</span><span class="collapse"><Icon icon={PanelLeftClose} /></span>
+        <span class="label brand-name">{host.name || t('Throughline')}</span><span class="collapse"><Icon icon={PanelLeftClose} /></span>
       {/if}
     </button>
 
-    {#if expanded && app.courses.length}
+    {#if host.slots.rail}
+      <host.slots.rail {expanded} expand={() => setExpanded(true)} />
+    {:else if expanded && app.courses.length}
       <div class="rule" aria-hidden="true"></div>
       <input type="search" placeholder={t('Find a course')} aria-label={t('Find a course')} bind:value={filter} />
       <ul class="course-list" aria-label={t('Courses')}>
@@ -128,6 +132,10 @@
     flex-direction: column;
     min-height: 0;
   }
+
+  /* A host's rail fills the sidebar, with its own foot. */
+  .hosted .top { flex: 1; }
+  .hosted .brand-name { font-size: 1rem; }
 
   .row {
     display: flex;

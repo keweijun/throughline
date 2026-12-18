@@ -21,14 +21,24 @@
   import { reader } from './lib/reader.svelte';
   import { panelCoversLesson } from './lib/media';
 
+  import { host } from './lib/host.svelte';
+
   // Today's shell (web/src/App.svelte): the app sidebar, the top bar, the route rail and the reading column, with the
   // section in view, a chapter page, or the course's Studio place. The page opens the course with one GET /live and
   // then follows its event stream (lib/live).
+  // A host names the course it opens (`course`); locally the address does.
+  // `sidebar` false when the host draws the app sidebar itself, beside its own pages and the course alike.
+  let { course: key, sidebar: withSidebar = true }: { course?: string; sidebar?: boolean } = $props();
   onMount(() => {
     reader.onError = (message) => (app.error = message);
     connectReader();
     seen.load();
-    void app.open();
+    void app.open(key);
+    return () => live.close();
+  });
+  // The place on screen, for a host that records where the learner is.
+  $effect(() => {
+    if (live.loaded) host.events.screen?.(place);
   });
   // Drafts are kept per course.
   $effect(() => {
@@ -66,8 +76,9 @@
     document.body.dataset.position = app.currentId ?? '';
   });
 
+  // The interface follows the course's language, unless the host keeps the person's own across their courses.
   $effect(() => {
-    locale.language = courseLanguage();
+    if (!host.keepsLanguage) locale.language = courseLanguage();
   });
   $effect(() => {
     document.documentElement.lang = locale.language;
@@ -79,7 +90,7 @@
 
   // The route folds when the reading column has no room beside it, and is a drawer on a phone.
   let expanded = $state(false);
-  let sidebar: AppSidebar;
+  let sidebar = $state<AppSidebar>();
   let stage = $state<HTMLElement>();
   let room = $state(Infinity);
   $effect(() => {
@@ -115,7 +126,7 @@
     if (event.key === 'Escape') {
       if (app.routeOpen) app.routeOpen = false;
       else if (reader.panelShown && panelCoversLesson()) reader.panelOpen = false;
-      else if (expanded && (event.target as HTMLElement).closest('#app-sidebar')) sidebar.close();
+      else if (expanded && sidebar && (event.target as HTMLElement).closest('#app-sidebar')) sidebar?.close();
       return;
     }
     if (scrollStageByKey(event)) return;
@@ -126,14 +137,14 @@
     else if (event.key === 'r') app.toggleRoute();
     else if (event.key === 'c') (document.getElementById('continue-step') as HTMLButtonElement | null)?.click();
     else if (event.key === 's') reader.panelShown && reader.panelTab === 'source' ? (reader.panelOpen = false) : reader.openPanel('source');
-    else if (event.key === 'd') studioShown() ? (app.courseOpen = false) : showStudio({ focus: true });
+    else if (event.key === 'd' && host.offer.studio !== false) studioShown() ? (app.courseOpen = false) : showStudio({ focus: true });
   }
 </script>
 
 <svelte:window onkeydown={onKey} />
 
 <div class="shell">
-<AppSidebar bind:this={sidebar} bind:expanded />
+{#if withSidebar}<AppSidebar bind:this={sidebar} bind:expanded />{/if}
 <div class="main-col" style:--topbar={live.loaded ? undefined : '0px'} style:--panel="{reader.panelWidth}px">
 <TopBar />
 
@@ -146,6 +157,7 @@
     <!-- Studio shows the whole route in its chapter strip, so the rail steps aside for it. -->
     {#if !app.courseOpen}<RouteRail />{/if}
     <main id="main">
+      {#if host.slots.banner && !app.courseOpen}<host.slots.banner />{/if}
       {#if app.courseOpen}
         <StudioPage />
       {:else if app.viewingChapter}

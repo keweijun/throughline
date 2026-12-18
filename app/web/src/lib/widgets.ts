@@ -1,6 +1,7 @@
 // Teaching widgets (ADR 0013), the part this page carries: plots, source figures, and chemistry in formulas (mhchem).
 // Diagrams, highlighted code and Python cells stay plain code blocks until their lanes bring them over. A library
 // loads on first use; when it is ready, subscribers render again.
+import { site } from './base';
 import { reader, type Ref } from './reader.svelte';
 import { drawPlot } from './plot';
 
@@ -78,7 +79,7 @@ function drawFigure(figure: Figure, page: string) {
   box.className = 'widget widget-figure';
   if (figure.image_url) {
     const image = document.createElement('img');
-    image.src = figure.image_url;
+    image.src = site(figure.image_url);
     image.alt = figure.description;
     image.loading = 'lazy';
     box.append(image);

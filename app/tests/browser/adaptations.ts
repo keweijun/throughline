@@ -279,6 +279,34 @@ export const REWRITES: SpecRewrite[] = [
     find: "  await page.keyboard.press('d');",
     replace: "  await page.locator('#open-course').click();\n  await page.locator('#studio-input').click();",
   },
+  {
+    spec: 'chapters.spec.ts',
+    reason: 'Single-letter shortcuts were dropped; click the route fold and unfold buttons instead.',
+    find: `  await page.keyboard.press('r');
+  await expect(page.locator('#route .mini')).toBeVisible();
+  await page.keyboard.press('r');
+  await expect(page.locator('#route .mini')).toHaveCount(0);`,
+    replace: `  await page.getByRole('button', { name: 'Fold the route' }).click();
+  await expect(page.locator('#route .mini')).toBeVisible();
+  await page.mouse.move(900, 600);
+  await page.locator('#route .mini').hover();
+  await page.locator('#route .full').getByRole('button', { name: 'Unfold the route' }).click();
+  await expect(page.locator('#route .mini')).toHaveCount(0);`,
+  },
+  {
+    spec: 'chapters.spec.ts',
+    reason: 'Single-letter shortcuts were dropped; click the route fold and unfold buttons instead.',
+    find: `  await page.keyboard.press('r');
+  await expect.poll(() => open('.mini .chapter')).toEqual([2, 9]);
+  await page.keyboard.press('r');
+  await expect.poll(() => open('.full .chapter')).toEqual([2, 9]);`,
+    replace: `  await page.getByRole('button', { name: 'Fold the route' }).click();
+  await expect.poll(() => open('.mini .chapter')).toEqual([2, 9]);
+  await page.mouse.move(900, 300);
+  await page.locator('#route .mini').hover();
+  await page.locator('#route .full').getByRole('button', { name: 'Unfold the route' }).click();
+  await expect.poll(() => open('.full .chapter')).toEqual([2, 9]);`,
+  },
 ];
 
 /** Applies every rewrite and skip registered for `spec` to its source text, throwing if any target no longer matches. */

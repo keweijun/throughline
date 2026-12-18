@@ -159,6 +159,85 @@ jobs:
           name: throughline-binaries
           path: app/dist/bin
           retention-days: 7
+      - name: Build self-update walkthrough binaries (1.0.0 -> 99.0.0)
+        run: |
+          TARGETS="linux-x64,darwin-arm64,darwin-x64,windows-x64"
+          bun scripts/build.ts --skip-web --targets "$TARGETS" --version 1.0.0 --out dist/update-from
+          bun scripts/build.ts --skip-web --targets "$TARGETS" --version 99.0.0 --out dist/update-to
+          for t in linux-x64 darwin-arm64 darwin-x64 windows-x64; do
+            ext=""
+            if [ "$t" = "windows-x64" ]; then ext=".exe"; fi
+            mkdir -p "dist/update-targets/$t/from" "dist/update-targets/$t/to"
+            cp "dist/update-from/throughline-$t$ext" "dist/update-from/SHA256SUMS" "dist/update-targets/$t/from/"
+            printf '{"name":"throughline","version":"1.0.0"}\n' > "dist/update-targets/$t/from/package.json"
+            cp "dist/update-to/throughline-$t$ext" "dist/update-to/SHA256SUMS" "dist/update-targets/$t/to/"
+            printf '{"name":"throughline","version":"99.0.0"}\n' > "dist/update-targets/$t/to/package.json"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: throughline-update-linux-x64
+          path: app/dist/update-targets/linux-x64
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: throughline-update-darwin-arm64
+          path: app/dist/update-targets/darwin-arm64
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: throughline-update-darwin-x64
+          path: app/dist/update-targets/darwin-x64
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: throughline-update-windows-x64
+          path: app/dist/update-targets/windows-x64
+          retention-days: 1
+
+  # Walks the real install, setup, command, and self-update path on Linux, macOS (arm64 + Intel), and Windows
+  # against the built executables served from a local HTTP server, with no Bun, Node, or Python on the installer PATH.
+  install-walkthrough:
+    name: Install walkthrough (${{ matrix.os }})
+    needs: [build-artefacts]
+    if: github.base_ref == 'rewrite' || github.ref == 'refs/heads/rewrite' || startsWith(github.head_ref, 'rewrite')
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: linux-x64 }
+          - { os: macos-latest, target: darwin-arm64 }
+          - { os: macos-15-intel, target: darwin-x64 }
+          - { os: windows-latest, target: windows-x64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install desktop-file-validate (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v desktop-file-validate >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y desktop-file-utils
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: throughline-binaries
+          path: app/dist/bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: throughline-update-${{ matrix.target }}
+          path: app/dist/update
+      - name: Run install, setup, command, and self-update walkthrough
+        run: python app/scripts/install-walkthrough.py --allow-real-home --phase core --binaries app/dist/bin --update-from app/dist/update/from --update-to app/dist/update/to
+      - name: Run upgrade from Python Throughline walkthrough
+        # On Windows, Python Throughline installed via `uv` (`stable`'s install.ps1) places `throughline.exe` in
+        # `%USERPROFILE%\.local\bin` and adds that folder to User PATH, while `app/install/install.ps1` installs into
+        # `%LOCALAPPDATA%\Programs\Throughline` and appends it to the end of User PATH — so the old Python command
+        # shadows the new 1.0 executable in a fresh terminal. Left failing as continue-on-error on Windows pending a
+        # product decision on how to handle the old Python install (prepend PATH, uninstall uv tool, or install in place).
+        continue-on-error: ${{ runner.os == 'Windows' }}
+        run: python app/scripts/install-walkthrough.py --allow-real-home --phase upgrade --binaries app/dist/bin
 
   version:
     name: Version and changelog

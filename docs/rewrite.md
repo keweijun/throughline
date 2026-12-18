@@ -611,6 +611,12 @@ operation registry and trimming `changes` landed): conversion 2.2 s, every docum
 gzipped), built in 9 ms; clicks (5 runs, fake model), event median / max: open a section 16 / 32 ms, Study from here
 16 / 32, start a lesson 16 / 32, Continue 16 / 16, answer a check 16 / 16; marks medians 45–46 ms. Targets met.
 
+**Re-measured by lane D after its pages landed** (18 December 2026, `rewrite` at 5963d88d, fresh copy of the real
+course): conversion 3.9 s (2.1 s writing), every document verified, 180.7 MB to 57.7 MB; first load 855 KB (231 KB
+gzipped), built in 11 ms, route drawn 416 ms after navigation; clicks (5 runs, fake model), event median / max: open a
+section 32 / 56 ms, Study from here 24 / 24, start a lesson 16 / 16, Continue 16 / 24, answer a check 16 / 16. Targets
+met.
+
 ## Changed from the notes, and why
 
 - **`data` columns everywhere**, and a codec (`core/db/record.ts`) that splits a document into columns and `data` and

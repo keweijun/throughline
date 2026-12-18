@@ -23,6 +23,7 @@ class Harness {
   config = join(this.root, 'config', 'studio.json');
   server!: CourseServer;
   studio!: Studio;
+  courses!: FolderCourses;
   key = '';
   offers!: Offers;
 
@@ -34,7 +35,8 @@ class Harness {
     this.studio = localStudio(this.library, new CodexAgent(['bun', FAKE, this.log, ...mode]), this.config);
     if (windows) (this.studio as unknown as { host: { windows: boolean } }).host.windows = true;
     // Its own Offers, so a test that narrows what this harness offers leaves every other server as it was.
-    const seams = localSeams(new FolderCourses([], this.library), new Scripted(), this.studio);
+    this.courses = new FolderCourses([], this.library);
+    const seams = localSeams(this.courses, new Scripted(), this.studio);
     this.offers = { ...seams.offers };
     this.server = new CourseServer({ ...seams, offers: this.offers });
     this.key = ((await (await this.call('/api/session')).json()) as { courses: { key: string }[] }).courses[0].key;
@@ -322,6 +324,15 @@ describe('Studio', () => {
     for (let i = 0; i < 50 && ((await (await h.call('/api/studio/activity?scope=library')).json()) as Doc).running.length; i++) await Bun.sleep(50);
     await (await h.call(library)).json();
     expect(JSON.parse(readFileSync(h.config, 'utf8')).courses[resolve(made)]).toEqual([sent.thread]);
+  }, 20000);
+
+  test('unscoped /api/studio falls back to the active course when the deployment has one', async () => {
+    const h = await harness();
+    await h.send('In waves');
+    expect((await h.call('/api/studio')).status).toBe(404);
+    h.courses.active = resolve(h.course);
+    const view = (await (await h.call('/api/studio')).json()) as Doc;
+    expect(view.threads).toHaveLength(1);
   }, 20000);
 });
 

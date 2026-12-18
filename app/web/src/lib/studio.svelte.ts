@@ -1,6 +1,7 @@
 import { api, ApiError, scoped } from './api';
 import { site } from './base';
 import { t } from './i18n.svelte';
+import { live } from './live.svelte';
 import type { Ref } from './reader.svelte';
 
 /** A model Codex offers (GET /api/models), as Studio's model menu reads it. */
@@ -199,6 +200,7 @@ class StudioStore {
   #preferred: string | null = null;
 
   #events: EventSource | null = null;
+  #courseKey: string | null = null;
 
   /** An endpoint for this scope: `?course=<key>` for the open course, `?scope=library` for the library page's Studio. */
   url(path: string) {
@@ -213,10 +215,14 @@ class StudioStore {
     this.#events = events;
   }
 
-  /** Moves Studio between the library page and a course's Overview; each has its own chats, so this starts afresh. */
+  /** Moves Studio between the library page and a course's Overview, or to another course; each has its own chats, so
+   * this starts afresh. */
   setScope(scope: StudioScope) {
-    if (scope === this.scope) return;
+    const key = scope === 'course' ? live.key : null;
+    if (scope === this.scope && (scope === 'library' || key === this.#courseKey)) return;
+    const switchedCourse = scope === 'course' && this.#courseKey !== null && key !== this.#courseKey;
     this.scope = scope;
+    if (scope === 'course') this.#courseKey = key;
     this.#loaded = null;
     this.#chosen = false;
     this.#reading++;
@@ -225,6 +231,10 @@ class StudioStore {
     this.turns = [];
     this.activeTurn = null;
     this.pending = [];
+    if (switchedCourse) {
+      this.working = [];
+      this.waiting = [];
+    }
     this.context = null;
     this.origin = null;
     this.skills = [];
@@ -345,7 +355,7 @@ class StudioStore {
   async loadActivity() {
     try {
       this.listen();
-      const activity = await api.get<Activity>(this.url('/api/studio/activity'));
+      const activity = await api.get<Activity>(scoped('/api/studio/activity', 'course'));
       this.working = activity.running;
       this.waiting = activity.waiting;
     } catch {

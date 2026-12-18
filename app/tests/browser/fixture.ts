@@ -125,8 +125,7 @@ async function open(page: Page, module: string, children: ChildProcess[], option
     }
     return (post as (...args: unknown[]) => ReturnType<typeof post>)(url, ...rest);
   }) as typeof request.post;
-  request.get = (async (url: string, ...rest: unknown[]) => {
-    if (url !== `${base}/api/state`) return (get as (...args: unknown[]) => ReturnType<typeof get>)(url, ...rest);
+  const legacyState = async () => {
     const key = await courseKey();
     const courseBase = `${base}/api/courses/${encodeURIComponent(key)}`;
     const [liveResponse, annotationsResponse, drillsResponse] = await Promise.all([
@@ -150,8 +149,27 @@ async function open(page: Page, module: string, children: ChildProcess[], option
       sheets: rows('sheets'),
       session: { recent_interactions: rows('interactions') },
     };
+    return { liveResponse, state };
+  };
+  request.get = (async (url: string, ...rest: unknown[]) => {
+    if (url !== `${base}/api/state`) return (get as (...args: unknown[]) => ReturnType<typeof get>)(url, ...rest);
+    const { liveResponse, state } = await legacyState();
     return Object.assign(Object.create(Object.getPrototypeOf(liveResponse)), liveResponse, { json: async () => state });
   }) as typeof request.get;
+  // The same for specs that fetch the old addresses from inside the page: GET /api/state answers the shape above, and
+  // POST /api/annotations goes to the course's route (the rewrite names the course in the path). Leave cross-site /
+  // opaque-origin requests (e.g. a sandboxed Python cell probing the host) to the real server so CORS still blocks them.
+  const isCrossOrigin = (headers: Record<string, string>) => headers['sec-fetch-site'] === 'cross-site' || headers.origin === 'null';
+  await route(`${base}/api/state`, async (r) =>
+    isCrossOrigin(r.request().headers()) ? r.fallback() : r.fulfill({ json: (await legacyState()).state }),
+  );
+  await route(`${base}/api/annotations`, async (r) => {
+    if (isCrossOrigin(r.request().headers())) return r.fallback();
+    const key = await courseKey();
+    const response = await r.fetch({ url: `${base}/api/courses/${encodeURIComponent(key)}/annotations` });
+    const body = await response.json().catch(() => ({}));
+    await r.fulfill({ response, json: body.result ?? body });
+  });
   // Codex is never asked for its models from a test; tests that need a list route /api/models themselves.
   await page.route('**/api/models', (route) => route.fulfill({ json: { models: [] } }));
   // The first-run series and the once-per-learner Studio introduction (ADR 0017, issue #229) are taken as seen, unless

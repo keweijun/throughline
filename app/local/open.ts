@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import type { Output } from './cli';
 import { VERSION } from './version';
 import { scheduleOldExecutableCleanup } from './updates';
+import { spawnDetachedWindows } from './win-spawn';
 import { defaultRoot } from './library/paths';
 import {
   forgetHostRecord,
@@ -118,20 +119,34 @@ async function spawnHost(port: number): Promise<HostRecord | null> {
   const output = outputPath();
   mkdirSync(dirname(output), { recursive: true });
   const launch = crypto.randomUUID();
-  let fd: number | null = null;
-  if (process.platform !== 'win32') {
-    fd = openSync(output, 'w', 0o600);
-    keepPrivate(output);
+  const argv = [...selfCommand(), 'host', '--port', String(port), '--record'];
+  if (process.platform === 'win32') {
+    const child = spawnDetachedWindows(argv, { THROUGHLINE_LAUNCH_ID: launch });
+    try {
+      const end = Date.now() + 30_000;
+      while (Date.now() < end) {
+        const record = await running();
+        if (record?.launch_id === launch) return record;
+        if (child.exited()) return null;
+        await Bun.sleep(200);
+      }
+      child.kill();
+      return null;
+    } finally {
+      child.close();
+    }
   }
-  const child = Bun.spawn([...selfCommand(), 'host', '--port', String(port), '--record'], {
+  const fd = openSync(output, 'w', 0o600);
+  keepPrivate(output);
+  const child = Bun.spawn(argv, {
     stdin: 'ignore',
-    stdout: fd ?? 'ignore',
-    stderr: fd ?? 'ignore',
+    stdout: fd,
+    stderr: fd,
     env: { ...process.env, THROUGHLINE_LAUNCH_ID: launch },
     windowsHide: true,
     detached: true,
   });
-  if (fd !== null) closeSync(fd);
+  closeSync(fd);
   child.unref();
   const end = Date.now() + 30_000;
   while (Date.now() < end) {

@@ -30,6 +30,8 @@ export type PanelTab = 'questions' | 'source' | 'notes';
 export type SourceRow = { id: string; path: string; revision: string | null; status: string; converted_from: { path: string; revision: string } | null };
 export type RevisionRow = { source_id: string; revision: string; path: string; status: string; pages: number; pages_read: number; problem_pages: number };
 
+const DEFAULT_PANEL = 400;
+
 function storedWidth(): number {
   try {
     const value = Number(localStorage.getItem('panel-width'));
@@ -37,7 +39,7 @@ function storedWidth(): number {
   } catch {
     // no storage: the default applies
   }
-  return 400;
+  return DEFAULT_PANEL;
 }
 
 class Reader {
@@ -62,7 +64,7 @@ class Reader {
   tabs = $state<PanelTab[]>(['source']);
   /** Open side questions, for the rail's badge (lane A). */
   openQuestions = $state(0);
-  #widthChosen = false;
+  #widthChosen = storedWidth() !== DEFAULT_PANEL;
   #sources = new Map<string, Promise<SourceView>>();
   #sourceRequest = 0;
 

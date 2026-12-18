@@ -559,6 +559,10 @@ class Course {
     return live.get('course_settings', key)?.value as T | undefined;
   }
 
+  get id(): string {
+    return this.setting<{ id?: string }>('metadata')?.id ?? live.key ?? '';
+  }
+
   get title(): string {
     return this.setting<{ title?: string }>('metadata')?.title ?? '';
   }

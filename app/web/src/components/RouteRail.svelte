@@ -1,9 +1,10 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { ChevronLeft, ChevronRight } from 'lucide';
+  import { ChevronLeft, ChevronRight, Star } from 'lucide';
   import { duration, fold } from '../lib/motion';
   import { t, diagnostic } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
+  import { exerciseSolved, learning } from '../lib/learning.svelte';
   import FoldedRoute from './FoldedRoute.svelte';
   import { contextMenu } from '../lib/menu.svelte';
   import { chapterMenu, sectionMenu } from '../lib/menus';
@@ -12,6 +13,25 @@
   // name opens its page. Exercise counts, saved questions, bookmarks and prepared lessons come with their lanes.
   const route = $derived(app.route);
   const currentIndex = $derived(app.routeIndex(app.currentId));
+  const saved = $derived.by(() => {
+    const counts = new Map<string, number>();
+    for (const item of learning.deferredExplanations) {
+      if (item.status === 'pending' && item.target_section_id) counts.set(item.target_section_id, (counts.get(item.target_section_id) ?? 0) + 1);
+    }
+    return counts;
+  });
+  const prepared = $derived(
+    new Set(learning.preparation.filter((j) => j.status === 'ready').map((j) => j.section_id)),
+  );
+  const exercises = $derived.by(() => {
+    const counts = new Map<string, { solved: number; total: number }>();
+    for (const id of route) {
+      const list = learning.sectionExercises(id).filter((e) => e.status !== 'skipped');
+      if (!list.length) continue;
+      counts.set(id, { solved: list.filter(exerciseSolved).length, total: list.length });
+    }
+    return counts;
+  });
 
   // The arrival animation plays only when the learner moves on, not on every page load.
   let previous: string | null = null;
@@ -104,18 +124,23 @@
   {@const index = app.routeIndex(id)}
   {@const concept = app.section(id)}
   {@const status = stateOf(id, index)}
+  {@const count = exercises.get(id)}
+  {@const waiting = saved.get(id)}
   {@const unstudied = app.notStudied(id)}
   {@const step = status === 'current' ? app.stepProgress(id) : null}
   {@const viewing = id === app.viewingId && !app.viewingChapter && !app.pageOpen}
   <li class={status} class:passed={index < currentIndex} class:arriving={id === arriving}>
     <span class="node" aria-hidden="true"><span class="route-dot {status}" class:viewing class:unstudied></span></span>
     <button class="entry" class:viewing aria-current={viewing ? 'page' : undefined} data-section-id={id} data-has-lesson={app.hasLesson(id) ? 1 : 0} onclick={() => app.openFromRoute(id)} use:contextMenu={() => sectionMenu(id)}>
-      <span class="name">{concept?.title ?? id}</span>
-      {#if status === 'current' || unstudied}
+      <span class="name">{concept?.title ?? id}{#if learning.bookmark(id)}<span class="star" aria-hidden="true" title={t("Bookmarked")}> <Icon icon={Star} size={12} /></span><span class="visually-hidden">, {t("Bookmarked")}</span>{/if}</span>
+      {#if status === 'current' || count || waiting || unstudied || prepared.has(id)}
         <span class="meta">
           {#if status === 'current'}<span>{t("You are here")}</span>{/if}
           {#if step}<span>{t("Step {number} of {total}", step)}</span>{/if}
           {#if unstudied}<span class="unstudied">{t("Not studied")}</span>{/if}
+          {#if count}<span>{t("{solved}/{total} exercises solved", { solved: count.solved, total: count.total })}</span>{/if}
+          {#if waiting}<span class="saved">{waiting === 1 ? t("1 saved question") : t("{count} saved questions", { count: waiting })}</span>{/if}
+          {#if prepared.has(id) && status !== 'current'}<span>{t("Lesson ready")}</span>{/if}
         </span>
       {/if}
       <span class="visually-hidden">{diagnostic(label[status])}</span>

@@ -5,5 +5,7 @@ import '@fontsource-variable/dm-sans/opsz.css';
 import './app.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
+import { copyFormulasAsTex } from './lib/selection';
 
+document.addEventListener('copy', copyFormulasAsTex);
 mount(App, { target: document.getElementById('app')! });

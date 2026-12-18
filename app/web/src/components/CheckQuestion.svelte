@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { passage } from '../lib/passage.svelte';
   import { host } from '../lib/host.svelte';
   import { locale, t } from '../lib/i18n.svelte';
   import { course as app, type CheckAnswer, type CheckChoice, type CheckQuestion } from '../lib/course.svelte';
@@ -17,6 +18,8 @@
     onanswer,
     label,
     after,
+    taskId,
+    section,
   }: {
     lessonId?: string;
     turnId?: string;
@@ -28,6 +31,9 @@
     label?: string;
     /** Shown under the feedback once answered, such as Revisit after a miss. */
     after?: Snippet<[boolean]>;
+    /** A recall question's task and the section it is filed under, so a passage asked about brings the question along. */
+    taskId?: string;
+    section?: string;
   } = $props();
 
   // Shown at once, before the host has recorded the choice (the copy holds the answer optimistically too).
@@ -50,7 +56,7 @@
   const md = (text: string) => ({ passage: true, language: locale.language, text });
 </script>
 
-<div class="check card" role="group" aria-label={label ?? t('Check question')} data-check data-passage>
+<div class="check card" role="group" aria-label={label ?? t('Check question')} data-check use:passage={{ section, anchor: taskId ? { task_id: taskId } : null, highlight: false }}>
   <p class="label">{label ?? t('Check question')}</p>
   <div class="prose question" use:markdown={md(check.question)}></div>
   <div class="options">

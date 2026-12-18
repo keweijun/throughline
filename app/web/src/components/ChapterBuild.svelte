@@ -2,6 +2,7 @@
   import { t } from '../lib/i18n.svelte';
   import { course as app, type Chapter } from '../lib/course.svelte';
   import CodexLink from './CodexLink.svelte';
+  import { host } from '../lib/host.svelte';
 
   /** Building an outlined chapter: in the app, in the background; Codex is the fallback when that fails. */
   let { chapter, compact = false }: { chapter: Chapter; compact?: boolean } = $props();
@@ -49,7 +50,7 @@
       <button class="btn btn-primary" class:btn-small={compact} aria-busy={busy} disabled={busy || !!other} onclick={start}>
         {status ? t("Try building again") : t("Build this chapter")}
       </button>
-      {#if (status === 'failed' || status === 'interrupted') && course}
+      {#if (status === 'failed' || status === 'interrupted') && course && host.offer.studio !== false}
         <CodexLink prompt={t('$throughline build the chapter "{chapter}" of the course {course}', { chapter: chapter.title, course: course.name })} origin={{ label: t('Chapter: {chapter}', { chapter: chapter.title }), text: `chapter "${chapter.title}" (${chapter.id})` }}>
           {t("Build this chapter in Studio")}
         </CodexLink>

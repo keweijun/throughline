@@ -88,7 +88,9 @@ export function sectionBodies(r: Records, plan: Plan, sectionId: string): Doc {
   ))
     checks[`${row.lesson_id}/${row.position}`] = JSON.parse(row.check_q);
   const ctx = context(r, plan, sectionId);
-  return { section_id: sectionId, turns, refs, checks, overview: overview(r, plan, ctx), ...learningBodies(r, sectionId, turns) };
+  // The section's course exercises as the plan lists them (a homework part names its question and other parts).
+  const exercises = ((ctx.concept as Doc).exercises as Doc[] | undefined) ?? [];
+  return { section_id: sectionId, turns, refs, checks, overview: overview(r, plan, ctx), exercises, ...learningBodies(r, sectionId, turns) };
 }
 
 /** What the section's learning views read beyond its lessons (lane A): its exercises as the practice view shows them

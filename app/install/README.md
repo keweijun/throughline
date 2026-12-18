@@ -45,7 +45,7 @@ Before Throughline is signed with a code-signing certificate, Windows treats a n
   ```powershell
   Get-FileHash -Algorithm SHA256 "$env:LOCALAPPDATA\Programs\Throughline\throughline.exe"
   ```
-- Code signing (for example via Azure Trusted Signing) is planned before the first public 1.0 Windows release so learners do not see these prompts.
+- Throughline 1.0 ships without Windows code signing for now; code signing (for example via Azure Trusted Signing) may be added in a later release so learners do not see these prompts.
 
 ## macOS notes
 

@@ -8,8 +8,9 @@ the repository (`throughline-rewrite/spec.md`, `notes/*.md`).
 ## Layout
 
 The new app lives in `app/`, beside the Python app (`throughline/`) and today's page (`web/`), which stay untouched as
-the reference for behaviour, prompts and design until cut-over. At cut-over `app/` moves to the repository root and the
-old code goes.
+the reference for behaviour, prompts and design. At cut-over `rewrite` is merged into `main` as it stands: `app/` stays
+at `app/` and the Python source remains in the repository for now because the new app's tests compare against it, while
+stopping being what is released. Moving `app/` to the repository root and removing the Python app is a later clean-up.
 
 ```
 app/
@@ -207,9 +208,9 @@ paths.
 
 Throughline 1.0 ships as one self-contained executable per platform (Proposed ADR 0032, superseding ADR 0021 for 1.0):
 
-- **Build (`app/scripts/build.ts`, `bun run build`)**: builds the Svelte page (`vite build` into `app/dist/web`), then compiles `local/cli.ts` with `bun build --compile --minify --bytecode --format=esm --asset=dist/web --no-compile-autoload-dotenv --no-compile-autoload-bunfig` and `--define=THROUGHLINE_BUILD_VERSION=...` for all six targets (`linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64`, `windows-x64`, `windows-arm64`), and writes `SHA256SUMS` beside them in `app/dist/bin/` (gitignored). `local/page.ts` serves the embedded page from `Bun.embeddedFiles` in compiled binaries and falls back to `app/dist/web` in a checkout. CI's `build-artefacts` job builds all six targets on `rewrite` pushes/PRs and uploads `app/dist/bin` as a workflow artifact (never tagging or releasing).
-- **Install (`app/install/install.sh`, `app/install/install.ps1`, `app/install/README.md`)**: stops any running host, downloads `throughline-<os>-<arch>[.exe]` and `SHA256SUMS` from `THROUGHLINE_DOWNLOAD_URL` (default `https://github.com/keweijun/throughline/releases/latest/download`), verifies SHA-256 before touching the installed executable, installs into `~/.local/bin` (`$XDG_BIN_HOME`) or `%LOCALAPPDATA%\Programs\Throughline` (adding it to the user `PATH` on Windows), and runs `throughline setup`. `app/install/README.md` documents Windows SmartScreen/Defender unsigned-binary guidance and macOS quarantine notes.
-- **Self-update (`app/local/updates.ts`, mounted by `updateRoutes` in `app/local/serve.ts`)**: `GET /api/about`, `GET /api/update[?fresh=1]` (6-hour cache, numeric version compare, development checkouts never behind, `THROUGHLINE_UPDATE_URL` override, `update_check_failed` 502), and `GET`/`POST /api/update/install`. Updating no longer spawns Codex: the host downloads `SHA256SUMS` and the new platform binary, verifies SHA-256, stages it beside the running executable, renames the running executable to `<exe>.old`, moves the new executable into place, writes `.throughline/update.json` and `update-result.json`, releases its port and `host.json`, spawns `<exe> open --port <port> --no-browser` detached, and exits. Startup (`cli.ts`, `open.ts`) deletes leftover `<exe>.old`.
+- **Build and release (`app/scripts/build.ts`, `scripts/release.py`)**: `bun run build` builds the Svelte page (`vite build` into `app/dist/web`), then compiles `local/cli.ts` with `bun build --compile --minify --bytecode --format=esm --asset=dist/web --no-compile-autoload-dotenv --no-compile-autoload-bunfig` and `--define=THROUGHLINE_BUILD_VERSION=...` for all six targets (`linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64`, `windows-x64`, `windows-arm64`), and writes `SHA256SUMS` beside them in `app/dist/bin/` (gitignored). `local/page.ts` serves the embedded page from `Bun.embeddedFiles` in compiled binaries and falls back to `app/dist/web` in a checkout. On `main` pushes after CI passes, `python scripts/release.py publish` builds all six targets + `SHA256SUMS`, verifies digests, host `--version` and `CHANGELOG.md` notes, publishes GitHub Release `v<version>` with all seven files attached (via a draft release verified before publishing), and only then fast-forwards `stable`. On PRs into `rewrite`, `release-dry-run` runs `python scripts/release.py publish --dry-run`.
+- **Install (`install.sh`, `install.ps1`, `app/install/README.md`)**: one copy of each installer lives at the repository root. Both stop any running host, download `throughline-<os>-<arch>[.exe]` and `SHA256SUMS` from `THROUGHLINE_DOWNLOAD_URL` (default `https://github.com/keweijun/throughline/releases/latest/download`), verify SHA-256 and `--version`, remove any older `uv`/`pipx` Python install (`throughline` and `codex-guided-learning`, best effort), install into `~/.local/bin` (`$XDG_BIN_HOME`) or `%LOCALAPPDATA%\Programs\Throughline` (putting that folder first in the user `PATH` on Windows), and run `throughline setup`. `app/install/README.md` documents Windows SmartScreen/Defender unsigned-binary guidance and macOS quarantine notes.
+- **Self-update (`app/local/updates.ts`, mounted by `updateRoutes` in `app/local/serve.ts`)**: `GET /api/about`, `GET /api/update[?fresh=1]` (reads `stable`'s `app/package.json`, 6-hour cache, numeric version compare, development checkouts never behind, `THROUGHLINE_UPDATE_URL` override, `update_check_failed` 502), and `GET`/`POST /api/update/install`. Updating no longer spawns Codex: the host downloads `SHA256SUMS` and the new platform binary, verifies SHA-256, stages it beside the running executable, renames the running executable to `<exe>.old`, moves the new executable into place, writes `.throughline/update.json` and `update-result.json`, releases its port and `host.json`, spawns `<exe> open --port <port> --no-browser` detached, and exits. Startup (`cli.ts`, `open.ts`) deletes leftover `<exe>.old`.
 
 **Measurements (18 December 2026, Bun 1.4.5 on Linux x64 WSL2, `bun scripts/build.ts --measure`)**:
 
@@ -236,7 +237,7 @@ Throughline 1.0 ships as one self-contained executable per platform (Proposed AD
   (`convert: "needed"`); Python's listing migrated it as a side effect. A course from a newer Throughline is listed
   with its `course_too_new` error, in either format.
 - **Updates without Codex** (ADR 0032, proposed): the host swaps in the new executable after checking its SHA-256; no
-  `codex exec`. Before cut-over the update check finds no version on `stable` and shows nothing.
+  `codex exec`. `LATEST_URL` reads `stable`'s `app/package.json` (which does not exist on `stable` until cut-over, so before cut-over the check shows nothing).
 - **`doctor`** names Bun and the executable instead of Python.
 - **Legacy host key** (`host-key`, 0.52–0.54) and stopping hosts from before sign-in codes by that key: dropped (the
   spec's "handling of older running hosts"). A host that refuses the current key is still stopped by its pid.
@@ -723,3 +724,68 @@ met.
   box is a textarea (CodeMirror is not a dependency yet); practice, key points, side questions, notes, Studio, Review,
   settings and the library are the lanes'.
 - **No compiled single binary yet** (lane D): the page is served from `app/dist/web`.
+
+## Cut-over
+
+Cutting over to Throughline 1.0 merges `rewrite` into `main` as it stands (`app/` stays at `app/`, and the Python source stays beside it for now as test reference while stopping being released). Do these steps in order:
+
+### 1. Pre-flight on `rewrite`
+
+1. Confirm every open `rewrite` PR that belongs in 1.0 is merged, and that the latest `rewrite` CI run is green across `bun`, `build-artefacts`, `install-walkthrough` (Linux, macOS arm64, macOS Intel, Windows, including Checks 5 and 6), `python`, `web`, and `browser`.
+2. Review and edit the `## 1.0.0` entry in `CHANGELOG.md` and `docs/adr/0032-single-file-install-and-update.md` (accepting ADR 0032 is the owner's choice).
+3. Check whether `main` received any commits since `rewrite` branched (`git log origin/rewrite..origin/main --oneline`); port any needed fixes before proceeding.
+
+### 2. Prepare and merge the cut-over pull request
+
+1. From an up-to-date checkout of `origin/rewrite`, create a cut-over branch (e.g. `git switch -c release-1.0.0 origin/rewrite`).
+2. Bump the version from `1.0.0-dev` to `1.0.0` in **both** `app/package.json` and `pyproject.toml`.
+3. Run the local checks before pushing:
+   ```sh
+   python scripts/release.py version             # must print 1.0.0
+   python scripts/release.py check origin/main   # must pass against main (0.76.1)
+   python scripts/release.py notes 1.0.0         # review the release notes
+   python scripts/release.py publish --dry-run   # builds all 6 binaries + SHA256SUMS, checks digests and notes
+   (cd app && bun run check && bun run build:web && bun test)
+   .venv/bin/python -m unittest discover -s tests
+   ```
+4. Push the branch and open one pull request targeting `main` (stating `1.0.0` in the PR description).
+5. Wait for all CI jobs on the PR (`python`, `web`, `browser`, `bun`, `build-artefacts`, `install-walkthrough` on all 4 runners, and `version`) to pass, then merge the PR into `main`.
+
+### 3. Watch the `Release` job on `main`
+
+Once merged, CI runs on `main` and then starts the `Release` job (`python scripts/release.py publish --target "$GITHUB_SHA"`), which:
+1. Builds all six executables and `SHA256SUMS`, verifies every SHA-256 digest and the Linux binary's `--version` (`1.0.0`), and reads `## 1.0.0` from `CHANGELOG.md`.
+2. Creates a draft release `v1.0.0` with all seven files attached, verifies all seven assets are present and non-empty on GitHub, and publishes `v1.0.0` as Latest.
+3. Fast-forwards `stable` to the `v1.0.0` tag commit.
+
+Confirm on GitHub before testing as a learner:
+```sh
+gh release view v1.0.0 --json isDraft,isLatest,assets --jq '{draft:.isDraft,latest:.isLatest,assets:[.assets[].name]}'
+curl -fsSL https://raw.githubusercontent.com/keweijun/throughline/stable/app/package.json
+curl -fsSL https://raw.githubusercontent.com/keweijun/throughline/stable/pyproject.toml | grep '^version'
+```
+`isDraft` must be `false`, `isLatest` must be `true`, all 7 files (`throughline-{linux,darwin}-{x64,arm64}`, `throughline-windows-{x64,arm64}.exe`, `SHA256SUMS`) must be listed, and both `stable` version files must report `1.0.0`.
+
+### 4. Confirm fresh install and 0.76.1 update afterwards
+
+Run both checks in a throwaway environment (`HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `THROUGHLINE_HOME`, `THROUGHLINE_INSTALL_DIR`, `THROUGHLINE_SKILLS_DIR`, `THROUGHLINE_APPLICATIONS` pointed at a temp directory — never against real courses):
+
+1. **Fresh install** (macOS/Linux; repeat the PowerShell equivalent on Windows):
+   ```sh
+   scratch="$(mktemp -d)"
+   HOME="$scratch/home" XDG_CONFIG_HOME="$scratch/cfg" XDG_DATA_HOME="$scratch/data" \
+     THROUGHLINE_HOME="$scratch/Throughline" THROUGHLINE_INSTALL_DIR="$scratch/bin" \
+     THROUGHLINE_SKILLS_DIR="$scratch/skills" THROUGHLINE_APPLICATIONS="$scratch/Apps" \
+     sh -c 'curl -fsSL https://raw.githubusercontent.com/keweijun/throughline/stable/install.sh | sh -s -- --no-open'
+   "$scratch/bin/throughline" --version   # must print 1.0.0
+   ```
+   Start `"$scratch/bin/throughline" open --no-browser --port 8791` in that same isolated environment and check `GET /api/about` returns `1.0.0` and `GET /api/update?fresh=1` returns `{"version":"1.0.0","latest":"1.0.0","available":false}`, then run `"$scratch/bin/throughline" stop`.
+
+2. **Update from 0.76.1**: in a second throwaway `HOME`/`XDG_*` (or clean VM), install `v0.76.1` with `uv tool install "throughline[pdf] @ git+https://github.com/keweijun/throughline@v0.76.1"`, copy a disposable format-7 course into its library, and start `throughline open <course> --no-browser --port 8792`. Confirm `GET /api/update?fresh=1` returns `{"version":"0.76.1","latest":"1.0.0","available":true}`, then run the steps in `README.md` ("For Codex: updating Throughline") or click **Settings → About → Update** (with Codex available). Confirm `1.0.0` answers on port `8792`, the course converted to format 1000 with `backups/course-format-7.sqlite3` intact, and `throughline --version` in a fresh shell prints `1.0.0`.
+
+### 5. If the `Release` job fails halfway
+
+- **Failed before creating the release** (build error, missing changelog notes, or checksum failure): nothing changed on GitHub and `stable` did not move. Fix the cause on `main` (or re-run if transient).
+- **Failed while uploading assets** (a draft `v1.0.0` exists on GitHub): `releases/latest/download` still points at the previous release and `stable` has not moved, so learners are unaffected. Re-run the failed `Release` workflow job — `scripts/release.py publish` detects the existing draft, re-uploads all seven files with `--clobber`, verifies them, publishes the draft, and moves `stable`. (Alternatively, delete the draft release with `gh release delete v1.0.0 --yes` and re-run.)
+- **Failed after publishing `v1.0.0`, before `stable` moved** (e.g. a transient `git push` error): re-run the `Release` job. `scripts/release.py publish` sees the published release, verifies all seven assets are present, and fast-forwards `stable`.
+- **A published release has a bug**: do **not** force-push `stable` backwards over a published release (learners who already opened courses have converted them to format 1000). Fix forward by merging a `1.0.1` patch PR to `main`.

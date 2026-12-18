@@ -7,6 +7,7 @@ import { OPERATIONS as streaming } from './streaming';
 import { OPERATIONS as lessons } from './lessons';
 import { OPERATIONS as branches } from './branches';
 import { OPERATIONS as preparation } from './preparation';
+import { OPERATIONS as evidence } from './evidence';
 import { OPERATIONS as sources } from './sources';
 import { OPERATIONS as memory } from './memory';
 import { OPERATIONS as keyPoints } from './key-points';
@@ -19,6 +20,10 @@ import { OPERATIONS as courseChanges } from './course_changes';
 import { OPERATIONS as handoffs } from './handoffs';
 import { OPERATIONS as covers } from './covers';
 import { OPERATIONS as background } from './background';
+import { OPERATIONS as review } from './review';
+import { OPERATIONS as drills } from './drills';
+import { OPERATIONS as sheets } from './sheets';
+import { OPERATIONS as mistakes } from './mistakes';
 import { STUBS } from './stubs';
 
 register(core);
@@ -27,6 +32,7 @@ register(streaming);
 register(lessons);
 register(branches);
 register(preparation);
+register(evidence);
 register(sources);
 register(memory);
 register(keyPoints);
@@ -39,6 +45,10 @@ register(courseChanges);
 register(handoffs);
 register(covers);
 register(background);
+register(review);
+register(drills);
+register(sheets);
+register(mistakes);
 
 // Stand-ins for operations no lane has ported yet; a real registration above replaces each one. Keep this last.
 stub(STUBS);

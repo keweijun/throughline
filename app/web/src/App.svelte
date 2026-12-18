@@ -77,10 +77,13 @@
 
   // Each course that loads, at launch or opened from the library later, comes back to its saved screen once.
   $effect(() => {
-    if (live.loaded && app.id && screenFor !== app.id) {
-      screenRestored = false;
-      restoreScreen();
-    }
+    const id = live.loaded ? app.id : null;
+    untrack(() => {
+      if (id && screenFor !== id) {
+        screenRestored = false;
+        restoreScreen();
+      }
+    });
   });
 
   onMount(() => {

@@ -7,11 +7,12 @@
 // course (converting it first if needed), then prints the address with a one-time sign-in code and opens the browser.
 // `stop` asks the recorded host to shut down; a host that turns the key away is ended by its pid, as before.
 
-import { mkdirSync, openSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Output } from './cli';
 import { VERSION } from './version';
 import { scheduleOldExecutableCleanup } from './updates';
+import { spawnDetachedWindows } from './win-spawn';
 import { defaultRoot } from './library/paths';
 import {
   forgetHostRecord,
@@ -117,10 +118,27 @@ async function current(): Promise<HostRecord | null> {
 async function spawnHost(port: number): Promise<HostRecord | null> {
   const output = outputPath();
   mkdirSync(dirname(output), { recursive: true });
+  const launch = crypto.randomUUID();
+  const argv = [...selfCommand(), 'host', '--port', String(port), '--record'];
+  if (process.platform === 'win32') {
+    const child = spawnDetachedWindows(argv, { THROUGHLINE_LAUNCH_ID: launch });
+    try {
+      const end = Date.now() + 30_000;
+      while (Date.now() < end) {
+        const record = await running();
+        if (record?.launch_id === launch) return record;
+        if (child.exited()) return null;
+        await Bun.sleep(200);
+      }
+      child.kill();
+      return null;
+    } finally {
+      child.close();
+    }
+  }
   const fd = openSync(output, 'w', 0o600);
   keepPrivate(output);
-  const launch = crypto.randomUUID();
-  const child = Bun.spawn([...selfCommand(), 'host', '--port', String(port), '--record'], {
+  const child = Bun.spawn(argv, {
     stdin: 'ignore',
     stdout: fd,
     stderr: fd,
@@ -128,6 +146,7 @@ async function spawnHost(port: number): Promise<HostRecord | null> {
     windowsHide: true,
     detached: true,
   });
+  closeSync(fd);
   child.unref();
   const end = Date.now() + 30_000;
   while (Date.now() < end) {

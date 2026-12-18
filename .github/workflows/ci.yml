@@ -86,10 +86,9 @@ jobs:
           path: web/test-results
           retention-days: 7
 
-  # The TypeScript rewrite (app/, docs/rewrite.md). The prompt comparison in bun test runs the Python app from .venv.
+  # The TypeScript app (app/, docs/rewrite.md). The prompt comparison in bun test runs the Python app from .venv.
   bun:
     name: Bun check and tests
-    if: github.base_ref == 'rewrite' || github.ref == 'refs/heads/rewrite' || startsWith(github.head_ref, 'rewrite')
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -114,7 +113,6 @@ jobs:
   # ported (app/tests/browser/hosts). Reported, not required, until each lane's page catches up with its specs.
   bun-browser:
     name: Bun browser tests
-    if: github.base_ref == 'rewrite' || github.ref == 'refs/heads/rewrite' || startsWith(github.head_ref, 'rewrite')
     runs-on: ubuntu-latest
     continue-on-error: true
     defaults:
@@ -138,11 +136,10 @@ jobs:
           path: app/test-results/browser
           retention-days: 7
 
-  # Builds the six single-file executables and SHA256SUMS on rewrite PRs/pushes and uploads them as a workflow artifact
+  # Builds the six single-file executables and SHA256SUMS and uploads them as a workflow artifact
   # (never tags or publishes a GitHub release).
   build-artefacts:
     name: Build single-file executables
-    if: github.base_ref == 'rewrite' || github.ref == 'refs/heads/rewrite' || startsWith(github.head_ref, 'rewrite')
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -199,8 +196,8 @@ jobs:
   install-walkthrough:
     name: Install walkthrough (${{ matrix.os }})
     needs: [build-artefacts]
-    if: github.base_ref == 'rewrite' || github.ref == 'refs/heads/rewrite' || startsWith(github.head_ref, 'rewrite')
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -231,13 +228,7 @@ jobs:
       - name: Run install, setup, command, and self-update walkthrough
         run: python app/scripts/install-walkthrough.py --allow-real-home --phase core --binaries app/dist/bin --update-from app/dist/update/from --update-to app/dist/update/to
       - name: Run upgrade from Python Throughline walkthrough
-        # On Windows, Python Throughline installed via `uv` (`stable`'s install.ps1) places `throughline.exe` in
-        # `%USERPROFILE%\.local\bin` and adds that folder to User PATH, while `app/install/install.ps1` installs into
-        # `%LOCALAPPDATA%\Programs\Throughline` and appends it to the end of User PATH — so the old Python command
-        # shadows the new 1.0 executable in a fresh terminal. Left failing as continue-on-error on Windows pending a
-        # product decision on how to handle the old Python install (prepend PATH, uninstall uv tool, or install in place).
-        continue-on-error: ${{ runner.os == 'Windows' }}
-        run: python app/scripts/install-walkthrough.py --allow-real-home --phase upgrade --binaries app/dist/bin
+        run: python app/scripts/install-walkthrough.py --allow-real-home --phase upgrade --binaries app/dist/bin --update-from app/dist/update/from
 
   version:
     name: Version and changelog
@@ -252,10 +243,26 @@ jobs:
           python-version: '3.13'
       - run: python scripts/release.py check "origin/${{ github.base_ref }}"
 
+  release-dry-run:
+    name: Release dry run
+    if: github.event_name == 'pull_request' && github.base_ref == 'rewrite'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: bun install --frozen-lockfile
+        working-directory: app
+      - run: python scripts/release.py publish --dry-run --target "${{ github.event.pull_request.head.sha }}"
+
   release:
     name: Release
-    needs: [python, web, browser]
-    # Only main releases; the rewrite branch never tags, publishes or moves stable before cut-over.
+    needs: [python, web, browser, bun, build-artefacts, install-walkthrough]
+    # Only main releases; no other branch ever tags, publishes or moves stable.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -267,20 +274,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Tag and publish the version if it is new
+      - run: bun install --frozen-lockfile
+        working-directory: app
+      - name: Build executables, publish GitHub release, and move stable
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          version="$(python scripts/release.py version)"
-          if gh release view "v$version" >/dev/null 2>&1; then
-            echo "v$version is already released."
-          else
-            python scripts/release.py notes "$version" > "$RUNNER_TEMP/notes.md"
-            gh release create "v$version" --target "$GITHUB_SHA" --title "Throughline $version" --notes-file "$RUNNER_TEMP/notes.md"
-          fi
-          git fetch --tags --force origin
-          # Installs and the update check read stable; it only ever moves forward, to the latest release.
-          git push origin "$(git rev-list -n 1 "v$version"):refs/heads/stable"
+        run: python scripts/release.py publish --target "$GITHUB_SHA"

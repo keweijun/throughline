@@ -492,13 +492,6 @@
     animation: enter-fade var(--settle) var(--ease-out);
   }
 
-  /* A long step's blocks below the view are laid out and painted only as they come near it, so typesetting a step
-     costs about a screen of text on a slow machine. Each keeps its last size once drawn, so scrolling back is steady. */
-  .lesson-body > :global(*) {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 3lh;
-  }
-
   .attempts {
     margin-top: 1.5rem;
     font-size: var(--step-0);

@@ -556,9 +556,24 @@ Preparation, Hint, menu items, margin markers. Practice actions call `host.event
 **Browser specs in lane A's area** (`bun scripts/browser-tests.ts <spec>`, 26 fixture hosts ported in
 `tests/browser/hosts/`): every spec passes: steps 9/9, practice 20/20, questions 15/15, annotations 14/14, review
 12/12, recovery 2/2, continuity 1/1, language 4/4, parts 3/3, homework-parts 1/1, answer-images 2/2, chapters 10/10,
-reader 22/22, lists 2/2, hints 2/2, context-menus 2/2, preparation 1/1, memory 1/1, widgets 1/1, figures 1/1. Two
-are 3/4: python (its last test asks `/api/studio/access`, and the fixture host runs without Studio) and latex-input (it
-presses Enter mid-formula; the answer is sent and the box closes while the reply runs, so the next keystrokes miss it).
+reader 22/22, lists 2/2, hints 2/2, context-menus 2/2, preparation 1/1, memory 1/1, widgets 1/1, figures 1/1,
+python 4/4, latex-input 2/2, search 1/1 (course search is ported: `Search.svelte`, `lib/search.ts`; it searches the
+live copy, loaded section bodies and sources), reopen 3/3.
+
+**Adapted or skipped browser tests** (`tests/browser/adaptations.ts`, applied when `scripts/browser-tests.ts` stages
+`web/tests/`; each fails loudly if the spec it changes moves):
+- Skipped, the behaviour is dropped: `reloads.spec.ts` (counts Python's whole-state `/api/state` reloads; the live copy
+  applies changes row by row), `library.spec.ts` "a note from a page whose course was switched elsewhere…" and
+  `library-care.spec.ts` "deleting the open course closes it…" (one open course per host, dropped by lane D).
+- Adapted: `load-errors.spec.ts` fails `/live` with a rewrite error instead of `/api/state` with a Python `KeyError`;
+  `library.spec.ts` runs `course.init`/`cover.save` through `bun local/cli.ts` instead of `.venv/bin/python`;
+  `latex-input.spec.ts` clears the box instead of pressing Enter mid-test (Enter sends the answer, as today; the live
+  copy closes the box at once, where today's next keystrokes landed before the state reload).
+- The whole browser suite: 208 pass, 3 skipped (the three above). Fixed on the way: `GET /api/studio` without `?course=`
+  answers for the active course as today; a library chat that made a course moves into it when Codex finishes (filing
+  the chat under it); the Studio fixture host passes a scratch launcher so the once-only launcher dialog never covers
+  the library; a failed `/live` shows "This course could not be opened" with the server's message.
+- `tests/browser/fixture.ts` answers the page-side legacy fetches of `/api/state` and `/api/annotations` the specs make.
 
 The Review place (`ReviewPage`, `DrillSession`, `MistakesBook`, `SheetView`, `ReviewSet`, `ChapterDrill`,
 `ReviewScope`) reads `GET /review` (Python's `Review.state`), `/mistakes`, `/drills`, `/sheets` and `/annotations`; it is
@@ -572,7 +587,7 @@ section page are drawn once they come near the view, as lessons are.
 - Changed on purpose: reply blocks with unescaped LaTeX backslashes are kept (`core/teach/reply.ts`).
 - Left: opening one of the heaviest sections with the CPU throttled 4× is 88–96 ms median but up to about 250 ms for its
   click frame; at normal speed every open is 16/32 ms (median/max). Keeping the last few section pages alive instead
-  of tearing them down (`{#key app.viewingId}`) is the next step if a slow machine matters. The two 3/4 specs above.
+  of tearing them down (`{#key app.viewingId}`) is the next step if a slow machine matters.
 
 ## Measurements (18 December 2026, the owner's largest course)
 
@@ -620,8 +635,9 @@ build against this one:
 | Page busy (last long frame) after the click | 1,211 → 438 ms | 1,856 → 1,331 ms | 2,260 → 1,957 ms |
 
 What changed (all in the page): a lesson is typeset only once it comes within a screen of the view (`lib/inview.ts`,
-one shared IntersectionObserver on the stage), holding a placeholder about as tall as its text until then; a lesson's
-blocks are `content-visibility: auto`, so a long step lays out and paints about a screen of text; the Markdown action no
+one shared IntersectionObserver on the stage), holding a placeholder about as tall as its text until then (lesson blocks were also
+`content-visibility: auto` at first; that was taken out because heights then differed after a reload and the page
+could not come back to the same scroll position, reopen.spec); the Markdown action no
 longer reads the stage's scroll position around its first render into an empty node (that read forced a layout of the
 whole page per lesson: most of the script time on a slow machine); and the motion tokens are read from CSS once
 instead of on every transition (each read forced a style recalculation inside the click). At normal speed `measure.ts`
@@ -702,6 +718,3 @@ met.
   box is a textarea (CodeMirror is not a dependency yet); practice, key points, side questions, notes, Studio, Review,
   settings and the library are the lanes'.
 - **No compiled single binary yet** (lane D): the page is served from `app/dist/web`.
-- **Starting a lesson with no position**: the Python host enters the first route section when a course has no
-  position yet (`host.start_lesson`); the page and `Teacher.startLesson` do not, so a new course shows "No learning
-  route yet" until a section is entered. Lane A's (steps.spec's prepared-step test shows it).

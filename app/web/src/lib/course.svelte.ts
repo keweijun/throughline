@@ -180,6 +180,7 @@ class Course {
   settingsOpen = $state(false);
   settingsPane = $state<string | null>(null);
   helpOpen = $state(false);
+  searchOpen = $state(false);
   welcomeAgain = $state(false);
   /** The latest update check; stays null when GitHub cannot be reached, so a failed launch check shows nothing. */
   update = $state<UpdateCheck | null>(null);
@@ -236,6 +237,7 @@ class Course {
     this.viewing = null;
     this.viewingChapter = null;
     this.courseOpen = false;
+    this.searchOpen = false;
     this.openError = null;
     this.texts.clear();
     this.checks.clear();
@@ -277,11 +279,36 @@ class Course {
       }
       return;
     }
+    let lib: Library;
     try {
-      const lib = await api.get<Library>('/api/library');
-      this.library = lib;
-      this.libraryError = null;
-      this.courses = lib.courses.filter((c) => c.key).map((c) => ({ key: c.key!, title: c.title ?? c.name }));
+      lib = await api.get<Library>('/api/library');
+    } catch (e) {
+      if (this.signedOut) return;
+      if (e instanceof ApiError && e.status === 404) {
+        // Server without local library routes (pure CourseServer).
+        try {
+          const session = await api.get<{ courses: { key: string; title: string }[]; offer: Offer }>('/api/session');
+          this.courses = session.courses;
+          host.offer = { ...host.offer, ...session.offer };
+          const found = session.courses[0]?.key;
+          if (!found) throw new ApiError('No course to open');
+          await live.open(found);
+          this.#startAt();
+        } catch (err) {
+          if (!this.signedOut) this.openError = (err as Error).message;
+        }
+        return;
+      }
+      // /api/library failed (e.g. 500): show the library load-error state with Try again.
+      this.libraryOpen = true;
+      this.libraryError = (e as Error).message;
+      locale.language = rememberLanguage() ?? locale.language;
+      return;
+    }
+    this.library = lib;
+    this.libraryError = null;
+    this.courses = lib.courses.filter((c) => c.key).map((c) => ({ key: c.key!, title: c.title ?? c.name }));
+    try {
       if (lib.active) {
         const active = lib.courses.find((c) => c.path === lib.active);
         const activeKey = active?.key;
@@ -312,26 +339,7 @@ class Course {
       this.#startAt();
       void this.loadSettings(true);
     } catch (e) {
-      if (this.signedOut) return;
-      if (e instanceof ApiError && e.status === 404) {
-        // Server without local library routes (pure CourseServer).
-        try {
-          const session = await api.get<{ courses: { key: string; title: string }[]; offer: Offer }>('/api/session');
-          this.courses = session.courses;
-          host.offer = { ...host.offer, ...session.offer };
-          const found = session.courses[0]?.key;
-          if (!found) throw new ApiError('No course to open');
-          await live.open(found);
-          this.#startAt();
-        } catch (err) {
-          if (!this.signedOut) this.openError = (err as Error).message;
-        }
-        return;
-      }
-      // /api/library failed (e.g. 500): show the library load-error state with Try again.
-      this.libraryOpen = true;
-      this.libraryError = (e as Error).message;
-      locale.language = rememberLanguage() ?? locale.language;
+      if (!this.signedOut) this.openError = (e as Error).message;
     }
   }
 
@@ -409,6 +417,7 @@ class Course {
     } finally {
       clearInterval(poller);
     }
+    const previousActive = this.library?.active ?? null;
     try {
       this.#clearCourse();
       if (new URLSearchParams(location.search).has('course')) {
@@ -416,13 +425,14 @@ class Course {
         url.searchParams.delete('course');
         history.replaceState(history.state, '', url.pathname + url.search + url.hash);
       }
-      await live.open(opened.key);
       if (this.library) this.library = { ...this.library, active: opened.active };
+      await live.open(opened.key);
       this.libraryOpen = false;
       void this.loadLibrary(true);
       void this.loadSettings(true);
       return true;
     } catch (e) {
+      if (this.library) this.library = { ...this.library, active: previousActive };
       this.error = (e as Error).message;
       return false;
     }

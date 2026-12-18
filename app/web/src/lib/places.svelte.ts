@@ -11,7 +11,7 @@ import { studio, type StudioOrigin } from './studio.svelte';
 
 /** Whether Studio is on screen; with `showStudio`, the one place that knows where Studio is mounted (ADR 0016). */
 export function studioShown() {
-  return app.courseOpen;
+  return app.courseOpen && !app.libraryOpen;
 }
 
 /** Whether Review is on screen; the third of the course's three places (ADR 0017). */
@@ -24,6 +24,7 @@ export function reviewShown() {
 export function showStudio({ thread = null, focus = false }: { thread?: string | null; focus?: boolean } = {}) {
   // Studio is course-level, the first of the course's three places (ADR 0017).
   learning.reviewOpen = false;
+  studio.setScope('course');
   if (!studioShown()) app.showCourse();
   if (thread && studio.threadId !== thread) void studio.open(thread);
   if (focus) studio.focusRequest++;

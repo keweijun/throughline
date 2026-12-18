@@ -34,6 +34,7 @@ export type Conversion = { phase: 'converting' | 'failed'; step: string; error?:
 export class LibraryCourses implements Courses {
   readonly root: string | null;
   readonly initial: string | null;
+  active: string | null;
   private extra: string[];
   /** Conversions running or failed, by folder. */
   readonly conversions = new Map<string, Conversion>();
@@ -44,6 +45,7 @@ export class LibraryCourses implements Courses {
     this.root = root ? resolve(root) : null;
     this.extra = folders.map((f) => resolve(f));
     this.initial = this.extra[0] ?? null;
+    this.active = this.initial;
   }
 
   folders(): string[] {
@@ -76,6 +78,12 @@ export class LibraryCourses implements Courses {
     if (!folder) return null;
     await this.ready(folder);
     return { key, title: basename(folder), folder };
+  }
+
+  async current(_who: Identity): Promise<CourseEntry | null> {
+    if (!this.active || !isCourse(this.active)) return null;
+    await this.ready(this.active);
+    return { key: courseKey(this.active), title: basename(this.active), folder: this.active };
   }
 
   /** Converts the course at `folder` if it is still in the old format; one conversion per course at a time. */
@@ -123,8 +131,6 @@ export function libraryRoutes(
     if (!isCourse(path)) throw new OperationError('unknown_course', `No course named ${name} in ${root()}`);
     return path;
   };
-  let active: string | null = courses.initial;
-
   app.get('/api/library', async (c) => {
     const listed: Summary[] = courses.root ? await listCourses(courses.root) : [];
     for (const folder of courses.folders()) if (!listed.some((s) => s.path === folder)) listed.unshift(await summary(folder).catch((e) => ({ name: basename(folder), path: folder, error: String(e.message) })));
@@ -139,7 +145,7 @@ export function libraryRoutes(
     }
     return c.json({
       root: courses.root,
-      active,
+      active: courses.active,
       courses: listed,
       trash: courses.root ? trashed(courses.root).map(({ id, name, title, deleted }) => ({ id, name, title, deleted })) : [],
       trash_folder: courses.root ? trashDir(courses.root) : null,
@@ -150,7 +156,7 @@ export function libraryRoutes(
     const body = (await c.req.json().catch(() => ({}))) as { name?: string };
     const path = named(String(body.name ?? ''));
     await courses.ready(path);
-    active = path;
+    courses.active = path;
     return c.json({ active: path, key: courseKey(path) });
   });
 
@@ -181,7 +187,7 @@ export function libraryRoutes(
       throw new OperationError('course_busy', 'Studio is working in this course. Wait for it to finish, or stop it, then delete the course.');
     if (server.writing(key)) throw new OperationError('course_busy', 'Something is being written in this course. Wait for it to finish, then delete the course.');
     await server.release(key);
-    if (active === path) active = null;
+    if (courses.active === path) courses.active = null;
     const entry = await trash(root(), name);
     options.studio?.move(path, entry.path); // the course's chats go with it to the trash
     return c.json({ id: entry.id, name: entry.name, title: entry.title, deleted: entry.deleted });

@@ -133,6 +133,13 @@ export class CourseServer {
         await this.startBackground(open, who);
         return open;
       },
+      current: async (who) => {
+        const entry = await seams.courses.current?.(who);
+        if (!entry) return null;
+        const open = this.course(entry, who);
+        await this.startBackground(open, who);
+        return open;
+      },
     });
   }
 

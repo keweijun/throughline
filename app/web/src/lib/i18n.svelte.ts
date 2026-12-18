@@ -705,6 +705,11 @@ const messages = {
   "Starting Throughline again…": "正在重新启动贯学…",
   "The lesson comes in steps; Continue moves on. Exercises follow, checked part by part.": "讲解分步进行，点“继续”往下讲。之后是练习，按小题逐一批改。",
   "Updated. Reloading…": "已更新，正在重新载入…",
+  "All": "全部",
+  "Chapter": "本章",
+  "Chapter recap and quiz": "本章回顾与测验",
+  "Elsewhere in the course": "课程其他位置",
+  "Section": "本节",
 } as const;
 export type MessageKey
  = keyof typeof messages;

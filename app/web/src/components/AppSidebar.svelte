@@ -80,7 +80,7 @@
         </button>
       {/if}
 
-      {#if expanded && courses.length}
+      {#if expanded && courses.length && host.offer.library}
         <div class="rule" aria-hidden="true"></div>
         <input type="search" placeholder={t('Find a course')} aria-label={t('Find a course')} bind:value={filter} />
         <ul class="course-list" aria-label={t('Courses')}>
@@ -105,10 +105,10 @@
       <span class="glyph"><Icon icon={CircleHelp} /></span>
       {#if expanded}<span class="label">{t('Help')}</span>{/if}
     </button>
-    <button id="open-settings" class="row" class:rail-tool={!expanded} onclick={() => (app.settingsOpen = true)} aria-label={t('Settings')} data-tip={t('Settings: teacher, appearance and about')}>
+    {#if host.offer.library}<button id="open-settings" class="row" class:rail-tool={!expanded} onclick={() => (app.settingsOpen = true)} aria-label={t('Settings')} data-tip={t('Settings: teacher, appearance and about')}>
       <span class="glyph"><Icon icon={Settings} />{#if app.update?.available}<span class="dot" title={t('Update available')}></span>{/if}</span>
       {#if expanded}<span class="label">{t('Settings')}</span>{/if}
-    </button>
+    </button>{/if}
   </div>
 </nav>
 

@@ -188,7 +188,7 @@
       <h1 class="signed-out">{t('Open Throughline from its launcher')}</h1>
       <p>{t('This browser is not signed in to Throughline. Open it from the Throughline launcher, or run "throughline open" in a terminal, and this page opens signed in. This keeps other people on this computer out of your courses.')}</p>
     </main>
-  {:else if app.libraryOpen}
+  {:else if app.libraryOpen && host.offer.library}
     <Library />
   {:else if live.loaded}
     <div class="scrim" class:visible={app.routeOpen} onclick={() => (app.routeOpen = false)} aria-hidden="true"></div>
@@ -228,10 +228,10 @@
 </div>
 </div>
 
-<SettingsDialog />
+{#if host.offer.library}<SettingsDialog />{/if}
 <CitationPeek />
 <Help />
-<Welcome />
+{#if host.offer.library}<Welcome />{/if}
 <ErrorToast />
 <ContextMenu />
 

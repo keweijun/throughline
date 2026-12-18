@@ -197,6 +197,7 @@ jobs:
     name: Install walkthrough (${{ matrix.os }})
     needs: [build-artefacts]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:

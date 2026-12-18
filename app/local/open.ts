@@ -7,7 +7,7 @@
 // course (converting it first if needed), then prints the address with a one-time sign-in code and opens the browser.
 // `stop` asks the recorded host to shut down; a host that turns the key away is ended by its pid, as before.
 
-import { mkdirSync, openSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Output } from './cli';
 import { VERSION } from './version';
@@ -117,17 +117,21 @@ async function current(): Promise<HostRecord | null> {
 async function spawnHost(port: number): Promise<HostRecord | null> {
   const output = outputPath();
   mkdirSync(dirname(output), { recursive: true });
-  const fd = openSync(output, 'w', 0o600);
-  keepPrivate(output);
   const launch = crypto.randomUUID();
+  let fd: number | null = null;
+  if (process.platform !== 'win32') {
+    fd = openSync(output, 'w', 0o600);
+    keepPrivate(output);
+  }
   const child = Bun.spawn([...selfCommand(), 'host', '--port', String(port), '--record'], {
     stdin: 'ignore',
-    stdout: fd,
-    stderr: fd,
+    stdout: fd ?? 'ignore',
+    stderr: fd ?? 'ignore',
     env: { ...process.env, THROUGHLINE_LAUNCH_ID: launch },
     windowsHide: true,
     detached: true,
   });
+  if (fd !== null) closeSync(fd);
   child.unref();
   const end = Date.now() + 30_000;
   while (Date.now() < end) {

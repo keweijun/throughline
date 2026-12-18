@@ -1647,15 +1647,26 @@ dialog[open]::backdrop {
 
 /* A passage the learner asked about, in a question, a follow-up or the box they are writing. */
 .asked-passage {
+  --passage: var(--marker);
+  --passage-wash: var(--marker-wash);
   margin: 0;
   padding: 0.3rem 0.6rem;
-  border-left: 3px solid var(--marker);
-  background: var(--marker-wash);
+  /* A faint border on every side lets the coloured bar follow the rounded corners, as on callouts. */
+  border: 1px solid color-mix(in srgb, var(--passage) 30%, transparent);
+  border-left: 3px solid var(--passage);
+  border-radius: var(--radius);
+  background: var(--passage-wash);
   font-family: var(--serif);
   font-size: var(--step--1);
   color: var(--ink-soft);
   max-height: 8rem;
   overflow: auto;
+}
+
+/* A passage quoted for a note is in the learner's own highlight green, as it will be once saved. */
+.asked-passage.mine {
+  --passage: var(--mine);
+  --passage-wash: var(--mine-wash);
 }
 
 /* The writing box Questions and Notes pin to the panel's bottom, so new items arrive just above where they were typed. */

@@ -128,7 +128,9 @@
 
   .note {
     padding: 0.6rem 0.85rem;
+    border: 1px solid var(--rule);
     border-left: 3px solid var(--marker);
+    border-radius: var(--radius);
     background: var(--raised);
     font-size: var(--step-0);
     color: var(--ink-soft);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { Database } from 'bun:sqlite';
 import { convert, needsConversion, ConversionError } from '../core/convert/convert';
@@ -45,12 +45,22 @@ describe('converting a format-7 course', () => {
     db.close();
   });
 
-  test('a dry run leaves the course as it was', () => {
+  test('a dry run leaves the course as it was and releases the converting file handle', () => {
     const folder = fixtureCourse(7);
     const report = convert(folder, { dryRun: true });
     expect(report.path.endsWith('.converting')).toBe(true);
     expect(needsConversion(join(folder, 'course.sqlite3'))).toBe(true);
     expect(existsSync(join(folder, 'backups'))).toBe(false);
+    if (process.platform === 'linux') {
+      const open = readdirSync('/proc/self/fd').map((fd) => {
+        try {
+          return readlinkSync(`/proc/self/fd/${fd}`);
+        } catch {
+          return '';
+        }
+      });
+      expect(open.some((p) => p.includes(report.path))).toBe(false);
+    }
   });
 
   test('unknown namespaces and fields are kept', () => {
@@ -68,5 +78,21 @@ describe('converting a format-7 course', () => {
     const data = JSON.parse(after.get<{ data: string }>('SELECT data FROM lessons WHERE id = ?', lesson.key)!.data);
     expect(data.surprise).toEqual({ nested: true });
     after.close();
+  });
+
+  test('readonly Db reads a cleanly-closed WAL-mode database without permitting writes', () => {
+    const folder = fixtureCourse(7);
+    const file = join(folder, 'course.sqlite3');
+    // Switch to WAL mode and close cleanly, as Python Throughline does.
+    const writer = new Db(file);
+    writer.close();
+    expect(needsConversion(file)).toBe(true);
+    const reader = new Db(file, { readonly: true });
+    try {
+      expect(reader.get<{ n: number }>('SELECT count(*) AS n FROM documents')!.n).toBeGreaterThan(0);
+      expect(() => reader.run("INSERT INTO documents VALUES ('x', 'y', '{}')")).toThrow();
+    } finally {
+      reader.close();
+    }
   });
 });

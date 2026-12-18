@@ -241,12 +241,17 @@ Throughline 1.0 ships as one self-contained executable per platform (Proposed AD
 - **`doctor`** names Bun and the executable instead of Python.
 - **Legacy host key** (`host-key`, 0.52–0.54) and stopping hosts from before sign-in codes by that key: dropped (the
   spec's "handling of older running hosts"). A host that refuses the current key is still stopped by its pid.
+- **Keyboard shortcuts**: dropped, the owner's decision during the 1.0 test. The Python page's single-letter keys (`c`,
+  `/`, `[`, `]`, `r`, `s`, `n`, `d`, `?`) and double Shift for search acted whenever focus was outside a text box, so a
+  stray letter opened a panel or moved the lesson on. Kept: Ctrl/Cmd+K (search), Escape, and the keys that scroll the
+  lesson. Help lost its keyboard list; the browser specs that pressed these keys click the controls instead
+  (`tests/browser/adaptations.ts`).
 - **Logs**: `host.log` is written by the host's own small rotating writer (2 MiB × 3), not Python's logging handler;
   what a crash prints before it goes to `host-output.log`, as before.
 
 ## Local navigation
 
-In the local app, select the course title at the top left to search courses, open All courses or start a new course. The title uses the same text size as Studio, Learn and Review. The course route stays on the left in Learn. The right rail uses 20px icons in 44px buttons. Questions, Source, Notes and Search (Ctrl/Cmd+K or two presses of Shift) sit at the top of the rail in a course, while Help and Settings stay in the window's top-right corner, level with the top bar, in both courses and the library. The library list has no All courses label in the bar (its heading names it); New course and a course that failed to open keep it as the way back. The Settings gear shows an accent dot when an update is available, a progress ring while installing, a warning badge on failure, and a plain gear otherwise. A marked gear opens About directly. Throughline Online keeps its own grouped sidebar outside the course (ADR 0017).
+In the local app, select the course title at the top left to search courses, open All courses or start a new course. The title uses the same text size as Studio, Learn and Review. The course route stays on the left in Learn. The right rail uses 20px icons in 44px buttons. Questions, Source, Notes and Search (Ctrl/Cmd+K) sit at the top of the rail in a course, while Help and Settings stay in the window's top-right corner, level with the top bar, in both courses and the library. The library list has no All courses label in the bar (its heading names it); New course and a course that failed to open keep it as the way back. The Settings gear shows an accent dot when an update is available, a progress ring while installing, a warning badge on failure, and a plain gear otherwise. A marked gear opens About directly. Throughline Online keeps its own grouped sidebar outside the course (ADR 0017).
 
 ## Browser tests
 

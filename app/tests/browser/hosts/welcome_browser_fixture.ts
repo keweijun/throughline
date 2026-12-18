@@ -6,7 +6,6 @@ import { CodexAgent } from '../../../core/studio/codex-agent';
 import { CodexStatus, result } from '../../../local/checks';
 import { Launcher } from '../../../local/launcher';
 import { localStudio } from '../../../local/seams';
-import { TeacherSettings } from '../../../local/settings';
 import { fakeModel, reply, scratch, serve } from '../host';
 
 const root = scratch();
@@ -21,7 +20,7 @@ const fakeStudio = join(import.meta.dir, '../../fake-studio.ts');
 serve({
   library,
   models: fakeModel((_prompt, turn) => reply(turn, 'Lesson.')),
-  settings: new TeacherSettings(join(root, 'config', 'settings.json')),
+  settings: join(root, 'config', 'settings.json'),
   launcher: new Launcher({ path: entry, kind: 'linux', desktop: join(root, 'Desktop'), start: () => {}, output: () => null }),
   checks: new CodexStatus(
     async () => [result('codex', true, 'codex-cli 1.0 (/bin/codex)')],

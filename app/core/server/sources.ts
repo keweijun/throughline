@@ -8,6 +8,7 @@
 //   GET /api/courses/:c/figures/:id[?format=image]                 a figure's caption and page, or its crop as PNG
 //   GET /api/courses/:c/search/sources?q=                          source.search (top 50)
 //   GET /api/courses/:c/sources                                    which sections use each source, and where
+//   GET /api/courses/:c/chapters/:id/coverage                      source coverage counts for one chapter
 
 import { closeSync, openSync, readSync, statSync } from 'node:fs';
 import { extname } from 'node:path';
@@ -137,6 +138,25 @@ export function sourceUses(r: Records, plan: Plan): { sources: Record<string, { 
   return { sources: out };
 }
 
+/** Source coverage counts for one chapter, as ChapterPage.svelte computed them from the whole state. */
+export function chapterCoverage(plan: Plan, chapterId: string): { linked: number; verified: number; deferred: number; review: number } {
+  const chapter = plan.chapters.find((c) => c.id === chapterId);
+  const ids = new Set((chapter?.concept_ids as string[] | undefined) ?? []);
+  const entries = plan.coverage.filter((e) => ((e.concept_ids as string[] | undefined) ?? []).some((id) => ids.has(id)));
+  const links = new Set(
+    plan.concepts
+      .filter((c) => ids.has(c.id as string))
+      .flatMap((c) => ((c.links as Doc[] | undefined) ?? []).map((r) => `${r.source_id}/${r.revision}/${r.unit_id}`)),
+  );
+  const mapped = entries.filter((e) => e.disposition === 'mapped');
+  return {
+    linked: new Set([...links, ...mapped.map((e) => `${e.source_id}/${e.revision}/${e.unit_id}`)]).size,
+    verified: mapped.filter((e) => e.verification === 'verified').length,
+    deferred: entries.filter((e) => e.disposition === 'deferred').length,
+    review: entries.filter((e) => e.disposition === 'needs_review').length,
+  };
+}
+
 /** Adds the reader's routes. The server's course middleware has set `open` to the course a request names. */
 export function sourceRoutes<E extends { Variables: { open: Open } }>(app: Hono<E>): void {
   app.get('/api/courses/:course/sources/:source/:revision/:unit', async (c) => {
@@ -187,6 +207,11 @@ export function sourceRoutes<E extends { Variables: { open: Open } }>(app: Hono<
   // being read uses it. That needs the coverage ledger and the sections' links, which are bodies, not part of the live
   // copy; the page asks for this index again when the plan or the sources change.
   app.get('/api/courses/:course/sources', (c) => c.json(c.get('open').course.read((r: Records, plan: Plan) => sourceUses(r, plan))));
+
+  // Source coverage counts for a chapter page (coverage and section links are bodies, not in the live copy).
+  app.get('/api/courses/:course/chapters/:id/coverage', (c) =>
+    c.json(c.get('open').course.read((_r: Records, plan: Plan) => chapterCoverage(plan, c.req.param('id')!))),
+  );
 
   // Search covers the course in the browser, from the live copy; source text is not part of it, so it is searched here.
   app.get('/api/courses/:course/search/sources', async (c) => c.json(await executeOn(c.get('open').course, { op: 'source.search', query: c.req.query('q') ?? '' })));

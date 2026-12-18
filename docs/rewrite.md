@@ -731,7 +731,7 @@ Cutting over to Throughline 1.0 merges `rewrite` into `main` as it stands (`app/
 
 ### 1. Pre-flight on `rewrite`
 
-1. Confirm every open `rewrite` PR that belongs in 1.0 is merged, and that the latest `rewrite` CI run is green across `bun`, `build-artefacts`, `install-walkthrough` (Linux, macOS arm64, macOS Intel, Windows, including Checks 5 and 6), `python`, `web`, and `browser`.
+1. Confirm every open `rewrite` PR that belongs in 1.0 is merged, and that the latest `rewrite` CI run is green across `bun`, `build-artefacts`, `install-walkthrough` (Linux, macOS arm64, macOS Intel, Windows, including Checks 5, 6 and 7), `python`, `web`, and `browser`.
 2. Review and edit the `## 1.0.0` entry in `CHANGELOG.md` and `docs/adr/0032-single-file-install-and-update.md` (accepting ADR 0032 is the owner's choice).
 3. Check whether `main` received any commits since `rewrite` branched (`git log origin/rewrite..origin/main --oneline`); port any needed fixes before proceeding.
 
@@ -781,7 +781,7 @@ Run both checks in a throwaway environment (`HOME`, `XDG_CONFIG_HOME`, `XDG_DATA
    ```
    Start `"$scratch/bin/throughline" open --no-browser --port 8791` in that same isolated environment and check `GET /api/about` returns `1.0.0` and `GET /api/update?fresh=1` returns `{"version":"1.0.0","latest":"1.0.0","available":false}`, then run `"$scratch/bin/throughline" stop`.
 
-2. **Update from 0.76.1**: in a second throwaway `HOME`/`XDG_*` (or clean VM), install `v0.76.1` with `uv tool install "throughline[pdf] @ git+https://github.com/keweijun/throughline@v0.76.1"`, copy a disposable format-7 course into its library, and start `throughline open <course> --no-browser --port 8792`. Confirm `GET /api/update?fresh=1` returns `{"version":"0.76.1","latest":"1.0.0","available":true}`, then run the steps in `README.md` ("For Codex: updating Throughline") or click **Settings → About → Update** (with Codex available). Confirm `1.0.0` answers on port `8792`, the course converted to format 1000 with `backups/course-format-7.sqlite3` intact, and `throughline --version` in a fresh shell prints `1.0.0`.
+2. **Update from 0.76.1**: in a second throwaway `HOME`/`XDG_*` (or clean VM), install `v0.76.1` with `uv tool install "throughline[pdf] @ git+https://github.com/keweijun/throughline@v0.76.1"`, copy a disposable format-7 course into its library, and start `throughline open <course> --no-browser --port 8792`. Confirm `GET /api/update?fresh=1` returns `{"version":"0.76.1","latest":"1.0.0","available":true}`, then run either the steps in `README.md` ("For Codex: updating Throughline") / **Settings → About → Update** (with Codex available), or 0.76.1's installed `$throughline` skill steps (`throughline stop`, `uv tool install --reinstall-package throughline "throughline[pdf] @ git+https://github.com/keweijun/throughline@stable"`, `throughline setup`, which redirects through `throughline.redirect` to the single-file installer). Confirm `1.0.0` answers, no Python `throughline` command remains on PATH, the course converted to format 1000 with `backups/course-format-7.sqlite3` intact, and `throughline --version` in a fresh shell prints `1.0.0`.
 
 ### 5. If the `Release` job fails halfway
 

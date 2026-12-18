@@ -191,13 +191,14 @@ jobs:
           path: app/dist/update-targets/windows-x64
           retention-days: 1
 
-  # Walks the real install, setup, command, and self-update path on Linux, macOS (arm64 + Intel), and Windows
-  # against the built executables served from a local HTTP server, with no Bun, Node, or Python on the installer PATH.
+  # Walks the real install, setup, command, self-update, and 0.76.1 upgrade/update paths (checks 1-7) on Linux,
+  # macOS (arm64 + Intel), and Windows against the built executables served from a local HTTP server, with no Bun,
+  # Node, or Python on the installer PATH.
   install-walkthrough:
     name: Install walkthrough (${{ matrix.os }})
     needs: [build-artefacts]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -229,6 +230,8 @@ jobs:
         run: python app/scripts/install-walkthrough.py --allow-real-home --phase core --binaries app/dist/bin --update-from app/dist/update/from --update-to app/dist/update/to
       - name: Run upgrade from Python Throughline walkthrough
         run: python app/scripts/install-walkthrough.py --allow-real-home --phase upgrade --binaries app/dist/bin --update-from app/dist/update/from
+      - name: Run 0.76.1 SKILL.md update walkthrough
+        run: python app/scripts/install-walkthrough.py --allow-real-home --phase skill-update --binaries app/dist/bin --update-from app/dist/update/from
 
   version:
     name: Version and changelog

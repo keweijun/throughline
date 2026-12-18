@@ -42,18 +42,28 @@ $TargetExe = Join-Path $Bin 'throughline.exe'
 # 1. Stop a running Throughline before replacing the binary or removing an older Python install.
 $OldUvExe = Join-Path $env:USERPROFILE '.local\bin\throughline.exe'
 $StoppedHost = $false
-if (Test-Path $TargetExe) {
-    & $TargetExe stop *> $null
-    $StoppedHost = $true
-} elseif (Get-Command throughline -ErrorAction SilentlyContinue) {
-    throughline stop *> $null
-    $StoppedHost = $true
-} elseif (Test-Path $OldUvExe) {
-    & $OldUvExe stop *> $null
-    $StoppedHost = $true
-} elseif (Get-Command guided-learning -ErrorAction SilentlyContinue) {
-    guided-learning stop *> $null
-    $StoppedHost = $true
+$PrevInstalling = $env:THROUGHLINE_INSTALLING
+$env:THROUGHLINE_INSTALLING = '1'
+try {
+    if (Test-Path $TargetExe) {
+        & $TargetExe stop *> $null
+        $StoppedHost = $true
+    } elseif (Get-Command throughline -ErrorAction SilentlyContinue) {
+        throughline stop *> $null
+        $StoppedHost = $true
+    } elseif (Test-Path $OldUvExe) {
+        & $OldUvExe stop *> $null
+        $StoppedHost = $true
+    } elseif (Get-Command guided-learning -ErrorAction SilentlyContinue) {
+        guided-learning stop *> $null
+        $StoppedHost = $true
+    }
+} finally {
+    if ($null -eq $PrevInstalling) {
+        Remove-Item Env:THROUGHLINE_INSTALLING -ErrorAction SilentlyContinue
+    } else {
+        $env:THROUGHLINE_INSTALLING = $PrevInstalling
+    }
 }
 if ($StoppedHost) {
     $LibraryRoot = if ($env:THROUGHLINE_HOME) {
@@ -214,6 +224,7 @@ $OtherSessionParts = @($SessionParts | Where-Object { -not $_.TrimEnd('\').Equal
 $env:Path = (@($Bin) + $OtherSessionParts) -join ';'
 
 # 7. Run setup.
+Remove-Item Env:THROUGHLINE_INSTALLING -ErrorAction SilentlyContinue
 $SetupArgs = @('setup')
 if ($Language -eq 'zh-CN') { $SetupArgs += '--language', 'zh-CN' }
 if ($NoOpen) { $SetupArgs += '--no-open' }

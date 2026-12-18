@@ -153,16 +153,16 @@ class MacLauncher(unittest.TestCase):
 
 
 class Commands(unittest.TestCase):
-    def test_the_commands_are_installed_with_the_old_name_for_older_updaters(self):
+    def test_the_commands_redirect_to_the_single_file_installer(self):
         try:
             import tomllib
         except ImportError:
             self.skipTest('tomllib needs Python 3.11')
         root = Path(__file__).resolve().parent.parent
         scripts = tomllib.loads((root / 'pyproject.toml').read_text(encoding='utf-8'))['project']['scripts']
-        self.assertEqual(scripts['throughline'], 'throughline.__main__:throughline')
-        self.assertEqual(scripts['guided-learning'], 'throughline.__main__:main', 'the name before 0.66, which older updaters run')
-        self.assertEqual(scripts['throughline-web'], 'throughline.web:main')
+        self.assertEqual(scripts['throughline'], 'throughline.redirect:main')
+        self.assertEqual(scripts['guided-learning'], 'throughline.redirect:main')
+        self.assertNotIn('throughline-web', scripts)
 
     def test_throughline_alone_opens_the_app_and_otherwise_runs_the_command(self):
         from throughline import __main__ as entry

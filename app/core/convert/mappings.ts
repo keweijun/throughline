@@ -629,8 +629,16 @@ const BRANCH: FieldSpec[] = [
   text('status'),
   real('created_at'),
   external('replies'),
+  // What the Questions panel shows of a thread without its bodies (lane A).
+  json('anchor'),
+  json('decision'),
+  text('choice'),
+  text('supplement_turn_id'),
+  bool('returned'),
+  bool('from_sender'),
+  json('images'),
 ];
-const REPLY: FieldSpec[] = [text('id'), text('question'), text('selection'), text('turn_id'), real('created_at')];
+const REPLY: FieldSpec[] = [text('id'), text('question'), text('selection'), text('turn_id'), real('created_at'), json('images')];
 
 const webBranches: Mapping = {
   namespaces: ['web_branches'],

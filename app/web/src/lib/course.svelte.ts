@@ -98,7 +98,9 @@ export type Handoff = {
   result?: { kind: 'session' | 'sheet' | 'exercises'; id?: string; title?: string; concept_id?: string; task_ids?: string[]; at: number } | null;
 };
 export type CourseChange = { id: string; section_id: string | null; request: string; status: string; created_at: number | null; updated_at: number | null };
-type SectionBody = { section_id: string; turns: Record<string, string>; refs?: Record<string, Ref[]>; checks: Record<string, CheckQuestion>; overview: Overview };
+type SectionBody = { section_id: string; turns: Record<string, string>; refs?: Record<string, Ref[]>; checks: Record<string, CheckQuestion>; overview: Overview; tasks?: unknown[]; questions?: unknown[]; key_points?: unknown };
+/** Lane A's views take a section's learning bodies (exercises, side questions, key points) as it opens (lib/learning). */
+export const sectionHooks: { body: ((id: string, body: SectionBody) => void)[]; clear: (() => void)[] } = { body: [], clear: [] };
 type TurnBody = { id: string; text: string; source_refs?: Ref[]; unstored: { attempt: number; sequence: number; text: string }[] };
 
 const now = () => Date.now() / 1000;
@@ -244,6 +246,7 @@ class Course {
     this.#loadingTurns.clear();
     this.#held.clear();
     this.#chapterToggles = { at: null, open: {} };
+    for (const hook of sectionHooks.clear) hook();
     reader.panelOpen = false;
     reader.source = null;
     reader.sourcePage = null;
@@ -895,12 +898,19 @@ class Course {
   // ---- bodies ----
 
   /** Loads a section's bodies: its lesson texts, checks and overview. */
+  /** Loads a section's bodies again, after a change they reflect (an exercise answered, a question asked). */
+  reloadSection(id: string): Promise<void> {
+    const loading = this.#loadingSections.get(id);
+    return (loading ?? Promise.resolve()).then(() => this.openSection(id));
+  }
+
   openSection(id: string): Promise<void> {
     const loading = this.#loadingSections.get(id);
     if (loading) return loading;
     const done = Promise.all([request<SectionBody>('GET', this.#api(`/sections/${encodeURIComponent(id)}`)), afterPaint()])
       .then(([body]) => {
         this.overviews.set(id, body.overview);
+        for (const hook of sectionHooks.body) hook(id, body);
         for (const [turnId, refs] of Object.entries(body.refs ?? {})) this.refs.set(turnId, refs);
         for (const [key, check] of Object.entries(body.checks)) this.checks.set(key, check);
         for (const [turnId, text] of Object.entries(body.turns)) {

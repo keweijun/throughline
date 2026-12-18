@@ -313,6 +313,12 @@ export const REWRITES: SpecRewrite[] = [
     find: "  const opens = [() => page.getByRole('button', { name: 'Settings' }).click(), () => page.keyboard.press('?')];",
     replace: "  const opens = [() => page.getByRole('button', { name: 'Settings' }).click()];",
   },
+  {
+    spec: 'reopen.spec.ts',
+    reason: 'Single-letter shortcuts were dropped; click the next section in the route instead.',
+    find: "  await page.keyboard.press(']');",
+    replace: "  await page.locator('#route .entry[data-section-id]:not([aria-current=\"page\"])').first().click();",
+  },
 ];
 
 /** Applies every rewrite and skip registered for `spec` to its source text, throwing if any target no longer matches. */

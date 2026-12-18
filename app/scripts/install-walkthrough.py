@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cross-platform end-to-end walkthrough of the Throughline 1.0 install, setup, command, and self-update path.
 
-Runs the real platform installers (`sh app/install/install.sh`, `powershell -File app/install/install.ps1`)
+Runs the real platform installers (`sh install.sh`, `powershell -File install.ps1`)
 against a local HTTP server serving the built single-file executables, with Bun, Node, and Python stripped
 from the PATH the installer and Throughline see.
 
@@ -373,13 +373,13 @@ def run_installer(
             "powershell",
             "-NoProfile",
             "-File",
-            str(REPO / "app" / "install" / "install.ps1"),
+            str(REPO / "install.ps1"),
             "-NoOpen",
         ]
         if no_launcher:
             cmd.append("-NoLauncher")
     else:
-        cmd = ["sh", str(REPO / "app" / "install" / "install.sh"), "--no-open"]
+        cmd = ["sh", str(REPO / "install.sh"), "--no-open"]
         if no_launcher:
             cmd.append("--no-launcher")
     return run_cmd(cmd, env=env, timeout=180.0)

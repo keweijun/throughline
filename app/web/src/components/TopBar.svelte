@@ -7,6 +7,7 @@
   import { live } from '../lib/live.svelte';
   import { studio } from '../lib/studio.svelte';
   import { showStudio, studioShown } from '../lib/places.svelte';
+  import { host } from '../lib/host.svelte';
 
   // Today's top bar: the course switcher, the course's places (Studio and Learn; Review comes with its lane), the
   // connection notice and what Codex is doing in Studio.
@@ -15,7 +16,7 @@
   // start Codex. Events keep it current from then on.
   let activityAsked = false;
   $effect(() => {
-    if (studying && !activityAsked) {
+    if (studying && !activityAsked && host.offer.studio !== false) {
       activityAsked = true;
       void studio.loadActivity();
     }
@@ -29,8 +30,9 @@
 
 <header class="topbar" class:studying>
   <div class="start">
+    {#if host.slots.barStart}<host.slots.barStart />{/if}
     {#if studying}
-      <CourseSwitcher />
+      {#if host.offer.library}<CourseSwitcher />{/if}
     {/if}
     {#if studying && place === 'study'}
       <button
@@ -47,7 +49,8 @@
 
   {#if studying}
     <!-- The places of one course, centred in the bar; the one you are in is always marked, so the way back is always the same. -->
-    <div class="places" class:learn={place === 'study'} role="group" aria-label={t("This course")}>
+    <div class="places" class:learn={place === 'study' && host.offer.studio !== false} role="group" aria-label={t("This course")}>
+      {#if host.offer.studio !== false}
       <button
         id="open-course"
         class="place" aria-label={t("Studio")}
@@ -57,6 +60,7 @@
       >
         <span class="narrow-only"><Icon icon={Sparkles} size={16} /></span><span class="wide-only">{t("Studio")}</span>{#if suggested}<span class="dot" aria-label={t("A preference to confirm")}></span>{/if}
       </button>
+      {/if}
       <button id="open-study" class="place" aria-label={t("Learn")} aria-current={place === 'study' ? 'page' : undefined} onclick={() => app.showLearn()}>
         <span class="narrow-only"><Icon icon={BookOpen} size={16} /></span><span class="wide-only">{t("Learn")}</span>
       </button>
@@ -64,12 +68,13 @@
   {/if}
 
   <div class="actions">
+    {#if host.slots.barEnd}<host.slots.barEnd />{/if}
     {#if live.connection !== 'live'}
       <span class="chip chip-caution" role="status">
         {live.connection === 'connecting' ? t("Connecting…") : t("Reconnecting · your work is saved")}
       </span>
     {/if}
-    {#if studying && !studioShown() && (studio.waiting.length || studio.working.length)}
+    {#if studying && host.offer.studio !== false && !studioShown() && (studio.waiting.length || studio.working.length)}
       <!-- What Codex is doing in Studio, on every page; the question itself stays in Studio's transcript. -->
       <button
         aria-label={studio.waiting.length ? t("Studio needs you") : t("Studio working…")}

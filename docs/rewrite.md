@@ -285,6 +285,26 @@ Every ported prompt path is compared with the Python app's on the fixture course
 reached (`Seams.models`, returning a `ModelAccess`), what the page offers (`Offers`). `local/seams.ts` answers them for
 one learner's machine; a host with many accounts supplies its own and builds its server from `CourseServer`.
 
+**A host with many accounts** builds on the same server and page:
+
+- *Server.* It mounts `CourseServer.app` behind its own guard (sign-in, its own routes). `GET /api/session?course=key`
+  answers with the offer for that course; `offer.learn` false makes every action answer 409 `read_only`. `Seams.models`
+  is asked once per open course, so a host charges the model to the course's owner. `ModelChoice.channel` is the
+  turn's channel. `busy()` says whether any open course has a turn running (a restart waits for it), and
+  `closeIdle(ms)` closes courses no page or request has used for `ms`.
+- *Page.* Build it with the site's path prefix (`VITE_BASE=/prefix/ bun run build:web`), or with `VITE_BASE=./` and a
+  `<base href="/prefix/">` the server writes into each page, so one build serves a site under a path and another at
+  its root. Every request goes through `site()` (`web/src/lib/base.ts`). A host mounts `App` with `course` (the key to open) and sets `host`
+  (`web/src/lib/host.svelte.ts`) first: `offer` arrives with the session (`learn` false hides every control that
+  changes the course and opens no context menu; `library` false hides the course switcher; `studio` false hides
+  Studio's place, hand-offs and introduction), `name` replaces the product's name in the sidebar's brand, `keepsLanguage` keeps the person's interface language across courses, `startAt` chooses where the page opens (a
+  section, a chapter or Studio, given the route and the learner's latest lesson), `slots` are its own components mounted in the rail,
+  the course bar, above the sheet and in place of a failed turn's error, `events.screen` hears each place shown, and
+  `openCourse` replaces switching by address. `App`'s `sidebar` false leaves the app sidebar to a host that draws it beside
+  its own pages and the course alike. Locally nothing is set and the page is as before. A lane adding a
+  writing control hides it when `host.offer.learn` is false. Background work a lane starts on its own (not after a learner's action) should
+  wait while only readers have the course open, as the Python host's hold did: a host opens a learner's course to read it.
+
 ## Sources and the reader (lane B)
 
 **Operations** follow "Operations and the command" above; the server runs them with `executeOn(course, request)`.

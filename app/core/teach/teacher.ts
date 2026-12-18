@@ -364,7 +364,7 @@ export class Teacher {
         const handler = this.channels.get(turn.channel as string);
         const prompt = handler ? handler.prompt(full) : this.course.read((r) => buildPrompt(r, full));
         const images = await this.images(full);
-        const runner = this.models.runner({ small: ops.SMALL_MODEL.includes(turn.channel as string) });
+        const runner = this.models.runner({ small: ops.SMALL_MODEL.includes(turn.channel as string), channel: turn.channel as string });
         await runner.run(prompt, { cwd: this.course.folder, emit, signal: controller.signal, ...(images.length ? { images } : {}) });
         if (!controller.signal.aborted) fail('Model ended without a completed reply');
       } catch (error) {

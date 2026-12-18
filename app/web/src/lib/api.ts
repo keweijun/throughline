@@ -1,6 +1,7 @@
 // Today's request helper (web/src/lib/api.ts) for the calls Studio makes, over the new server's error shape
 // ({error: {code, message}}). Course scope is named in the URL (`?course=` or `/api/courses/<key>/…`), not a header.
 import { live } from './live.svelte';
+import { site } from './base';
 
 export class ApiError extends Error {
   constructor(message: string, readonly code?: string, readonly status?: number) {
@@ -14,7 +15,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     const file = body instanceof Blob;
     const headers: Record<string, string> = {};
     if (body !== undefined) headers['Content-Type'] = file ? body.type : 'application/json';
-    response = await fetch(path, { method, headers, body: body === undefined ? undefined : file ? body : JSON.stringify(body) });
+    response = await fetch(site(path), { method, headers, body: body === undefined ? undefined : file ? body : JSON.stringify(body) });
   } catch {
     throw new ApiError('The learning host is not reachable. Check that it is still running in your terminal.');
   }

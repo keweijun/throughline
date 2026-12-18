@@ -38,7 +38,11 @@ class Host {
   startAt: ((course: { route: string[]; chapters: string[]; titles: Record<string, string>; latestLesson: string | null }) => { section?: string; chapter?: string; studio?: boolean } | null) | null = null;
   slots = $state.raw<Slots>({});
   events: { screen?: (place: string) => void; track?: (name: string, detail: Record<string, unknown>) => void } = {};
-  studio = { hosted: false };
+  /** How the host runs Studio. `text` shows a chat's text the host's way: what the learner sent (`said`, without
+   * transport markers the host adds), the agent's message (`agent`, with its item id) and a turn's error (`error`).
+   * A hosted Studio's message waiting for a free agent is an agent message whose id starts `line-`: no "Working…"
+   * under it. */
+  studio: { hosted: boolean; text?: (kind: 'said' | 'agent' | 'error', text: string, id?: string) => string } = { hosted: false };
   reword: ((key: string, language: string) => string | undefined) | null = null;
   openCourse: ((key: string) => void) | null = null;
 }

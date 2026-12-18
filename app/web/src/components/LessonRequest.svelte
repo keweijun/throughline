@@ -6,6 +6,7 @@
   import { t } from '../lib/i18n.svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { course as app, type LessonKind } from '../lib/course.svelte';
+  import { learning } from '../lib/learning.svelte';
   import Composer from './Composer.svelte';
 
   // `open`: the section's lesson has steps left, so Continue is the way on and this only offers to start it over.
@@ -28,6 +29,13 @@
     chosen = 'pass'; // each section starts from another pass
   });
   const kind = $derived<LessonKind | undefined>(open ? 'new' : hasLesson ? chosen : undefined);
+  // New lesson… in the section's menu (ADR 0031) opens the box on a New lesson.
+  $effect(() => {
+    if (learning.lessonRequest !== conceptId || !hasLesson) return;
+    learning.lessonRequest = null;
+    chosen = 'new';
+    chooseFocus();
+  });
 
   function chooseFocus() {
     focusing = true;

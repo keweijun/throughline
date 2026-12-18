@@ -1,6 +1,6 @@
 <script lang="ts">
   import CourseSwitcher from './CourseSwitcher.svelte';
-  import { ArrowUp, BookOpen, Menu, RotateCcw, Search, Sparkles } from 'lucide';
+  import { ArrowUp, BookOpen, CircleHelp, Menu, RotateCcw, Settings, Sparkles } from 'lucide';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
@@ -9,6 +9,7 @@
   import { reviewShown, showLearn, showReview, showStudio, studioShown } from '../lib/places.svelte';
   import { host } from '../lib/host.svelte';
 
+  let { local }: { local: boolean } = $props();
   const studying = $derived(live.loaded && !app.libraryOpen);
   // Whether Codex is already busy in this course's Studio, say in a chat left running before a reload; asking does not
   // start Codex. Events keep it current from then on.
@@ -29,8 +30,14 @@
 <header class="topbar" class:studying>
   <div class="start">
     {#if host.slots.barStart}<host.slots.barStart />{/if}
-    {#if studying}
-      {#if host.offer.library}<CourseSwitcher />{/if}
+    {#if studying && host.offer.library}
+      <CourseSwitcher />
+    {:else if local && !app.signedOut && (app.libraryOpen || app.openError)}
+      <button id="open-courses" class="btn btn-quiet library" aria-label={t('All courses')}
+        aria-current={app.libraryOpen && app.libraryView === 'list' ? 'page' : undefined}
+        onclick={() => app.showLibrary()}>
+        <Icon icon={BookOpen} />{t('All courses')}
+      </button>
     {/if}
     {#if studying && place === 'study'}
       <button
@@ -128,16 +135,15 @@
         <span class="wide-only update-label">{t("Update available")}</span>
       </button>
     {/if}
-    {#if studying}
-      <button
-        id="open-search"
-        class="btn btn-quiet btn-round"
-        aria-label={t('Search this course')}
-        aria-keyshortcuts="Control+k Meta+k"
-        title={t('Search this course (Shift Shift)')}
-        onclick={() => (app.searchOpen = true)}
-      >
-        <Icon icon={Search} />
+    {#if local && !app.signedOut}
+      <button id="open-help" class="btn btn-quiet btn-round" aria-label={t('Help')}
+        title={t('Help and keyboard shortcuts (?)')} onclick={() => (app.helpOpen = true)}>
+        <Icon icon={CircleHelp} />
+      </button>
+      <button id="open-settings" class="btn btn-quiet btn-round" aria-label={t('Settings')}
+        title={t('Settings: teacher, appearance and about')} onclick={() => (app.settingsOpen = true)}>
+        <Icon icon={Settings} />
+        {#if !studying && app.update?.available}<span class="dot" title={t('Update available')}></span>{/if}
       </button>
     {/if}
   </div>
@@ -209,14 +215,14 @@
     justify-content: center;
     align-items: center;
     gap: 0.45rem;
-    min-height: 2.4rem;
+    min-height: var(--tool-size);
     padding: 0.35rem 0.65rem;
     border: 0;
     border-radius: var(--radius);
     background: transparent;
-    color: var(--pencil);
-    font-size: var(--step-0);
-    font-weight: 550;
+    color: var(--ink-soft);
+    font-size: 1.1rem;
+    font-weight: 600;
     cursor: pointer;
   }
 
@@ -248,8 +254,18 @@
     gap: 0.25rem;
   }
 
-  #open-search {
+  .library, .actions .btn-quiet {
     color: var(--ink-soft);
+  }
+
+  #open-settings {
+    position: relative;
+  }
+
+  #open-settings .dot {
+    position: absolute;
+    inset: .2rem .2rem auto auto;
+    margin: 0;
   }
 
   /* In a course the bar also carries the places in its middle; below a wide window the notice keeps only its dot, so it

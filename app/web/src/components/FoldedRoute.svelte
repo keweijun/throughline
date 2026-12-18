@@ -181,8 +181,8 @@
     z-index: -1;
     top: 0;
     bottom: 0;
-    left: calc(50% - 0.925rem);
-    width: 1.85rem;
+    left: calc(50% - 1.0625rem);
+    width: 2.125rem;
     border-radius: var(--radius-pill);
     background: var(--route-tray);
     animation: capsule-fill var(--settle) var(--ease-out);
@@ -190,6 +190,12 @@
 
   .chapter + .chapter:has(> .tray)::after {
     top: 0.5rem;
+  }
+
+  .route-badge {
+    width: 1.625rem;
+    height: 1.625rem;
+    font-size: var(--step--2);
   }
 
   .chapter:has(> .tray) > .route-badge {
@@ -239,8 +245,18 @@
     z-index: 1;
     display: grid;
     place-items: center;
-    width: 1.75rem;
-    height: 1.35rem;
+    width: 2rem;
+    height: 1.625rem;
+  }
+
+  .route-dot {
+    width: 0.7rem;
+    height: 0.7rem;
+  }
+
+  .route-dot.current {
+    width: 0.875rem;
+    height: 0.875rem;
   }
 
   .more {

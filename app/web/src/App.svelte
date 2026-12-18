@@ -35,8 +35,8 @@
   import { host } from './lib/host.svelte';
 
   // A host names the course it opens (`course`); locally the address or library does.
-  // `sidebar` false when the host draws the app sidebar itself, beside its own pages and the course alike.
-  let { course: key, sidebar: withSidebar = true }: { course?: string; sidebar?: boolean } = $props();
+  // Local uses the course switcher. A host can request a sidebar here or mount its own outside the course.
+  let { course: key, sidebar: withSidebar = false }: { course?: string; sidebar?: boolean } = $props();
 
   // A course action in the library asks this course's Studio: fill it in once the course has loaded.
   async function handOver() {
@@ -366,10 +366,10 @@
 
 <svelte:window onkeydown={onKey} onkeyup={onKeyUp} onpointerdown={() => (shiftAlone = false)} />
 
-<div class="shell">
+<div class="shell" class:withSidebar>
 {#if withSidebar}<AppSidebar bind:this={sidebar} bind:expanded />{/if}
-<div class="main-col" style:--topbar={studyingNow ? undefined : '0px'} style:--panel="{reader.panelWidth}px">
-<TopBar />
+<div class="main-col" style:--panel="{reader.panelWidth}px">
+<TopBar local={host.offer.library && !withSidebar} />
 
 <!-- The stage scrolls on its own. -->
 <div class="workspace">
@@ -464,7 +464,7 @@
     scroll-padding-top: 1rem;
   }
 
-  /* The route stays against the app rail as the reading sheet centres in the remaining space. */
+  /* The route stays at the left edge as the reading sheet centres in the remaining space. */
   .layout {
     display: grid;
     grid-template-columns: var(--rail) minmax(0, 1fr);
@@ -489,6 +489,10 @@
   main {
     min-width: 0;
     padding: 2.5rem clamp(1rem, 4vw, 3.5rem) 6rem;
+  }
+
+  .layout:not(.own-width) {
+    --measure: 45rem;
   }
 
   .layout:not(.own-width) main {
@@ -538,7 +542,7 @@
   }
 
   @media (max-width: 56rem) {
-    .shell {
+    .shell.withSidebar {
       padding-left: var(--sidebar);
     }
 

@@ -1,6 +1,6 @@
 import type { Library } from './types';
 
-/** The rail and course bar offer the same courses, including an archived course only while it is open. */
+/** The course switcher includes an archived course only while it is open. */
 export function courseList(library: Library | null, filter: string) {
   const query = filter.trim().toLocaleLowerCase();
   return (library?.courses ?? []).filter(c =>

@@ -127,7 +127,7 @@ _Avoid_: Skipped section (retired: passed-over sections are no longer marked), e
 **Course library**: The learner's Throughline folder holding every course workspace; and the app view that lists courses for opening, with Studio at its top. From the list a course is only renamed, archived or deleted (ADR 0022); changes to what it teaches happen in Studio or a Codex chat.
 _Avoid_: Course manager, a second store of progress, Studio (where courses are changed).
 
-**Archived course**: A course left out of the library's list and the sidebar's courses, shown under Archived courses, where it can still be opened. Archiving is recorded in the library's own folder and changes nothing in the course (ADR 0022).
+**Archived course**: A course left out of the library's list and the course switcher, shown under Archived courses, where it can still be opened. Archiving is recorded in the library's own folder and changes nothing in the course (ADR 0022).
 _Avoid_: Finished, completed, closed, hidden forever.
 
 **Course trash**: The library's `.throughline/trash/` folder, where a deleted course waits whole, with its progress, notes and questions, until it is restored. The app never empties it (ADR 0022).

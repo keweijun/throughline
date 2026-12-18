@@ -8,7 +8,7 @@
   import { course as app } from '../lib/course.svelte';
   import { live } from '../lib/live.svelte';
   import { drafts } from '../lib/drafts.svelte';
-  import { showStudio } from '../lib/places.svelte';
+  import { showStudio, startCourse } from '../lib/places.svelte';
   import type { CodexCheck, CodexChecks, DeletedCourse, LibraryCourse } from '../lib/types';
   import CodexLink from './CodexLink.svelte';
   import Studio from './Studio.svelte';
@@ -36,8 +36,9 @@
     clearTimeout(poll);
     try {
       const view = again ? await api.post<CodexChecks>('/api/checks') : await api.get<CodexChecks>('/api/checks');
-      checks = view.checks;
-      checking = view.checking;
+      // A standalone course preview can serve a library without the installed host's Codex checks.
+      checks = view.checks ?? [];
+      checking = view.checking ?? false;
     } catch {
       checks = [];
       checking = false;
@@ -88,15 +89,6 @@
   // A new course's chat before anything is said in it: the page is Studio's question, writing box and ways to begin
   // (ADR 0027), over a contour map, with no heading or frame of its own.
   const starting = $derived(making && studio.starting);
-
-  /** New course: the library's Studio, a new chat with the request typed in (if any) and the caret after it. */
-  function ask(prompt = '') {
-    app.libraryView = 'new';
-    studio.newThread();
-    // A new course starts clean, or with the request it was asked for.
-    drafts.set('studio:library:new', prompt);
-    studio.focusRequest++;
-  }
 
   // A new course still being made, so leaving the chat never loses it: asked without starting Codex.
   let unfinished = $state<{ running: string[]; waiting: unknown[] } | null>(null);
@@ -350,7 +342,6 @@
   <header>
     {#if making}
       <div>
-        <!-- The way back to the list is All courses in the sidebar. -->
         <h1 id="library-title" class:visually-hidden={starting}>{t('New course')}</h1>
       </div>
       {#if library?.root && !starting}
@@ -369,7 +360,7 @@
           <button class="btn btn-quiet btn-small" onclick={() => picker?.click()}>{t('Import a course')}</button>
         {/if}
         {#if studioHere}
-          <button class="btn btn-primary btn-small" onclick={() => ask()}>{t('New course')}</button>
+          <button class="btn btn-primary btn-small" onclick={() => startCourse()}>{t('New course')}</button>
         {:else}
           <CodexLink class="btn btn-primary btn-small" prompt={newCourse}>{t('New course in Codex')}</CodexLink>
         {/if}
@@ -484,7 +475,7 @@
             <p class="status">
               {t('Route not built yet')}
               {#if library?.root && studioHere}
-                <button class="link" onclick={() => ask(t('$throughline build the route for the course {course}', { course: course.name }))}>{t('Build the route')}</button>
+                <button class="link" onclick={() => startCourse(t('$throughline build the route for the course {course}', { course: course.name }))}>{t('Build the route')}</button>
               {:else if library?.root}
                 <CodexLink prompt={t('$throughline build the route for the course {course}', { course: course.name })}>{t('Build the route in Codex')}</CodexLink>
               {/if}

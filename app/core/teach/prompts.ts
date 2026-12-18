@@ -8,6 +8,7 @@ import { Prompt } from '../model/runner';
 import { OperationError, type Records } from '../course/records';
 import * as ops from '../course/operations';
 import * as W from './wording';
+import * as F from './features';
 
 export const STABLE = ['route', 'chapters', 'learner_profile', 'language', 'context'];
 const WIDGETS = 'widgets';
@@ -125,17 +126,6 @@ function keyPointsReply(limit: number, current: Doc[] | null, asked: string[] | 
   return lead + ' Each point is ' + W.KEY_POINT.slice(0, -1) + ', "taught_here": true when this reply taught it}. ' + pyFormat(W.KEY_POINT_RULES, { limit }) + earlierPoints(current, asked);
 }
 
-function memoryNote(jsonReply: boolean): string {
-  if (jsonReply) return W.MEMORY_USE + '\nAdd a "memory" field to the JSON object: ' + W.MEMORY_FIELDS + '. ' + W.MEMORY_RULES;
-  return (
-    W.MEMORY_USE +
-    '\nEnd the reply with one memory note, <course-memory>' +
-    W.MEMORY_FIELDS +
-    '</course-memory>, after the text and after any other block. ' +
-    'The host records it and hides it from the learner, so do not mention it. ' +
-    W.MEMORY_RULES
-  );
-}
 
 /** A step's check question answered wrongly or with "not sure", as the next step's prompt repairs it; else null. */
 export function missedCheck(step: Doc): Doc | null {
@@ -231,6 +221,7 @@ const MAX_SOURCE_IMAGES = 12; // figures and pages sent with one turn, a sanity 
 /** Preparation._sends_images for a teaching turn: the first lesson of a section taught without preparation material
  * prepares the section itself, so it looks at the section's figures and problem pages (ADR 0019). */
 export function sendsImages(r: Records, turn: Doc): boolean {
+  if (turn.channel === 'preparation') return true;
   if (turn.channel !== 'mainline' || isRecap(turn) || chapterOwned(turn)) return false;
   const taught = r.briefTurns().some((t) => t.id !== turn.id && t.channel === 'mainline' && t.concept_id === turn.concept_id && !chapterOwned(t));
   return !taught && material(r, turn) === null;
@@ -302,20 +293,30 @@ function courseChanges(r: Records, turn: Doc): string {
   return W.COURSE_CHANGE + (earlier.length ? ' Earlier suggestions (data): ' + pyDumps(earlier) : '');
 }
 
-/** Memory.prompt for a teaching turn. */
-function memory(turn: Doc): string {
-  if (['mainline', ops.PREPARED_STEP, 'sidequestion'].includes(turn.channel as string)) return memoryNote(false);
-  return ['practice', 'preparation'].includes(turn.channel as string) ? W.MEMORY_USE : '';
-}
-
-/** The whole prompt of a lesson turn (mainline or prepared step). `turn` is read with its snapshots. */
-export function buildPrompt(r: Records, turn: Doc): Prompt {
+/** The whole prompt of a turn (host.build_prompt): the channels that are not teaching turns have their own; a teaching
+ * turn is its base plus each feature's addition, in the host's feature order (navigation, key points, questions,
+ * practice, drills, preparation, builds, course changes, memory). `turn` is read with its snapshots; `folder` is the
+ * course folder (attached images). Chapter builds are lane B's, registered on the teacher as a channel handler. */
+export function buildPrompt(r: Records, turn: Doc, folder = ''): Prompt {
   if (turn.prompt_snapshot === undefined || turn.prompt_snapshot === null) throw new OperationError('missing_snapshot', 'This older turn has no source snapshot; start a new lesson');
-  if (!['mainline', ops.PREPARED_STEP].includes(turn.channel as string)) throw new OperationError('unsupported_channel', `Turns of the ${turn.channel} channel are not ported yet`);
+  const reader: F.Reader = { r, plan: ops.readModel(r), folder };
+  const channel = turn.channel as string;
+  if (channel === 'consolidation') return F.consolidationPrompt(reader, turn);
+  if (channel === 'memory') return F.memoryRequestPrompt(reader, turn);
+  if (channel === 'drill') return F.drillPrompt(reader, turn);
+  if (channel === 'key_points' || channel === 'chapter_sheet') return F.keyPointsJobPrompt(reader, turn);
+  if (channel === 'build') throw new OperationError('unsupported_channel', 'A chapter build is served by its own channel handler');
   let prompt = base(turn);
   const ctx = (turn.prompt_snapshot as Doc).context as Doc;
-  for (const addition of [navigation(r, turn, ctx), keyPoints(r, turn), preparation(r, turn), courseChanges(r, turn), memory(turn)]) {
-    if (addition) prompt += '\n' + addition;
-  }
+  const additions = [
+    navigation(r, turn, ctx),
+    keyPoints(r, turn),
+    F.questions(reader, turn),
+    F.practice(reader, turn, ctx),
+    channel === 'preparation' ? F.preparationTask(reader, turn) + (sendsImages(r, turn) ? sourceImagesLine(sourceImages(turn).map(([what]) => what)) : '') : preparation(r, turn),
+    courseChanges(r, turn),
+    F.memory(reader, turn),
+  ];
+  for (const addition of additions) if (addition) prompt += '\n' + addition;
   return new Prompt(instructions(turn), prompt);
 }

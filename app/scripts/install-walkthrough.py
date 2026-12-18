@@ -5,7 +5,7 @@ Runs the real platform installers (`sh install.sh`, `powershell -File install.ps
 against a local HTTP server serving the built single-file executables, with Bun, Node, and Python stripped
 from the PATH the installer and Throughline see.
 
-Checks (phases 1-4):
+Checks (phases 1-6):
   1. install     - installer downloads, verifies SHA256SUMS, places executable where README says,
                    runs it, and refuses a tampered binary without touching the installed executable.
   2. setup       - platform launcher (.lnk / Throughline.app / .desktop), Codex skill, and library folder.
@@ -13,6 +13,10 @@ Checks (phases 1-4):
                    stop, and replacing a host with a mismatched key.
   4. self-update - `GET /api/update` and `POST /api/update/install` swapping a running executable in place,
                    coming back on the same port with the new version, clearing update state, and deleting `.old`.
+  5. upgrade     - running the new installer over a Python 0.x install removes the old install, puts 1.0 first on
+                   PATH, lists the course without premature conversion, and converts on first open with backup.
+  6. update-path - a running Python 0.x host detects 1.0 on `stable`, the README's Codex update steps run as
+                   written, and the new 1.0 host answers on the same port with the course converted.
 """
 
 from __future__ import annotations
@@ -199,8 +203,13 @@ class LocalArtifactServer:
                     self.send_error(404, f"Not found: {path.name}")
                     return
                 size = path.stat().st_size
+                content_type = (
+                    "text/plain; charset=utf-8"
+                    if path.suffix in (".sh", ".ps1", ".toml", ".json") or path.name == "SHA256SUMS"
+                    else "application/octet-stream"
+                )
                 self.send_response(200)
-                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Type", content_type)
                 self.send_header("Content-Length", str(size))
                 self.end_headers()
                 with path.open("rb") as f:
@@ -1046,11 +1055,8 @@ def clean_before_upgrade(base_env: dict[str, str]) -> None:
     shutil.rmtree(expected_library(base_env), ignore_errors=True)
 
 
-def check_upgrade(server: LocalArtifactServer, base_env: dict[str, str], expected_new_version: str) -> None:
-    log("\n=== Check 5: upgrade from Python Throughline (stable) ===")
-    clean_before_upgrade(base_env)
-
-    # 1. Install Python Throughline the exact way `stable`'s README tells a learner to.
+def install_python_throughline_from_stable(base_env: dict[str, str], check_name: str) -> tuple[dict[str, str], str, str, str]:
+    """Install Python Throughline from `stable` the way a 0.x learner did; return (stable_env, old_found, old_shell_path, old_ver)."""
     log("Installing Python Throughline from `stable`...")
     stable_env = dict(os.environ)
     for var in ("THROUGHLINE_HOME", "GUIDED_LEARNING_HOME", "THROUGHLINE_INSTALL_DIR", "THROUGHLINE_SKILLS_DIR", "THROUGHLINE_UPDATE_URL", "THROUGHLINE_DOWNLOAD_URL", "XDG_BIN_HOME"):
@@ -1089,17 +1095,109 @@ def check_upgrade(server: LocalArtifactServer, base_env: dict[str, str], expecte
     if old_inst.stderr:
         log(f"[stable installer stderr]\n{old_inst.stderr}")
     if old_inst.returncode != 0:
-        raise CheckFailure("upgrade", f"Installing Python Throughline from stable failed (rc={old_inst.returncode})")
+        raise CheckFailure(check_name, f"Installing Python Throughline from stable failed (rc={old_inst.returncode})")
 
     old_found, old_shell_path = fresh_shell_which_throughline(stable_env)
     log(f"After stable install, fresh shell resolves `throughline` -> {old_found!r}")
     if not old_found:
-        raise CheckFailure("upgrade", f"Fresh shell could not find Python Throughline after stable install (PATH={old_shell_path!r})")
+        raise CheckFailure(check_name, f"Fresh shell could not find Python Throughline after stable install (PATH={old_shell_path!r})")
     old_ver_res = run_cmd([old_found, "--version"], env=dict(stable_env, PATH=old_shell_path), timeout=30.0)
     old_ver = old_ver_res.stdout.strip()
     log(f"Python Throughline version: {old_ver!r}")
     if old_ver_res.returncode != 0 or not old_ver.startswith("0."):
-        raise CheckFailure("upgrade", f"Expected Python Throughline 0.x version, got rc={old_ver_res.returncode} out={old_ver!r} err={old_ver_res.stderr!r}")
+        raise CheckFailure(check_name, f"Expected Python Throughline 0.x version, got rc={old_ver_res.returncode} out={old_ver!r} err={old_ver_res.stderr!r}")
+    return stable_env, old_found, old_shell_path, old_ver
+
+
+def verify_converted_course(
+    port: int,
+    auth: dict[str, str],
+    library: Path,
+    course_dir: Path,
+    course_key: str,
+    pre_convert_docs: list[tuple[str, str, str]],
+    check_name: str,
+) -> None:
+    """Verify format-7 backup, format-1000 user_version, live tables, section body, and library listing."""
+    backup_path = course_dir / "backups" / "course-format-7.sqlite3"
+    if not backup_path.is_file():
+        raise CheckFailure(check_name, f"Format-7 backup missing after conversion: {backup_path}")
+    backup_db = sqlite3.connect(str(backup_path))
+    try:
+        integrity = backup_db.execute("PRAGMA integrity_check").fetchone()[0]
+    finally:
+        backup_db.close()
+    if integrity != "ok":
+        raise CheckFailure(check_name, f"Format-7 backup failed PRAGMA integrity_check: {integrity!r}")
+    backup_docs = read_old_documents(backup_path)
+    if backup_docs != pre_convert_docs:
+        raise CheckFailure(
+            check_name,
+            f"Format-7 backup documents ({len(backup_docs)}) differ from pre-conversion DB ({len(pre_convert_docs)})",
+        )
+
+    db = sqlite3.connect(str(course_dir / "course.sqlite3"))
+    try:
+        user_version = db.execute("PRAGMA user_version").fetchone()[0]
+    finally:
+        db.close()
+    if user_version != 1000:
+        raise CheckFailure(check_name, f"Converted course.sqlite3 PRAGMA user_version={user_version}, expected 1000")
+
+    st_live, _, body_live = http_request(f"http://127.0.0.1:{port}/api/courses/{course_key}/live", headers=auth)
+    if st_live != 200:
+        dump_host_logs(library)
+        raise CheckFailure(check_name, f"GET /api/courses/{course_key}/live returned {st_live}: {body_live!r}")
+    tables = json.loads(body_live).get("tables", {})
+    for tbl in ("sections", "lessons", "turns", "annotations", "memory_entries", "exercises", "side_questions", "sources"):
+        rows = tables.get(tbl, {}).get("rows", [])
+        if not rows:
+            raise CheckFailure(check_name, f"Converted course live table {tbl!r} is empty")
+
+    st_sec, _, body_sec = http_request(f"http://127.0.0.1:{port}/api/courses/{course_key}/sections/paths", headers=auth)
+    if st_sec != 200 or "Path amplitudes" not in body_sec.decode("utf-8", errors="replace"):
+        raise CheckFailure(check_name, f"GET /api/courses/{course_key}/sections/paths did not serve lesson records: {st_sec} {body_sec[:300]!r}")
+
+    st_lib2, _, body_lib2 = http_request(f"http://127.0.0.1:{port}/api/library", headers=auth)
+    lib_q2 = next((c for c in json.loads(body_lib2).get("courses", []) if c.get("name") == "quantum"), None)
+    if not lib_q2 or lib_q2.get("convert") == "needed":
+        raise CheckFailure(check_name, f"Course still marked convert='needed' after conversion: {lib_q2}")
+
+
+def extract_readme_codex_steps(readme_path: Path) -> tuple[str, str]:
+    """Extract the install command and new-executable expression from README.md's Codex update section."""
+    text = readme_path.read_text(encoding="utf-8")
+    sec_m = re.search(r"^### For Codex: updating Throughline\s*\n(.*?)(?=^#{2,3}\s|\Z)", text, re.MULTILINE | re.DOTALL)
+    if not sec_m:
+        raise CheckFailure("update-path", f"Could not find '### For Codex: updating Throughline' section in {readme_path}")
+    section = sec_m.group(1)
+
+    if os.name == "nt":
+        fence_m = re.search(r"```powershell\s*\n(.*?)\n\s*```", section, re.DOTALL)
+        expected_url = "https://raw.githubusercontent.com/keweijun/throughline/stable/install.ps1"
+        exe_m = re.search(r"-\s*Windows:\s*`([^`]+)`", section)
+    else:
+        fence_m = re.search(r"```sh\s*\n(.*?)\n\s*```", section, re.DOTALL)
+        expected_url = "https://raw.githubusercontent.com/keweijun/throughline/stable/install.sh"
+        exe_m = re.search(r"-\s*macOS and Linux:\s*`([^`]+)`", section)
+
+    if not fence_m:
+        raise CheckFailure("update-path", f"Could not find platform install code block in README Codex section")
+    cmd_lines = [line.strip() for line in fence_m.group(1).splitlines() if line.strip() and not line.strip().startswith("#")]
+    install_cmd = "\n".join(cmd_lines)
+    if expected_url not in install_cmd:
+        raise CheckFailure("update-path", f"Extracted README Codex install command does not contain {expected_url!r}: {install_cmd!r}")
+    if not exe_m:
+        raise CheckFailure("update-path", f"Could not find installed executable path in README Codex section")
+    return install_cmd, exe_m.group(1).strip()
+
+
+def check_upgrade(server: LocalArtifactServer, base_env: dict[str, str], expected_new_version: str) -> None:
+    log("\n=== Check 5: upgrade from Python Throughline (stable) ===")
+    clean_before_upgrade(base_env)
+
+    # 1. Install Python Throughline the exact way `stable`'s README tells a learner to.
+    stable_env, old_found, old_shell_path, _ = install_python_throughline_from_stable(base_env, "upgrade")
 
     # 2. Populate the learner's library with a Python-format (format 7) course and verify Python Throughline sees it.
     library = expected_library(base_env)
@@ -1124,8 +1222,20 @@ def check_upgrade(server: LocalArtifactServer, base_env: dict[str, str], expecte
     if not expected_new_exe.is_file():
         raise CheckFailure("upgrade", f"New 1.0 executable missing at {expected_new_exe}")
 
-    # 4. Check which `throughline` a fresh learner shell now finds (must NOT be shadowed by Python's install).
+    # 4. Check old Python install removal, PATH ordering, and fresh-shell resolution.
     failures: list[str] = []
+    if os.name == "nt":
+        old_uv_exe = Path(base_env["USERPROFILE"]) / ".local" / "bin" / "throughline.exe"
+        if old_uv_exe.exists():
+            failures.append(f"Old Python uv executable was not removed: {old_uv_exe}")
+        user_path = get_windows_user_path()
+        parts = [os.path.normcase(p.strip().rstrip("\\")) for p in user_path.split(";") if p.strip()]
+        norm_bin = os.path.normcase(str(expected_new_exe.parent).rstrip("\\"))
+        if not parts or parts[0] != norm_bin:
+            failures.append(f"Install dir {expected_new_exe.parent} is not first in Windows User PATH: {user_path!r}")
+    elif expected_new_exe.is_symlink():
+        failures.append(f"Expected real binary at {expected_new_exe}, still found symlink -> {os.readlink(expected_new_exe)}")
+
     new_found, new_shell_path = fresh_shell_which_throughline(stable_env)
     log(f"After 1.0 install, fresh shell resolves `throughline` -> {new_found!r}")
     log(f"Fresh shell PATH: {new_shell_path}")
@@ -1198,69 +1308,189 @@ def check_upgrade(server: LocalArtifactServer, base_env: dict[str, str], expecte
         if not course_key:
             raise CheckFailure("upgrade", f"POST /api/library/open returned no course key: {body_open!r}")
 
-        # Verify backup exists, is a valid SQLite database (written via VACUUM INTO), and preserves every format-7 document.
-        if not backup_path.is_file():
-            raise CheckFailure("upgrade", f"Format-7 backup missing after first open: {backup_path}")
-        backup_db = sqlite3.connect(str(backup_path))
-        try:
-            integrity = backup_db.execute("PRAGMA integrity_check").fetchone()[0]
-        finally:
-            backup_db.close()
-        if integrity != "ok":
-            raise CheckFailure("upgrade", f"Format-7 backup failed PRAGMA integrity_check: {integrity!r}")
-        backup_docs = read_old_documents(backup_path)
-        if backup_docs != pre_convert_docs:
-            raise CheckFailure(
-                "upgrade",
-                f"Format-7 backup documents ({len(backup_docs)}) differ from pre-conversion DB ({len(pre_convert_docs)})",
-            )
-
-        # Verify course.sqlite3 is now format 1000.
-        db = sqlite3.connect(str(course_dir / "course.sqlite3"))
-        try:
-            user_version = db.execute("PRAGMA user_version").fetchone()[0]
-        finally:
-            db.close()
-        if user_version != 1000:
-            raise CheckFailure("upgrade", f"Converted course.sqlite3 PRAGMA user_version={user_version}, expected 1000")
-
-        # Verify live tables and section bodies are served from the converted course.
-        st_live, _, body_live = http_request(f"http://127.0.0.1:{port}/api/courses/{course_key}/live", headers=auth)
-        if st_live != 200:
-            dump_host_logs(library)
-            raise CheckFailure("upgrade", f"GET /api/courses/{course_key}/live returned {st_live}: {body_live!r}")
-        tables = json.loads(body_live).get("tables", {})
-        for tbl in ("sections", "lessons", "turns", "annotations", "memory_entries", "exercises", "side_questions", "sources"):
-            rows = tables.get(tbl, {}).get("rows", [])
-            if not rows:
-                raise CheckFailure("upgrade", f"Converted course live table {tbl!r} is empty")
-
-        st_sec, _, body_sec = http_request(f"http://127.0.0.1:{port}/api/courses/{course_key}/sections/paths", headers=auth)
-        if st_sec != 200 or "Path amplitudes" not in body_sec.decode("utf-8", errors="replace"):
-            raise CheckFailure("upgrade", f"GET /api/courses/{course_key}/sections/paths did not serve lesson records: {st_sec} {body_sec[:300]!r}")
-
-        # After conversion, GET /api/library no longer marks quantum as needing conversion.
-        st_lib2, _, body_lib2 = http_request(f"http://127.0.0.1:{port}/api/library", headers=auth)
-        lib_q2 = next((c for c in json.loads(body_lib2).get("courses", []) if c.get("name") == "quantum"), None)
-        if not lib_q2 or lib_q2.get("convert") == "needed":
-            raise CheckFailure("upgrade", f"Course still marked convert='needed' after conversion: {lib_q2}")
-
+        verify_converted_course(port, auth, library, course_dir, course_key, pre_convert_docs, "upgrade")
         log("Library discovery, format-7 conversion, backup preservation, and record serving verified OK")
     finally:
         run_cmd([str(expected_new_exe), "stop"], env=base_env, timeout=15.0)
+        try:
+            wait_for_host_stopped(port, library, timeout=15.0)
+        except RuntimeError:
+            pass
 
     if failures:
         raise CheckFailure("upgrade", "; ".join(failures))
 
-    log("PASS [upgrade]: shell resolves new 1.0 binary, library found, format-7 course converted with backup and records served")
+    log("PASS [upgrade]: old Python install removed, shell resolves new 1.0 binary, format-7 course converted with backup")
+
+
+def check_python_update_path(
+    server: LocalArtifactServer,
+    base_env: dict[str, str],
+    release_route: str,
+    announced_version: str,
+    expected_new_version: str,
+    scratch: Path,
+) -> None:
+    """Walk the existing-learner update path: running 0.x Python host detects 1.0 on stable, README Codex steps run, 1.0 answers on same port."""
+    log("\n=== Check 6: existing-learner update path (Python 0.x -> 1.0 via README Codex steps) ===")
+    clean_before_upgrade(base_env)
+
+    # 1. Stage a local `stable` mirror announcing `announced_version` and serving this branch's root installers.
+    mock_stable = scratch / "mock-stable"
+    (mock_stable / "app").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(REPO / "install.sh", mock_stable / "install.sh")
+    shutil.copy2(REPO / "install.ps1", mock_stable / "install.ps1")
+    (mock_stable / "pyproject.toml").write_text(
+        f'[project]\nname = "throughline"\nversion = "{announced_version}"\n',
+        encoding="utf-8",
+    )
+    (mock_stable / "app" / "package.json").write_text(
+        json.dumps({"name": "throughline", "version": announced_version}) + "\n",
+        encoding="utf-8",
+    )
+    server.routes["stable"] = mock_stable
+
+    # 2. Extract the exact Codex update steps from README.md (no retyping).
+    readme_install_cmd, readme_exe_expr = extract_readme_codex_steps(REPO / "README.md")
+    local_install_cmd = readme_install_cmd.replace(
+        "https://raw.githubusercontent.com/keweijun/throughline/stable/",
+        f"{server.base_url}/stable/",
+    )
+    log(f"README Codex install command: {readme_install_cmd}")
+    log(f"README Codex executable expr: {readme_exe_expr}")
+
+    # 3. Install Python Throughline 0.x from `stable` and seed a format-7 course.
+    stable_env, old_found, old_shell_path, old_ver = install_python_throughline_from_stable(base_env, "update-path")
+    library = expected_library(base_env)
+    course_dir = library / "quantum"
+    pre_convert_docs = load_python_fixture_course(course_dir)
+
+    port = free_port()
+    expected_new_exe = expected_default_exe(base_env)
+    old_host_env = dict(stable_env, PATH=old_shell_path)
+    old_host_env["THROUGHLINE_UPDATE_URL"] = f"{server.base_url}/stable/pyproject.toml"
+
+    try:
+        # 4. Start the running Python 0.x host on `port` with `quantum` open, and verify it reports an update available.
+        open_old = run_cmd([old_found, "open", "quantum", "--no-browser", "--port", str(port)], env=old_host_env, timeout=60.0)
+        if open_old.returncode != 0:
+            dump_host_logs(library)
+            raise CheckFailure("update-path", f"Starting Python 0.x host failed (rc={open_old.returncode}): {open_old.stdout}\n{open_old.stderr}")
+
+        health_old = wait_for_health(port, timeout=30.0)
+        old_pid = health_old.get("pid")
+        key = (library / ".throughline" / "host.key").read_text(encoding="ascii").strip()
+        auth = {"X-Throughline-Key": key}
+
+        st_about_old, _, body_about_old = http_request(f"http://127.0.0.1:{port}/api/about", headers=auth)
+        if st_about_old != 200 or json.loads(body_about_old).get("version") != old_ver:
+            raise CheckFailure("update-path", f"Running Python host /api/about returned {st_about_old} {body_about_old!r}, expected {old_ver!r}")
+
+        st_upd_old, _, body_upd_old = http_request(f"http://127.0.0.1:{port}/api/update?fresh=1", headers=auth)
+        if st_upd_old != 200:
+            dump_host_logs(library)
+            raise CheckFailure("update-path", f"Python host GET /api/update?fresh=1 failed ({st_upd_old}): {body_upd_old!r}")
+        upd_old = json.loads(body_upd_old)
+        if upd_old != {"version": old_ver, "latest": announced_version, "available": True}:
+            raise CheckFailure("update-path", f"Python host did not report update available: {upd_old!r}")
+        log(f"Running Python host {old_ver} (PID {old_pid}) on port {port} reports update available -> {announced_version}")
+
+        # 5. Run the README's Codex steps as written (with the pre-update shell PATH Codex inherits).
+        codex_env = dict(stable_env, PATH=old_shell_path)
+        codex_env["THROUGHLINE_DOWNLOAD_URL"] = f"{server.base_url}/{release_route}"
+        codex_env["THROUGHLINE_UPDATE_URL"] = f"{server.base_url}/stable/app/package.json"
+
+        log("Running README Codex Step 1 (install script with --no-open / -NoOpen)...")
+        if os.name == "nt":
+            step1 = run_cmd(["powershell", "-NoProfile", "-Command", local_install_cmd], env=codex_env, timeout=180.0)
+        else:
+            step1 = run_cmd(["sh", "-c", local_install_cmd], env=codex_env, timeout=180.0)
+        log(step1.stdout)
+        if step1.stderr:
+            log(f"[Codex step 1 stderr]\n{step1.stderr}")
+        if step1.returncode != 0:
+            dump_host_logs(library)
+            raise CheckFailure("update-path", f"README Codex install step failed (rc={step1.returncode})")
+
+        # Step 2 + Step 3: reopen the waiting course on the SAME port using the README's executable path.
+        log(f"Running README Codex Step 2+3 (reopen `quantum` on port {port} via {readme_exe_expr})...")
+        if os.name == "nt":
+            reopen_cmd = f"& {readme_exe_expr} open quantum --no-browser --port {port}"
+            step3 = run_cmd(["powershell", "-NoProfile", "-Command", reopen_cmd], env=codex_env, timeout=90.0)
+            ver_cmd = f"& {readme_exe_expr} --version"
+            step4 = run_cmd(["powershell", "-NoProfile", "-Command", ver_cmd], env=codex_env, timeout=30.0)
+        else:
+            reopen_cmd = f"{readme_exe_expr} open quantum --no-browser --port {port}"
+            step3 = run_cmd(["sh", "-c", reopen_cmd], env=codex_env, timeout=90.0)
+            ver_cmd = f"{readme_exe_expr} --version"
+            step4 = run_cmd(["sh", "-c", ver_cmd], env=codex_env, timeout=30.0)
+        log(step3.stdout)
+        if step3.stderr:
+            log(f"[Codex step 3 stderr]\n{step3.stderr}")
+        if step3.returncode != 0:
+            dump_host_logs(library)
+            raise CheckFailure("update-path", f"README Codex reopen step failed (rc={step3.returncode})")
+        if step4.returncode != 0 or step4.stdout.strip() != expected_new_version:
+            raise CheckFailure(
+                "update-path",
+                f"README Codex version check returned rc={step4.returncode} out={step4.stdout!r}, expected {expected_new_version!r}",
+            )
+
+        # 6. Verify the new 1.0 host answers on the SAME port, reports the new version, and converted `quantum`.
+        health_new = wait_for_health(port, timeout=30.0)
+        new_pid = health_new.get("pid")
+        if new_pid == old_pid:
+            raise CheckFailure("update-path", f"Port {port} is still answered by old Python PID {old_pid}")
+
+        st_about_new, _, body_about_new = http_request(f"http://127.0.0.1:{port}/api/about", headers=auth)
+        if st_about_new != 200 or json.loads(body_about_new).get("version") != expected_new_version:
+            dump_host_logs(library)
+            raise CheckFailure("update-path", f"New host /api/about returned {st_about_new} {body_about_new!r}, expected {expected_new_version!r}")
+
+        st_upd_new, _, body_upd_new = http_request(f"http://127.0.0.1:{port}/api/update?fresh=1", headers=auth)
+        if st_upd_new != 200:
+            raise CheckFailure("update-path", f"New host GET /api/update?fresh=1 failed ({st_upd_new}): {body_upd_new!r}")
+        upd_new = json.loads(body_upd_new)
+        if upd_new.get("latest") != announced_version or upd_new.get("available") is not False:
+            raise CheckFailure("update-path", f"New host GET /api/update?fresh=1 unexpected: {upd_new!r}")
+
+        st_lib, _, body_lib = http_request(f"http://127.0.0.1:{port}/api/library", headers=auth)
+        if st_lib != 200:
+            raise CheckFailure("update-path", f"New host GET /api/library failed ({st_lib}): {body_lib!r}")
+        lib_q = next((c for c in json.loads(body_lib).get("courses", []) if c.get("name") == "quantum"), None)
+        if not lib_q:
+            raise CheckFailure("update-path", f"Course `quantum` missing from new host library: {body_lib!r}")
+        course_key = lib_q.get("key") or "quantum"
+        verify_converted_course(port, auth, library, course_dir, course_key, pre_convert_docs, "update-path")
+
+        new_found, new_shell_path = fresh_shell_which_throughline(stable_env)
+        if not new_found or os.path.normcase(os.path.realpath(new_found)) != os.path.normcase(os.path.realpath(str(expected_new_exe))):
+            raise CheckFailure(
+                "update-path",
+                f"Fresh shell after update-path resolved {new_found!r}, expected {str(expected_new_exe)!r} (PATH={new_shell_path!r})",
+            )
+
+        log(
+            f"PASS [update-path]: {old_ver} (PID {old_pid}) detected {announced_version}, "
+            f"README Codex steps upgraded to {expected_new_version} (PID {new_pid}) on same port {port} with `quantum` converted"
+        )
+    finally:
+        if expected_new_exe.is_file():
+            run_cmd([str(expected_new_exe), "stop"], env=base_env, timeout=15.0)
+        elif Path(old_found).is_file():
+            run_cmd([old_found, "stop"], env=old_host_env, timeout=15.0)
+        try:
+            wait_for_host_stopped(port, library, timeout=15.0)
+        except RuntimeError:
+            pass
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Walk through the Throughline 1.0 install, setup, command, self-update, and upgrade flow.")
     parser.add_argument("--binaries", type=Path, required=True, help="Directory holding throughline-<os>-<arch>[.exe] and SHA256SUMS")
-    parser.add_argument("--update-from", type=Path, help="Directory holding release-versioned base binary for self-update")
+    parser.add_argument("--update-from", type=Path, help="Directory holding release-versioned base binary for self-update and update-path")
     parser.add_argument("--update-to", type=Path, help="Directory holding higher-version binary + package.json for self-update")
-    parser.add_argument("--phase", choices=("core", "upgrade", "all"), default="core", help="Which checks to run: core (1-4), upgrade (5), or all (1-5)")
+    parser.add_argument("--phase", choices=("core", "upgrade", "all"), default="core", help="Which checks to run: core (1-4), upgrade (5-6), or all (1-6)")
     parser.add_argument(
         "--allow-real-home",
         action="store_true",
@@ -1282,16 +1512,17 @@ def main() -> int:
     routes: dict[str, Path] = {"release": binaries_dir}
     update_from_version = ""
     update_to_version = ""
-    if args.phase in ("core", "all"):
-        if not args.update_from or not args.update_to:
-            log("FAIL [env]: --update-from and --update-to are required for phase 'core' or 'all'")
-            return 1
+    if args.update_from:
         update_from_dir = args.update_from.resolve()
-        update_to_dir = args.update_to.resolve()
         routes["update-from"] = update_from_dir
-        routes["update-to"] = update_to_dir
         update_from_version = json.loads((update_from_dir / "package.json").read_text(encoding="utf-8"))["version"]
+    if args.update_to:
+        update_to_dir = args.update_to.resolve()
+        routes["update-to"] = update_to_dir
         update_to_version = json.loads((update_to_dir / "package.json").read_text(encoding="utf-8"))["version"]
+    if args.phase in ("core", "all") and (not args.update_from or not args.update_to):
+        log("FAIL [env]: --update-from and --update-to are required for phase 'core' or 'all'")
+        return 1
 
     pkg_version = json.loads((REPO / "app" / "package.json").read_text(encoding="utf-8"))["version"]
 
@@ -1337,6 +1568,15 @@ def main() -> int:
 
         if args.phase in ("upgrade", "all"):
             check_upgrade(server, base_env, pkg_version)
+            if update_from_version:
+                update_route = "update-from"
+                announced_version = update_from_version
+                target_new_version = update_from_version
+            else:
+                update_route = "release"
+                announced_version = "1.0.0" if is_dev_version(pkg_version) else pkg_version
+                target_new_version = pkg_version
+            check_python_update_path(server, base_env, update_route, announced_version, target_new_version, scratch)
 
         log(f"\nALL CHECKS PASSED (phase={args.phase})")
         return 0

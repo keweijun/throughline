@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dismissOn } from '../lib/floating';
   import { tick } from 'svelte';
   import { BookOpen, Check, ChevronsUpDown, Plus } from 'lucide';
   import Icon from './Icon.svelte';
@@ -19,16 +20,8 @@
   const matches = $derived(courseList(app.library, filter));
   const choose = (name: string, key?: string) => (host.openCourse && key ? host.openCourse(key) : void app.openCourse(name));
 
-  $effect(() => {
-    if (!open) return;
-    const away = (e: Event) => { if (!root.contains(e.target as Node)) open = false; };
-    document.addEventListener('pointerdown', away);
-    document.addEventListener('focusin', away);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      document.removeEventListener('focusin', away);
-    };
-  });
+  // Escape is the list's own (keys below), so the focus goes back to the button.
+  $effect(() => (open ? dismissOn(() => root, () => (open = false), { escape: false }) : undefined));
 
   function close() {
     open = false;

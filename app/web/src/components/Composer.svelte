@@ -201,7 +201,7 @@
     <div class="head">
       <div class="target">{@render header?.()}</div>
       {#if onclose}
-        <button type="button" class="icon btn btn-quiet btn-small btn-round" onclick={onclose} aria-label={closeLabel} title={closeLabel}>
+        <button type="button" class="icon btn btn-quiet btn-small btn-round btn-close" onclick={onclose} aria-label={closeLabel} title={closeLabel}>
           <Icon icon={X} size={16} />
         </button>
       {/if}

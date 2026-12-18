@@ -261,7 +261,7 @@
         <aside class="warm-up card" aria-label={t("Warm-up")}>
           <header class="warm-head">
             <h2 class="warm-title">{t("Warm-up")}</h2>
-            <button class="btn btn-quiet btn-small btn-round dismiss" onclick={() => learning.dismissWarmUp(conceptId)} aria-label={t("No thanks")} title={t("No thanks")}>
+            <button class="btn btn-quiet btn-small btn-round btn-close dismiss" onclick={() => learning.dismissWarmUp(conceptId)} aria-label={t("No thanks")} title={t("No thanks")}>
               <Icon icon={X} size={16} />
             </button>
           </header>
@@ -583,8 +583,6 @@
 
   .dismiss {
     margin: -0.3rem -0.3rem -0.3rem 0;
-    padding: 0.25rem;
-    color: var(--pencil);
   }
 
   .warm-offer {

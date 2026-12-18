@@ -78,7 +78,17 @@ try {
     if (-not $Expected) {
         throw "SHA256SUMS does not contain an entry for $Asset."
     }
-    $Actual = (Get-FileHash -Algorithm SHA256 -Path $TmpExe).Hash.ToLowerInvariant()
+    $Sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $Stream = [System.IO.File]::OpenRead($TmpExe)
+        try {
+            $Actual = ([System.BitConverter]::ToString($Sha.ComputeHash($Stream)) -replace '-', '').ToLowerInvariant()
+        } finally {
+            $Stream.Dispose()
+        }
+    } finally {
+        $Sha.Dispose()
+    }
     if ($Actual -ne $Expected) {
         throw "Checksum mismatch for $Asset (expected $Expected, got $Actual)."
     }
@@ -112,6 +122,8 @@ try {
     try { Remove-Item -Path $OldExe -Force -ErrorAction SilentlyContinue } catch { }
     # The command's name before 0.66, kept through 1.x (docs/stability.md): a small launcher script beside it.
     Set-Content -Path (Join-Path $Bin 'guided-learning.cmd') -Value "@set THROUGHLINE_CALLED_AS=guided-learning& `"%~dp0throughline.exe`" %*" -Encoding ASCII -ErrorAction SilentlyContinue
+} catch {
+    throw
 } finally {
     $ProgressPreference = $PrevProgressPreference
     if ($StagedExe -and (Test-Path $StagedExe)) {

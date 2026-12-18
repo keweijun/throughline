@@ -528,13 +528,16 @@ def check_setup(exe: Path, base_env: dict[str, str]) -> Path:
             raise CheckFailure("setup", f"Windows Start Menu shortcut missing: {lnk}")
         ps = (
             "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:TL_CHECK_LNK);"
-            "ConvertTo-Json -Compress @{target=$s.TargetPath;args=$s.Arguments;icon=$s.IconLocation}"
+            "Write-Output $s.TargetPath;Write-Output $s.Arguments;Write-Output $s.IconLocation"
         )
         env = dict(base_env, TL_CHECK_LNK=str(lnk))
         res = run_cmd(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], env=env)
         if res.returncode != 0:
             raise CheckFailure("setup", f"Could not resolve {lnk}: {res.stderr}")
-        info = json.loads(res.stdout.strip())
+        lines = res.stdout.splitlines()
+        if len(lines) < 3:
+            raise CheckFailure("setup", f"Unexpected shortcut output for {lnk}: {res.stdout!r}")
+        info = {"target": lines[0].strip(), "args": lines[1].strip(), "icon": lines[2].strip()}
         resolved_target = os.path.normcase(os.path.realpath(info["target"]))
         resolved_exe = os.path.normcase(os.path.realpath(str(exe)))
         if resolved_target != resolved_exe:

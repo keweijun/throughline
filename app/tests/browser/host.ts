@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { execute } from '../../core/ops/registry';
 import '../../core/ops/modules';
 import { writeGuard } from '../../local/library/moving';
-import { startServer } from '../../local/serve';
+import { startServer, type ServerOptions } from '../../local/serve';
 import type { Doc } from '../../core/db/record';
 import type { ModelAccess, ModelEvent, ModelRunner, Prompt, RunOptions } from '../../core/model/runner';
 
@@ -71,8 +71,8 @@ export function sleep(seconds: number): Promise<void> {
 }
 
 /** Serves course folders (or a library) and prints the port, as `serve(..., on_ready=print)` did. */
-export function serve(options: { folders?: string[]; library?: string; models: ModelAccess }): void {
-  const started = startServer({ folders: options.folders ?? [], library: options.library, models: options.models, port: Number(process.argv[2] ?? 0) });
+export function serve(options: Omit<ServerOptions, 'folders' | 'port'> & { folders?: string[] }): void {
+  const started = startServer({ ...options, folders: options.folders ?? [], port: Number(process.argv[2] ?? 0) });
   process.stdout.write(`${started.port}\n`);
   const stop = async () => {
     await started.stop();

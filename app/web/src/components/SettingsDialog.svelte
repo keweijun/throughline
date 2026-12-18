@@ -154,6 +154,27 @@
     done: 'Updated. Reloading…',
   };
 
+  let restarting = $state(false);
+  let quitting = $state(false);
+  async function restart() {
+    restarting = true;
+    try {
+      await app.restart();
+    } catch (e) {
+      app.error = e instanceof Error ? e.message : String(e);
+      restarting = false;
+    }
+  }
+  async function quit() {
+    quitting = true;
+    try {
+      await app.quitApp();
+    } catch (e) {
+      app.error = e instanceof Error ? e.message : String(e);
+    }
+    quitting = false;
+  }
+
   async function installUpdate() {
     starting = true;
     try {
@@ -512,6 +533,16 @@
               <button class="btn btn-small" onclick={showFolder} aria-busy={opening} disabled={opening}>{t("Open folder")}</button>
             </div>
           {/if}
+          <div class="setting">
+            <div class="text">
+              <span class="title">{t("Throughline in the background")}</span>
+              <p>{t("Throughline keeps running after you close this tab, so lessons and Studio can finish. Restart it if something seems stuck; quit it to stop it and Codex.")}</p>
+            </div>
+            <div class="update-actions">
+              <button class="btn btn-small" onclick={restart} aria-busy={restarting} disabled={restarting || quitting}>{t(restarting ? "Restarting…" : "Restart")}</button>
+              <button class="btn btn-small" onclick={quit} aria-busy={quitting} disabled={restarting || quitting}>{t("Quit")}</button>
+            </div>
+          </div>
         </div>
       </section>
 

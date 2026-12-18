@@ -181,6 +181,49 @@ describe('update check caching and HTTP routes', () => {
       await started.stop();
     }
   });
+
+  test('POST /api/restart releases the port and starts the same program again on it, unless Studio is busy', async () => {
+    const dir = makeTmp();
+    let studioBusy = true;
+    const calls: string[] = [];
+    let spawned: { exe: string; args: string[] } | null = null;
+    const started = startServer({
+      folders: [],
+      library: join(dir, 'library'),
+      settings: new TeacherSettings(join(dir, 'settings.json')),
+      updates: {
+        stateDir: join(dir, 'state'),
+        studioBusy: () => studioBusy,
+        executable: '/opt/throughline',
+        release: () => void calls.push('release'),
+        spawnRestart: (exe, args) => void ((spawned = { exe, args }), calls.push('spawn')),
+        exit: () => void calls.push('exit'),
+      },
+    });
+    try {
+      const busy = await fetch(`${started.url}/api/restart`, { method: 'POST', body: '{}' });
+      expect([busy.status, (await busy.json()).code]).toEqual([409, 'studio_running']);
+      studioBusy = false;
+      const ok = await fetch(`${started.url}/api/restart`, { method: 'POST', body: '{}' });
+      expect(await ok.json()).toEqual({ restarting: true });
+      for (let i = 0; i < 40 && calls.length < 3; i++) await Bun.sleep(25);
+      expect(calls).toEqual(['release', 'spawn', 'exit']);
+      expect(spawned).toEqual({ exe: '/opt/throughline', args: ['open', '--port', String(started.port), '--no-browser'] });
+    } finally {
+      await started.stop();
+    }
+  });
+
+  test('POST /api/restart is refused by a server that cannot release its port', async () => {
+    const dir = makeTmp();
+    const started = startServer({ folders: [], library: join(dir, 'library'), settings: new TeacherSettings(join(dir, 'settings.json')), updates: { stateDir: join(dir, 'state') } });
+    try {
+      const refused = await fetch(`${started.url}/api/restart`, { method: 'POST', body: '{}' });
+      expect([refused.status, (await refused.json()).code]).toEqual([409, 'restart_unavailable']);
+    } finally {
+      await started.stop();
+    }
+  });
 });
 
 describe('binary self-update swap and status files', () => {

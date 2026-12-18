@@ -442,6 +442,15 @@ and the page don't change.
 **Tests**: `tests/fake-studio.ts` is tests/fake_studio_server.py ported to Bun; `tests/studio.test.ts` ports
 tests/test_studio.py's cases over HTTP (19 tests). `serve --fake-studio` runs Studio on the fake.
 
+**Its Codex session** (#270): the App Server Studio talks to is closed after `TIMEOUTS.idle` (10 minutes) without a
+request or a notification, unless a turn runs or a question waits, and starts again on the next request (the page shows
+nothing for an idle close: `studio/closed` with `idle`). Before reusing a session, Studio checks that the executable it
+was started from still exists (`AgentSession.current`): the Codex desktop app deletes the old version's folder when it
+updates, and a session from there kept answering chat but could not start any command ("failed to spawn code-mode
+host"). Such a session is closed when idle and Codex is found again. Settings → About offers **Restart** (`POST
+/api/restart`: the update's release, relaunch on the same port and exit, without a download) and **Quit**
+(`/api/shutdown`), with a page saying Throughline has stopped.
+
 **Changed from Python**: studio.json's cross-process lock is a `studio.json.lock.d` directory (re-entrant within the
 process), not an OS file lock: Bun has no flock. Python's `studio.json.lock` file is not taken, so the old app and the
 new one should not run Studio at the same time (they never do: one replaces the other).

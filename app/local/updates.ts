@@ -19,6 +19,7 @@ import type { Hono } from 'hono';
 import { OperationError } from '../core/course/records';
 import { stateDir } from './host';
 import { VERSION } from './version';
+import { spawnDetachedWindows } from './win-spawn';
 
 /** Default URL announcing the latest release's version (the `stable` branch, moved forward on each release). */
 export const LATEST_URL = 'https://raw.githubusercontent.com/keweijun/throughline/stable/app/package.json';
@@ -293,15 +294,19 @@ export interface InstallOptions {
 
 function defaultSpawnRestart(exe: string, args: string[], logFile: string): void {
   mkdirSync(dirname(logFile), { recursive: true });
-  const fd = process.platform === 'win32' ? null : openSync(logFile, 'a');
+  if (process.platform === 'win32') {
+    spawnDetachedWindows([exe, ...args]).close();
+    return;
+  }
+  const fd = openSync(logFile, 'a');
   const child = Bun.spawn([exe, ...args], {
     stdin: 'ignore',
-    stdout: fd ?? 'ignore',
-    stderr: fd ?? 'ignore',
+    stdout: fd,
+    stderr: fd,
     windowsHide: true,
     detached: true,
   });
-  if (fd !== null) closeSync(fd);
+  closeSync(fd);
   child.unref();
 }
 

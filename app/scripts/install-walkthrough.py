@@ -1376,7 +1376,7 @@ def check_python_update_path(
     stable_env, old_found, old_shell_path, old_ver = install_python_throughline_from_stable(base_env, "update-path")
     library = expected_library(base_env)
     course_dir = library / "quantum"
-    pre_convert_docs = load_python_fixture_course(course_dir)
+    load_python_fixture_course(course_dir)
 
     port = free_port()
     expected_new_exe = expected_default_exe(base_env)
@@ -1425,18 +1425,29 @@ def check_python_update_path(
             dump_host_logs(library)
             raise CheckFailure("update-path", f"README Codex install step failed (rc={step1.returncode})")
 
+        # Snapshot the format-7 DB after the Python host has stopped (it may have written background
+        # preparation records while open) so we compare the backup against the exact pre-conversion DB.
+        pre_convert_docs = read_old_documents(course_dir / "course.sqlite3")
+
         # Step 2 + Step 3: reopen the waiting course on the SAME port using the README's executable path.
         log(f"Running README Codex Step 2+3 (reopen `quantum` on port {port} via {readme_exe_expr})...")
-        if os.name == "nt":
-            reopen_cmd = f"& {readme_exe_expr} open quantum --no-browser --port {port}"
-            step3 = run_cmd(["powershell", "-NoProfile", "-Command", reopen_cmd], env=codex_env, timeout=90.0)
-            ver_cmd = f"& {readme_exe_expr} --version"
-            step4 = run_cmd(["powershell", "-NoProfile", "-Command", ver_cmd], env=codex_env, timeout=30.0)
-        else:
-            reopen_cmd = f"{readme_exe_expr} open quantum --no-browser --port {port}"
-            step3 = run_cmd(["sh", "-c", reopen_cmd], env=codex_env, timeout=90.0)
-            ver_cmd = f"{readme_exe_expr} --version"
-            step4 = run_cmd(["sh", "-c", ver_cmd], env=codex_env, timeout=30.0)
+        try:
+            if os.name == "nt":
+                reopen_cmd = f"& {readme_exe_expr} open quantum --no-browser --port {port}"
+                step3 = run_cmd(["powershell", "-NoProfile", "-Command", reopen_cmd], env=codex_env, timeout=90.0)
+                ver_cmd = f"& {readme_exe_expr} --version"
+                step4 = run_cmd(["powershell", "-NoProfile", "-Command", ver_cmd], env=codex_env, timeout=30.0)
+            else:
+                reopen_cmd = f"{readme_exe_expr} open quantum --no-browser --port {port}"
+                step3 = run_cmd(["sh", "-c", reopen_cmd], env=codex_env, timeout=90.0)
+                ver_cmd = f"{readme_exe_expr} --version"
+                step4 = run_cmd(["sh", "-c", ver_cmd], env=codex_env, timeout=30.0)
+        except subprocess.TimeoutExpired as exc:
+            dump_host_logs(library)
+            raise CheckFailure(
+                "update-path",
+                f"README Codex reopen step timed out after {exc.timeout}s: out={exc.output!r} err={exc.stderr!r}",
+            ) from exc
         log(step3.stdout)
         if step3.stderr:
             log(f"[Codex step 3 stderr]\n{step3.stderr}")

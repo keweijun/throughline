@@ -226,6 +226,23 @@ Throughline 1.0 ships as one self-contained executable per platform (Proposed AD
 - Start-up on `linux-x64` (median wall time): `throughline --version` 10 ms; `course.status` 11 ms.
 - End-to-end local verification (port 8698, isolated scratch folders): `install.sh` downloaded, verified, installed, ran `setup --no-open`, and rejected a tampered `SHA256SUMS`; live compiled self-update swapped a running `1.0.0` host to `1.1.0` on the same port (verify + swap in ~160 ms on loopback), resumed with a new PID and version `1.1.0`, cleared `update.json`/`update-result.json`, and deleted `throughline.old` on startup.
 
+## Lane D: changed from the Python app, and dropped
+
+- **One open course per host, `course_changed`, `X-Throughline-Course`**: dropped. Python's host held one course at a
+  time, so a page had to say which course it loaded and was refused (409 `course_changed`) after another tab switched.
+  Every course URL here names its course by key (`/api/courses/:key/...`) and the server holds any number open, so a
+  page can never write into another course; the library's `open` only converts and reports the key.
+- **Listing never migrates**: `throughline courses` and the library read an old-format course without converting it
+  (`convert: "needed"`); Python's listing migrated it as a side effect. A course from a newer Throughline is listed
+  with its `course_too_new` error, in either format.
+- **Updates without Codex** (ADR 0032, proposed): the host swaps in the new executable after checking its SHA-256; no
+  `codex exec`. Before cut-over the update check finds no version on `stable` and shows nothing.
+- **`doctor`** names Bun and the executable instead of Python.
+- **Legacy host key** (`host-key`, 0.52–0.54) and stopping hosts from before sign-in codes by that key: dropped (the
+  spec's "handling of older running hosts"). A host that refuses the current key is still stopped by its pid.
+- **Logs**: `host.log` is written by the host's own small rotating writer (2 MiB × 3), not Python's logging handler;
+  what a crash prints before it goes to `host-output.log`, as before.
+
 ## Browser tests
 
 The Python app's Playwright specs in `web/tests/` run unchanged against the new app:

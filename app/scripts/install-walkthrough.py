@@ -423,18 +423,23 @@ def wait_for_health(port: int, timeout: float = 20.0) -> dict[str, Any]:
 def wait_for_host_stopped(port: int, library: Path, timeout: float = 15.0) -> None:
     deadline = time.monotonic() + timeout
     host_json = library / ".throughline" / "host.json"
+    last_health = None
     while time.monotonic() < deadline:
         alive = False
         try:
-            status, _, _ = http_request(f"http://127.0.0.1:{port}/api/health", timeout=1.0)
+            status, _, body = http_request(f"http://127.0.0.1:{port}/api/health", timeout=1.0)
             if status == 200:
                 alive = True
+                last_health = body.decode("utf-8", errors="replace")
         except Exception:
             alive = False
         if not alive and not host_json.exists():
             return
         time.sleep(0.25)
-    raise RuntimeError(f"Host on port {port} did not stop cleanly (host.json exists={host_json.exists()})")
+    dump_host_logs(library)
+    raise RuntimeError(
+        f"Host on port {port} did not stop cleanly (alive={alive}, last_health={last_health!r}, host.json exists={host_json.exists()})"
+    )
 
 
 def check_install(server: LocalArtifactServer, base_env: dict[str, str], expected_version: str) -> Path:
@@ -918,9 +923,16 @@ def check_self_update(
             raise CheckFailure("self-update", f"Post-update `--version` returned {ver1.stdout!r}, expected {update_to_version!r}")
 
         stop_res = run_cmd([str(exe), "stop"], env=update_env, timeout=30.0)
-        if stop_res.returncode != 0:
-            raise CheckFailure("self-update", f"Stopping updated host failed: {stop_res.stderr}")
-        wait_for_host_stopped(port, update_library)
+        if stop_res.returncode != 0 or "No learning host is running" in stop_res.stdout:
+            dump_host_logs(update_library)
+            raise CheckFailure(
+                "self-update",
+                f"Stopping updated host failed (rc={stop_res.returncode}, out={stop_res.stdout!r}, err={stop_res.stderr!r})",
+            )
+        try:
+            wait_for_host_stopped(port, update_library)
+        except RuntimeError as exc:
+            raise CheckFailure("self-update", f"{exc} (stop out={stop_res.stdout!r}, err={stop_res.stderr!r})") from exc
         log(f"PASS [self-update]: {from_version} (PID {old_pid}) -> {update_to_version} (PID {new_pid}) on port {port}, .old cleaned up")
     finally:
         if saved_win_path is not None:
@@ -1040,7 +1052,10 @@ def check_upgrade(server: LocalArtifactServer, base_env: dict[str, str], expecte
         stable_env["LOCALAPPDATA"] = base_env["LOCALAPPDATA"]
         stable_env["APPDATA"] = base_env["APPDATA"]
         # GitHub Actions runs steps in pwsh (PowerShell 7), whose PSModulePath breaks Windows PowerShell 5.1 modules.
-        stable_env.pop("PSModulePath", None)
+        # Python uppercases env var keys on Windows, so strip case-insensitively.
+        for k in list(stable_env):
+            if k.lower() == "psmodulepath":
+                del stable_env[k]
         ps_cmd = "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/keweijun/throughline/stable/install.ps1))) -NoOpen"
         old_inst = run_cmd(["powershell", "-NoProfile", "-Command", ps_cmd], env=stable_env, timeout=300.0)
     else:
@@ -1051,6 +1066,14 @@ def check_upgrade(server: LocalArtifactServer, base_env: dict[str, str], expecte
             stable_env["XDG_DATA_HOME"] = base_env["XDG_DATA_HOME"]
         if "THROUGHLINE_APPLICATIONS" in base_env:
             stable_env["THROUGHLINE_APPLICATIONS"] = base_env["THROUGHLINE_APPLICATIONS"]
+        # Give stable's installer a realistic learner PATH (without ~/.local/bin) and SHELL so `uv tool update-shell`
+        # updates the shell rc files just as it does on a learner's computer.
+        if platform.system().lower() == "darwin":
+            stable_env["SHELL"] = "/bin/zsh"
+            stable_env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+        else:
+            stable_env["SHELL"] = "/bin/bash"
+            stable_env["PATH"] = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
         sh_cmd = "curl -LsSf https://raw.githubusercontent.com/keweijun/throughline/stable/install.sh | sh -s -- --no-open"
         old_inst = run_cmd(["sh", "-c", sh_cmd], env=stable_env, timeout=300.0)
 

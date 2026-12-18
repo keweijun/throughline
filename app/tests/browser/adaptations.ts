@@ -307,6 +307,12 @@ export const REWRITES: SpecRewrite[] = [
   await page.locator('#route .full').getByRole('button', { name: 'Unfold the route' }).click();
   await expect.poll(() => open('.full .chapter')).toEqual([2, 9]);`,
   },
+  {
+    spec: 'navigation.spec.ts',
+    reason: 'Single-letter shortcuts were dropped; drop the ? shortcut from the dialog-opening list.',
+    find: "  const opens = [() => page.getByRole('button', { name: 'Settings' }).click(), () => page.keyboard.press('?')];",
+    replace: "  const opens = [() => page.getByRole('button', { name: 'Settings' }).click()];",
+  },
 ];
 
 /** Applies every rewrite and skip registered for `spec` to its source text, throwing if any target no longer matches. */

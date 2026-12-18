@@ -522,7 +522,7 @@
       <p class="done" role="status">
         <span>{done.kind === 'deleted' ? t('“{course}” is in the trash.', { course: done.title }) : t('“{course}” is archived.', { course: done.title })}</span>
         <button class="btn btn-quiet btn-small" disabled={busy} onclick={() => void undo()}>{t('Undo')}</button>
-        <button class="btn btn-quiet btn-small btn-round" aria-label={t('Dismiss')} title={t('Dismiss')} onclick={() => (done = null)}><Icon icon={X} size={16} /></button>
+        <button class="btn btn-quiet btn-small btn-round btn-close" aria-label={t('Dismiss')} title={t('Dismiss')} onclick={() => (done = null)}><Icon icon={X} size={16} /></button>
       </p>
     {/if}
     <ul class="courses">

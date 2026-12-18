@@ -33,7 +33,7 @@
       <Icon icon={CircleAlert} size={16} />
     </span>
     <p class="text">{diagnostic(message)}</p>
-    <button class="close btn btn-round btn-small btn-quiet" onclick={() => (app.error = null)} aria-label={t('Dismiss')}>
+    <button class="close btn btn-round btn-small btn-quiet btn-close" onclick={() => (app.error = null)} aria-label={t('Dismiss')}>
       <Icon icon={X} size={16} />
     </button>
   {/if}

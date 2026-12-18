@@ -92,7 +92,7 @@
         {#if s.stale}<span class="chip chip-caution">{t("Older revision of this file")}</span>{/if}
         {#if !(s.pdf_url && page)}<span class="end">{@render tools()}</span>{/if}
         {#if inPage}
-          <button class="btn btn-quiet btn-small btn-round close" onclick={() => (reader.source = null)} aria-label={t("Close {title}", { title: s.title })} title={t("Close")}>
+          <button class="btn btn-quiet btn-small btn-round btn-close close" onclick={() => (reader.source = null)} aria-label={t("Close {title}", { title: s.title })} title={t("Close")}>
             <Icon icon={X} size={16} />
           </button>
         {/if}

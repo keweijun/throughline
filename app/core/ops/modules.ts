@@ -9,6 +9,12 @@ import { OPERATIONS as keyPoints } from './key-points';
 import { OPERATIONS as annotations } from './annotations';
 import { OPERATIONS as preferences } from './preferences';
 import { OPERATIONS as widgets } from './widgets';
+import { OPERATIONS as curriculum } from './curriculum';
+import { OPERATIONS as chapterBuilds } from './chapter_builds';
+import { OPERATIONS as courseChanges } from './course_changes';
+import { OPERATIONS as handoffs } from './handoffs';
+import { OPERATIONS as covers } from './covers';
+import { OPERATIONS as background } from './background';
 import { STUBS } from './stubs';
 
 register(core);
@@ -19,6 +25,12 @@ register(keyPoints);
 register(annotations);
 register(preferences);
 register(widgets);
+register(curriculum);
+register(chapterBuilds);
+register(courseChanges);
+register(handoffs);
+register(covers);
+register(background);
 
 // Stand-ins for operations no lane has ported yet; a real registration above replaces each one. Keep this last.
 stub(STUBS);

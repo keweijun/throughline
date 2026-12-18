@@ -24,6 +24,9 @@ export class Course {
   private watcher: Watcher;
   private planCache: { key: string; plan: Plan } | null = null;
   private listeners = new Set<(event: CourseEvent) => void>();
+  /** Where each connected page's stream has reached, so trimming keeps what it still needs. */
+  private readers = new Map<object, number>();
+  private trimmer: ReturnType<typeof setInterval> | null = null;
   private sent: number;
 
   constructor(
@@ -35,14 +38,35 @@ export class Course {
     this.live = new LiveCopy(this.db);
     this.sent = this.live.latestSeq();
     this.watcher = new Watcher(this.db, () => this.flush()).start();
+    this.trimmer = setInterval(() => this.trim(), Course.TRIM_EVERY_MS);
+    (this.trimmer as { unref?: () => void }).unref?.();
   }
 
-  /** The course plan, read again only when it changed. Whatever changes the plan touches sections.updated_at (or adds,
-   * removes or reorders rows), which this key notices. */
+  static TRIM_EVERY_MS = 10 * 60_000;
+
+  /** A connected page's stream reports the seq it has sent up to (`reader` is any object naming the stream); null when
+   * it disconnects. */
+  reached(reader: object, seq: number | null): void {
+    if (seq === null) this.readers.delete(reader);
+    else this.readers.set(reader, seq);
+  }
+
+  /** Deletes changes older than a day that no connected page still needs (LiveCopy.trim). */
+  trim(keepSeconds?: number): number {
+    const oldest = this.readers.size ? Math.min(...this.readers.values()) : this.sent;
+    try {
+      return this.live.trim(oldest, keepSeconds);
+    } catch {
+      return 0; // busy: next time
+    }
+  }
+
+  /** The course plan, read again only when it changed. A plan write stores a new "~version" in the plan's head (and
+   * touches the updated_at of sections it changes), which this key notices. */
   plan(): Plan {
     const key = JSON.stringify(
       this.db.get(
-        "SELECT (SELECT max(updated_at) || ':' || count(*) FROM sections) AS s, (SELECT count(*) FROM chapters) AS c, (SELECT count(*) FROM coverage) AS v, (SELECT length(value) FROM course_settings WHERE key = '~curriculum') AS h",
+        `SELECT (SELECT max(updated_at) || ':' || count(*) FROM sections) AS s, (SELECT count(*) FROM chapters) AS c, (SELECT count(*) FROM coverage) AS v, (SELECT length(value) || ':' || coalesce(json_extract(value, '$."~version"'), '') FROM course_settings WHERE key = '~curriculum') AS h`,
       ),
     );
     if (this.planCache?.key !== key) this.planCache = { key, plan: readModel(this.records) };
@@ -90,6 +114,7 @@ export class Course {
   }
 
   close(): void {
+    if (this.trimmer) clearInterval(this.trimmer);
     this.watcher.stop();
     this.db.close();
   }

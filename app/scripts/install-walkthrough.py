@@ -983,12 +983,19 @@ def fresh_shell_which_throughline(env: dict[str, str]) -> tuple[str | None, str]
         return found, effective
 
     shell = "/bin/zsh" if platform.system().lower() == "darwin" else "/bin/bash"
+    flags = "-lic" if platform.system().lower() == "darwin" else "-ic"
     probe_env = dict(env)
     probe_env["PATH"] = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-    res = run_cmd([shell, "-lc", 'printf "%s\\n%s\\n" "$(command -v throughline || true)" "$PATH"'], env=probe_env, timeout=30.0)
-    lines = res.stdout.splitlines()
-    found = lines[0].strip() if len(lines) >= 1 and lines[0].strip() else None
-    effective = lines[1].strip() if len(lines) >= 2 else ""
+    cmd = 'printf "\\n___TL_FOUND___%s\\n___TL_PATH___%s\\n" "$(command -v throughline || true)" "$PATH"'
+    res = run_cmd([shell, flags, cmd], env=probe_env, timeout=30.0)
+    found = None
+    effective = ""
+    for line in res.stdout.splitlines():
+        if line.startswith("___TL_FOUND___"):
+            val = line[len("___TL_FOUND___") :].strip()
+            found = val or None
+        elif line.startswith("___TL_PATH___"):
+            effective = line[len("___TL_PATH___") :].strip()
     return found, effective
 
 
@@ -1032,6 +1039,8 @@ def check_upgrade(server: LocalArtifactServer, base_env: dict[str, str], expecte
         stable_env["USERPROFILE"] = base_env["USERPROFILE"]
         stable_env["LOCALAPPDATA"] = base_env["LOCALAPPDATA"]
         stable_env["APPDATA"] = base_env["APPDATA"]
+        # GitHub Actions runs steps in pwsh (PowerShell 7), whose PSModulePath breaks Windows PowerShell 5.1 modules.
+        stable_env.pop("PSModulePath", None)
         ps_cmd = "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/keweijun/throughline/stable/install.ps1))) -NoOpen"
         old_inst = run_cmd(["powershell", "-NoProfile", "-Command", ps_cmd], env=stable_env, timeout=300.0)
     else:

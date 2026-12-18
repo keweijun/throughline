@@ -29,6 +29,7 @@ import { courseRoutes } from '../studio/course-routes';
 import { ChapterBuilds } from '../studio/builds';
 import { StudioError } from '../studio/studio';
 import '../ops/modules';
+import { executeOn } from '../ops/registry';
 import type { CourseEntry, Identity, Seams } from './seams';
 
 type Open = { entry: CourseEntry; course: Course; teacher: Teacher; builds: ChapterBuilds; streams: number; used: number; backgroundStarted?: boolean };
@@ -116,6 +117,9 @@ export class CourseServer {
       act(c, ({ teacher }, body) => teacher.answerCheck(c.req.param('id')!, c.req.param('turn')!, body.choice as number | 'unsure')),
     );
     app.post('/api/courses/:course/turns/:id/pause', (c) => act(c, ({ teacher }) => teacher.pause(c.req.param('id')!)));
+    // Course preferences (the teaching language), through the registered preferences.save (host.set_preferences).
+    // Python then paused running preparation the new language makes stale; preparation in the background is lane A's.
+    app.put('/api/courses/:course/preferences', (c) => act(c, ({ course }, body) => executeOn(course, { ...body, op: 'preferences.save' })));
 
     sourceRoutes(app);
     courseRoutes(app, act);

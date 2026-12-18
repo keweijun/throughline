@@ -4,11 +4,14 @@
 import { Hono } from 'hono';
 import { dirname, join } from 'node:path';
 import { CourseServer } from '../core/server/server';
+import { OperationError } from '../core/course/records';
+import { StudioError } from '../core/studio/studio';
 import type { ModelAccess } from '../core/model/runner';
 import { codexModels, localSeams } from './seams';
 import type { Studio } from '../core/studio/studio';
 import { LibraryCourses, libraryRoutes } from './library/routes';
 import { packageRoutes } from './library/package-routes';
+import { activityRoutes } from './activity';
 import { settingsRoutes, Seen, TeacherSettings } from './settings';
 import { CodexStatus, checkRoutes, codexAnswers, codexChecks, probeModel } from './checks';
 import { Launcher, launcherRoutes } from './launcher';
@@ -44,6 +47,10 @@ export interface ServerOptions {
   host?: { signIn: SignIn | null; onStop: (() => void) | null; release?: () => Promise<void> };
   /** Overrides for `/api/about` and `/api/update*` (primarily for tests). */
   updates?: Partial<UpdateRouteOptions>;
+  /** Overrides `/api/models` (tests pass a stand-in list). */
+  modelList?: () => Promise<unknown[]>;
+  /** Overrides `openPath` for `/api/library/show` and `/api/library/trash/show` (tests pass a stand-in). */
+  openPath?: (path: string) => unknown;
 }
 
 export function startServer(options: ServerOptions): Started {
@@ -55,15 +62,22 @@ export function startServer(options: ServerOptions): Started {
   // only to routes added after it).
   const app: Hono<any> = options.host ? new Hono() : (server.app as unknown as Hono<any>);
   if (options.host) {
+    app.onError((error, c) => {
+      if (error instanceof OperationError || error instanceof StudioError)
+        return c.json({ error: { code: error.code, message: error.message } }, error.code.startsWith('unknown_') ? 404 : 409);
+      console.error(error);
+      return c.json({ error: { code: 'internal', message: String((error as Error).message ?? error) } }, 500);
+    });
     app.use('*', guard(() => listeningPort, options.host.signIn));
     hostRoutes(app, { port: () => listeningPort, signIn: options.host.signIn, stop: options.host.onStop });
     app.route('/', server.app);
   }
-  libraryRoutes(app, courses, server);
+  libraryRoutes(app, courses, server, { open: options.openPath, studio: options.studio });
   packageRoutes(app, courses);
+  activityRoutes(app, courses);
   const settings = options.settings ?? new TeacherSettings();
   const seen = new Seen(join(dirname(settings.path), 'seen.json'));
-  settingsRoutes(app, { settings, seen, models: options.models ? async () => [] : undefined });
+  settingsRoutes(app, { settings, seen, models: options.modelList ?? (options.models ? async () => [] : undefined) });
   checkRoutes(app, options.checks ?? new CodexStatus(codexChecks, async () => codexAnswers(await probeModel(settings))));
   launcherRoutes(app, options.launcher ?? new Launcher(), () => seen.all().includes('launcher'));
   updateRoutes(app, {

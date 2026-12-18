@@ -101,7 +101,7 @@
   </div>
 
   <div class="bottom">
-    <button id="open-help" class="row" class:rail-tool={!expanded} onclick={() => (app.helpOpen = true)} aria-label={t('Help')} data-tip={t('Help and keyboard shortcuts (?)')}>
+    <button id="open-help" class="row" class:rail-tool={!expanded} onclick={() => (app.helpOpen = true)} aria-label={t('Help')} data-tip={t('Help')}>
       <span class="glyph"><Icon icon={CircleHelp} /></span>
       {#if expanded}<span class="label">{t('Help')}</span>{/if}
     </button>

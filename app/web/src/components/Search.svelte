@@ -259,7 +259,7 @@
     <span><kbd>Enter</kbd> {t('to open')}</span>
     <span><kbd>Tab</kbd> {t('to switch category')}</span>
     <span><kbd>Esc</kbd> {t('to close')}</span>
-    <span class="shortcut">Shift Shift · {mac ? '⌘K' : 'Ctrl+K'}</span>
+    <span class="shortcut">{mac ? '⌘K' : 'Ctrl+K'}</span>
   </footer>
 </dialog>
 

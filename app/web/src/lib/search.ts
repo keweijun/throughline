@@ -6,7 +6,7 @@ import { live } from './live.svelte';
 import type { Ref } from './reader.svelte';
 
 /**
- * Search across the course (Shift Shift): section and chapter titles, lessons, side questions and their answers,
+ * Search across the course (Ctrl+K): section and chapter titles, lessons, side questions and their answers,
  * exercises with the learner's answers and the feedback on them, review questions and notes, all from the state the
  * interface already holds. Source text is not in the state; the host searches it (`/api/courses/:c/search/sources`).
  */

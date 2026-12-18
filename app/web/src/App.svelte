@@ -319,23 +319,12 @@
     }
   }
 
-  // Search opens with Shift pressed twice on its own, as in JetBrains IDEs, or with Ctrl+K (⌘K on a Mac).
+  // The keyboard keeps only what every app has: Ctrl+K (⌘K on a Mac) for search, Esc to close, and the keys that scroll.
+  // Single-letter shortcuts were dropped: typed outside a box, a letter opened a panel or moved the lesson on.
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-  let shiftAlone = false;
-  let shiftAt = 0;
   const searchable = () => live.loaded && !app.libraryOpen && !app.searchOpen;
 
-  function onKeyUp(event: KeyboardEvent) {
-    if (event.key !== 'Shift' || !shiftAlone) return;
-    shiftAlone = false;
-    if (event.timeStamp - shiftAt < 400 && searchable()) {
-      shiftAt = 0;
-      app.searchOpen = true;
-    } else shiftAt = event.timeStamp;
-  }
-
   function onKey(event: KeyboardEvent) {
-    shiftAlone = event.key === 'Shift' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey;
     if (event.key.toLowerCase() === 'k' && (mac ? event.metaKey : event.ctrlKey) && !event.altKey && !event.shiftKey && searchable()) {
       event.preventDefault();
       app.searchOpen = true;
@@ -348,25 +337,11 @@
       else if (reader.panelShown && panelCoversLesson()) reader.panelOpen = false;
       return;
     }
-    if (scrollStageByKey(event)) return;
-    const target = event.target as HTMLElement;
-    if (app.libraryOpen || event.metaKey || event.ctrlKey || event.altKey || target.closest('input, textarea, select, [contenteditable], dialog')) return;
-    if (event.key === '/') {
-      event.preventDefault();
-      reader.openPanel('questions');
-      requestAnimationFrame(() => document.getElementById('question-input')?.focus());
-    } else if (event.key === '[') step(-1);
-    else if (event.key === ']') step(1);
-    else if (event.key === 'r') app.toggleRoute();
-    else if (event.key === 'c') (document.getElementById('continue-step') as HTMLButtonElement | null)?.click();
-    else if (event.key === 's') reader.panelShown && reader.panelTab === 'source' ? (reader.panelOpen = false) : reader.openPanel('source');
-    else if (event.key === 'n') reader.panelShown && reader.panelTab === 'notes' ? (reader.panelOpen = false) : reader.openPanel('notes');
-    else if (event.key === 'd' && host.offer.studio !== false) studioShown() ? (app.courseOpen = false) : showStudio({ focus: true });
-    else if (event.key === '?') app.helpOpen = true;
+    scrollStageByKey(event);
   }
 </script>
 
-<svelte:window onkeydown={onKey} onkeyup={onKeyUp} onpointerdown={() => (shiftAlone = false)} />
+<svelte:window onkeydown={onKey} />
 
 <div class="shell" class:withSidebar>
 {#if withSidebar}<AppSidebar bind:this={sidebar} bind:expanded />{/if}

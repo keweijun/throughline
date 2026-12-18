@@ -6,6 +6,7 @@
   import { course } from '../lib/course.svelte';
 
   let { studying, local }: { studying: boolean; local: boolean } = $props();
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 
   const updateStatus = $derived.by(() => {
     if (course.updating?.failed) return t('Update failed');
@@ -24,10 +25,10 @@
   const openQuestions = $derived(app.openQuestions);
 
   // What accompanies the reading, in the side panel's order (ADR 0017): Questions, used most; Source; Notes.
-  const all: { tab: PanelTab; label: () => string; key: string; icon: IconNode }[] = [
-    { tab: 'questions', label: () => t('Questions'), key: '/', icon: MessagesSquare },
-    { tab: 'source', label: () => t('Source'), key: 's', icon: Files },
-    { tab: 'notes', label: () => t('Notes'), key: 'n', icon: SquarePen },
+  const all: { tab: PanelTab; label: () => string; icon: IconNode }[] = [
+    { tab: 'questions', label: () => t('Questions'), icon: MessagesSquare },
+    { tab: 'source', label: () => t('Source'), icon: Files },
+    { tab: 'notes', label: () => t('Notes'), icon: SquarePen },
   ];
   const views = $derived(all.filter((view) => app.tabs.includes(view.tab)));
 
@@ -50,8 +51,7 @@
         aria-controls="auxiliary"
         aria-pressed={showing(view.tab)}
         aria-label={view.label()}
-        data-tip={view.label() + '  ' + view.key}
-        aria-keyshortcuts={view.key}
+        data-tip={view.label()}
         class:activated={activated === view.tab}
         onpointerdown={() => (activated = view.tab)}
         onpointerleave={() => (activated = null)}
@@ -63,7 +63,7 @@
     {/each}
     <button id="open-search" class="view rail-tool"
       aria-label={t('Search this course')} aria-keyshortcuts="Control+k Meta+k"
-      data-tip={t('Search this course (Shift Shift)')}
+      data-tip={t('Search this course') + '  ' + (mac ? '⌘K' : 'Ctrl+K')}
       class:activated={activated === 'search'}
       onpointerdown={() => (activated = 'search')}
       onpointerleave={() => (activated = null)}
@@ -74,7 +74,7 @@
   {#if local}
     <div class="utilities">
       <button id="open-help" class="view rail-tool" aria-label={t('Help')}
-        data-tip={t('Help and keyboard shortcuts (?)')} onclick={() => (course.helpOpen = true)}>
+        data-tip={t('Help')} onclick={() => (course.helpOpen = true)}>
         <Icon icon={CircleHelp} />
       </button>
       <button id="open-settings" class="view rail-tool" aria-label={t('Settings')}

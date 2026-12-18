@@ -507,7 +507,9 @@ def check_setup(exe: Path, base_env: dict[str, str]) -> Path:
     if actual_files != expected_files:
         raise CheckFailure("setup", f"Installed skill files {actual_files} != repo skill files {expected_files}")
     for rel in expected_files:
-        if (skill_dir / rel).read_bytes() != (repo_skill / rel).read_bytes():
+        actual_text = (skill_dir / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
+        expected_text = (repo_skill / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
+        if actual_text != expected_text:
             raise CheckFailure("setup", f"Installed skill file differs from repo: {rel}")
 
     # 2. Library folder

@@ -117,7 +117,8 @@ class RedirectExecution(unittest.TestCase):
             self.assertEqual(call_env['THROUGHLINE_INSTALLING'], '1')
             self.assertEqual(call_env['THROUGHLINE_REDIRECT_NO_OPEN'], '1')
             self.assertEqual(call_env['THROUGHLINE_REDIRECT_LANGUAGE'], 'zh-CN')
-            self.assertNotIn('PSModulePath', call_env)
+            # Windows keeps environment names in upper case, so compare them without case.
+            self.assertNotIn('psmodulepath', [name.lower() for name in call_env])
 
             # Success path schedules cleanup and exits 0.
             stage_dir.mkdir(exist_ok=True)
@@ -132,7 +133,7 @@ class RedirectExecution(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertFalse(src.exists())
             cleanup.assert_called_once_with([stage_dir])
-            self.assertIn('PSModulePath', pwsh_run.call_args.kwargs['env'])
+            self.assertIn('psmodulepath', [name.lower() for name in pwsh_run.call_args.kwargs['env']])
 
 
 if __name__ == '__main__':

@@ -21,7 +21,13 @@ const APP = resolve(import.meta.dir, '..');
 const REPO = resolve(APP, '..');
 const SPECS = join(REPO, 'web/tests');
 const STAGE = join(REPO, '.browser-tests');
-const HOSTS = join(APP, 'tests/browser/hosts');
+const BROWSER = join(APP, 'tests/browser');
+const HOSTS = join(BROWSER, 'hosts');
+// Keep rewrite-only cases next to their fixture. Only the staged copy is a .spec.ts so bun test leaves it to Playwright.
+const sourcePath = (spec: string) => {
+  const local = join(BROWSER, spec.replace(/\.spec\.ts$/, '.browser.ts'));
+  return existsSync(local) ? local : join(SPECS, spec);
+};
 
 const argv = process.argv.slice(2);
 // Everything after `--` is Playwright's. Bun drops a leading `--` (`browser-tests.ts -- --grep x` arrives as
@@ -34,12 +40,13 @@ const passed = split < 0 ? [] : argv.slice(argv[split] === '--' ? split + 1 : sp
 
 /** The fixture hosts a spec starts: every course('<module>') it calls. */
 function hostsOf(spec: string): string[] {
-  const text = readFileSync(join(SPECS, spec), 'utf8');
+  const text = readFileSync(sourcePath(spec), 'utf8');
   return [...new Set([...text.matchAll(/course\(\s*'([a-z_]+)'/g)].map((m) => m[1]))];
 }
 
 const all = readdirSync(SPECS)
   .filter((f) => f.endsWith('.spec.ts') && !f.startsWith('online-'))
+  .concat(readdirSync(BROWSER).filter((f) => f.endsWith('.browser.ts')).map((f) => f.replace('.browser.ts', '.spec.ts')))
   .sort();
 const missing = (spec: string) => hostsOf(spec).filter((h) => !existsSync(join(HOSTS, `${h}.ts`)));
 
@@ -64,7 +71,7 @@ if (build.status !== 0) process.exit(build.status ?? 1);
 rmSync(STAGE, { recursive: true, force: true });
 mkdirSync(join(STAGE, 'tests'), { recursive: true });
 for (const spec of chosen) {
-  const source = readFileSync(join(SPECS, spec), 'utf8');
+  const source = readFileSync(sourcePath(spec), 'utf8');
   writeFileSync(join(STAGE, 'tests', spec), adaptSpec(spec, source));
 }
 writeFileSync(

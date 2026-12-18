@@ -30,6 +30,16 @@ export function showStudio({ thread = null, focus = false }: { thread?: string |
   if (focus) studio.focusRequest++;
 }
 
+/** Open the library's Studio with a new chat, from either the library or the course switcher. */
+export function startCourse(prompt = '') {
+  if (!app.libraryOpen) app.showLibrary();
+  app.libraryView = 'new';
+  studio.setScope('library');
+  studio.newThread();
+  drafts.set('studio:library:new', prompt);
+  studio.focusRequest++;
+}
+
 /** Shows Review on what was open there last in this course (its home the first time). */
 export function showReview() {
   learning.showReview();

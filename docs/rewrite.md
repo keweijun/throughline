@@ -243,9 +243,13 @@ Throughline 1.0 ships as one self-contained executable per platform (Proposed AD
 - **Logs**: `host.log` is written by the host's own small rotating writer (2 MiB × 3), not Python's logging handler;
   what a crash prints before it goes to `host-output.log`, as before.
 
+## Local navigation
+
+In the local app, select the course title at the top left to search courses, open All courses or start a new course. Help and Settings stay at the top right. The course route stays on the left in Learn. Search sits under Notes on the right and still opens with Ctrl/Cmd+K or two presses of Shift. A host can keep its own grouped sidebar outside the course (ADR 0017).
+
 ## Browser tests
 
-The Python app's Playwright specs in `web/tests/` run unchanged against the new app:
+The browser runner stages the Python app’s Playwright specs from `web/tests/` with the adaptations listed below. Rewrite-specific specs live in `app/tests/browser/*.browser.ts` and run alongside them.
 
 ```
 bun scripts/browser-tests.ts --list            which specs are ready, and which fixture hosts each still waits for
@@ -565,6 +569,7 @@ live copy, loaded section bodies and sources), reopen 3/3.
 - Skipped, the behaviour is dropped: `reloads.spec.ts` (counts Python's whole-state `/api/state` reloads; the live copy
   applies changes row by row), `library.spec.ts` "a note from a page whose course was switched elsewhere…" and
   `library-care.spec.ts` "deleting the open course closes it…" (one open course per host, dropped by lane D).
+- Adapted for Local navigation: the course switcher replaces the global sidebar in the staged specs. Search, theme and narrow Studio checks use the right rail and the space left beside it.
 - Adapted: `load-errors.spec.ts` fails `/live` with a rewrite error instead of `/api/state` with a Python `KeyError`;
   `library.spec.ts` runs `course.init`/`cover.save` through `bun local/cli.ts` instead of `.venv/bin/python`;
   `latex-input.spec.ts` clears the box instead of pressing Enter mid-test (Enter sends the answer, as today; the live

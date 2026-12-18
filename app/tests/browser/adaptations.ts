@@ -34,7 +34,7 @@ export const SKIPS: SpecSkip[] = [
   },
 ];
 
-/** Narrow replacements for specs that assume a Python-only endpoint, error name, or .venv/bin/python binary. */
+/** Narrow replacements for specs that assume the earlier navigation, a Python-only endpoint, error name, or binary. */
 export const REWRITES: SpecRewrite[] = [
   {
     spec: 'latex-input.spec.ts',
@@ -94,6 +94,86 @@ export const REWRITES: SpecRewrite[] = [
       "  courseOperation(path.join(library.root, 'quantum-v1'), { op: 'cover.save', name: 'QM', pattern: 'orbits' });",
     ].join('\n'),
   },
+  // The local course switcher is the only course list outside the library (ADR 0017).
+  ...['chapters', 'drafts', 'library-care', 'library', 'navigation', 'studio'].flatMap((name) => {
+    const spec = name + '.spec.ts';
+    const reason = 'Reach All courses from a course, an already open switcher or the library.';
+    return [
+      { spec, reason, find: 'import { test, expect', replace: 'import { test, expect, openAllCourses' },
+      { spec, reason, find: "await page.locator('#open-courses').click();", replace: 'await openAllCourses(page);' },
+    ];
+  }),
+  {
+    spec: 'library.spec.ts',
+    reason: 'The course list is only mounted while the switcher is open.',
+    find: '#app-sidebar .course-list',
+    replace: '.course-list',
+  },
+  {
+    spec: 'navigation.spec.ts',
+    reason: 'Search is on the right rail. The course switcher respects reduced motion.',
+    find: `  const rail = page.locator('#app-sidebar');
+  const search = page.getByRole('button', { name: 'Search this course' });
+  await expect(page.locator('.topbar').getByRole('button', { name: 'Search this course' })).toBeVisible();
+  await expect(rail.getByRole('button', { name: 'Search this course' })).toHaveCount(0);
+  await rail.getByRole('button', { name: 'Expand the sidebar' }).click();
+  await expect(rail.getByRole('searchbox', { name: 'Find a course' })).toBeVisible();
+  await expect(rail).toHaveCSS('transition-duration', '0s');
+  await rail.getByRole('button', { name: 'Collapse the sidebar' }).click();`,
+    replace: `  const search = page.locator('#panel-rail').getByRole('button', { name: 'Search this course' });
+  await expect(page.locator('#app-sidebar')).toHaveCount(0);
+  await expect(page.locator('.topbar #open-help')).toBeVisible();
+  await expect(page.locator('.topbar #open-settings')).toBeVisible();
+  await page.locator('#switch-course').click();
+  await expect(page.getByRole('searchbox', { name: 'Find a course' })).toBeFocused();
+  await expect(page.locator('#course-picker')).toHaveCSS('animation-name', 'none');
+  await page.keyboard.press('Escape');`,
+  },
+  {
+    spec: 'reader.spec.ts',
+    reason: 'The right rail takes the theme colour in Local.',
+    find: "const rail = page.locator('#app-sidebar');",
+    replace: "const rail = page.locator('#panel-rail');",
+  },
+  {
+    spec: 'studio.spec.ts',
+    reason: 'Check the switcher for cover art while it is open.',
+    find: "  await expect(page.locator('.sidebar').locator('svg.pattern, .cover')).toHaveCount(0);",
+    replace: `  await page.locator('#switch-course').click();
+  await expect(page.locator('#course-picker')).toBeVisible();
+  await expect(page.locator('#course-picker svg.pattern, #course-picker .cover')).toHaveCount(0);`,
+  },
+  {
+    spec: 'studio.spec.ts',
+    reason: 'All courses is marked current on the library page, which has no switcher.',
+    find: `  // The open course is marked only after leaving the library.
+  await page.locator('#toggle-sidebar').click();
+  await expect(page.locator('.course-list')).toBeVisible();
+  await expect(page.locator('.course-list [aria-current="page"]')).toHaveCount(0);`,
+    replace: `  await expect(page.locator('.topbar #open-courses')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#switch-course')).toHaveCount(0);`,
+  },
+  {
+    spec: 'studio.spec.ts',
+    reason: 'Open the switcher to check the current course.',
+    find: `  await expect(page.locator('.course-list [aria-current="page"]')).toHaveCount(1);`,
+    replace: `  await page.locator('#switch-course').click();
+  await expect(page.locator('.course-list [aria-current="page"]')).toHaveAccessibleName('Waves');`,
+  },
+  {
+    spec: 'studio.spec.ts',
+    reason: 'Keep the same narrow Studio column now that the left sidebar is gone.',
+    find: `  // window is 860px of page plus the two sidebars.)
+  await page.setViewportSize({ width: 968, height: 700 });`,
+    replace: `  // window is 860px of page plus the right rail.)
+  await page.setViewportSize({ width: 920, height: 700 });`,
+  },
+  ...['library', 'studio'].map((name) => ({
+    spec: name + '.spec.ts',
+    reason: 'The course title toggles the searchable course list.',
+    find: '#toggle-sidebar',
+    replace: '#switch-course',
+  })),
 ];
 
 /** Applies every rewrite and skip registered for `spec` to its source text, throwing if any target no longer matches. */
@@ -105,7 +185,7 @@ export function adaptSpec(spec: string, source: string): string {
       throw new Error(`Browser test rewrite for ${spec} no longer matches (${rewrite.reason})`);
     }
     // A function, so `$$` in the replacement stays as written rather than reading as a replacement pattern.
-    out = out.replace(rewrite.find, () => rewrite.replace);
+    out = out.replaceAll(rewrite.find, () => rewrite.replace);
   }
   for (const skip of SKIPS) {
     if (skip.spec !== spec) continue;

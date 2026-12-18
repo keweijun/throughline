@@ -147,7 +147,7 @@
   });
 </script>
 
-{#snippet editingNote()}{t("Editing note · only you see this")}{/snippet}
+{#snippet editingNote()}{t("Editing note")}{/snippet}
 
 <section class="notes-panel panel-view" aria-labelledby="notes-title">
   <header class="panel-head">
@@ -256,7 +256,7 @@
 
   {#if host.offer.learn && (viewing || quote)}
     {#snippet target()}
-      {quote ? t("Note on this passage · only you see this") : t("Note on {section} · only you see this", { section: course.section(viewing)?.title ?? '' })}
+      {quote ? t("Note on this passage") : t("Note on {section}", { section: course.section(viewing)?.title ?? '' })}
     {/snippet}
     <div class="panel-foot">
       <Composer
@@ -269,7 +269,7 @@
         mark="save"
         onsubmit={add}
         header={target}
-        quote={quote ? { text: quote.passage, source: quote.source?.label, id: 'note-selection' } : null}
+        quote={quote ? { text: quote.passage, source: quote.source?.label, id: 'note-selection', mine: true } : null}
         onremovequote={() => (learning.noteQuote = null)}
         compact
         imagesKey={draftKey}

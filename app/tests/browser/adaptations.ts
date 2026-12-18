@@ -37,6 +37,12 @@ export const SKIPS: SpecSkip[] = [
 /** Narrow replacements for specs that assume the earlier navigation, a Python-only endpoint, error name, or binary. */
 export const REWRITES: SpecRewrite[] = [
   {
+    spec: 'annotations.spec.ts',
+    reason: 'The note box no longer adds "· only you see this" to its label (the owner found it odd).',
+    find: ' · only you see this',
+    replace: '',
+  },
+  {
     spec: 'lists.spec.ts',
     reason: 'The source list stays mounted behind the reader to keep its filters. Check the visible document heading.',
     find: "page.locator('.source-view h2')",

@@ -26,6 +26,7 @@ import platform
 import re
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -317,6 +318,22 @@ def dump_host_logs(library: Path) -> None:
                 log(p.read_text(encoding="utf-8", errors="replace")[-4000:])
             except OSError as exc:
                 log(f"(could not read {p}: {exc})")
+
+
+def get_windows_machine_path() -> str:
+    import winreg  # type: ignore[import-not-found]
+
+    with winreg.OpenKey(
+        winreg.HKEY_LOCAL_MACHINE,
+        r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
+        0,
+        winreg.KEY_READ,
+    ) as key:
+        try:
+            value, _ = winreg.QueryValueEx(key, "Path")
+            return str(value)
+        except FileNotFoundError:
+            return ""
 
 
 def get_windows_user_path() -> str:
@@ -913,11 +930,286 @@ def check_self_update(
             run_cmd([str(exe_cleanup), "stop"], env=update_env, timeout=15.0)
 
 
+def load_python_fixture_course(course_dir: Path) -> str:
+    """Materialize tests/fixtures/courses/format-7.sql into course_dir and return course.sqlite3's SHA-256."""
+    fixture = REPO / "tests" / "fixtures" / "courses" / "format-7.sql"
+    if not fixture.is_file():
+        raise CheckFailure("upgrade", f"Course fixture missing: {fixture}")
+
+    # Load NOTES from tests/fixtures/make_course.py without importing its runtime dependencies.
+    make_course_text = (REPO / "tests" / "fixtures" / "make_course.py").read_text(encoding="utf-8")
+    m = re.search(r"NOTES = '''(.*?)'''", make_course_text, re.DOTALL)
+    if not m:
+        raise CheckFailure("upgrade", "Could not extract NOTES from tests/fixtures/make_course.py")
+    notes_bytes = m.group(1).encode("utf-8")
+
+    course_dir.mkdir(parents=True, exist_ok=True)
+    escaped_path = json.dumps(str(course_dir))[1:-1].replace("'", "''")
+    db_path = course_dir / "course.sqlite3"
+    db = sqlite3.connect(str(db_path))
+    try:
+        db.executescript(fixture.read_text(encoding="utf-8").replace("@COURSE@", escaped_path))
+        sources = [json.loads(value) for (value,) in db.execute("SELECT value FROM documents WHERE namespace='sources'")]
+    finally:
+        db.close()
+
+    (course_dir / "inputs").mkdir(parents=True, exist_ok=True)
+    (course_dir / "inputs" / "notes.md").write_bytes(notes_bytes)
+    notes_sha = hashlib.sha256(notes_bytes).hexdigest()
+    for src in sources:
+        if src.get("revision") != notes_sha:
+            raise CheckFailure("upgrade", f"Fixture source revision {src.get('revision')} != NOTES sha256 {notes_sha}")
+        src_dir = course_dir / "sources" / src["id"]
+        src_dir.mkdir(parents=True, exist_ok=True)
+        (src_dir / src["revision"]).write_bytes(notes_bytes)
+    return sha256_file(db_path)
+
+
+def fresh_shell_which_throughline(env: dict[str, str]) -> tuple[str | None, str]:
+    """Resolve `throughline` the way a brand-new user terminal would, returning (resolved_path, effective_path)."""
+    if os.name == "nt":
+        machine_path = get_windows_machine_path()
+        user_path = get_windows_user_path()
+        raw = ";".join(p for p in (machine_path, user_path) if p)
+        # Expand %USERPROFILE%, %LOCALAPPDATA%, etc. against env.
+        old_env = os.environ.copy()
+        try:
+            os.environ.update(env)
+            effective = os.path.expandvars(raw)
+        finally:
+            os.environ.clear()
+            os.environ.update(old_env)
+        found = shutil.which("throughline", path=effective)
+        return found, effective
+
+    shell = "/bin/zsh" if platform.system().lower() == "darwin" else "/bin/bash"
+    probe_env = dict(env)
+    probe_env["PATH"] = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+    res = run_cmd([shell, "-lc", 'printf "%s\\n%s\\n" "$(command -v throughline || true)" "$PATH"'], env=probe_env, timeout=30.0)
+    lines = res.stdout.splitlines()
+    found = lines[0].strip() if len(lines) >= 1 and lines[0].strip() else None
+    effective = lines[1].strip() if len(lines) >= 2 else ""
+    return found, effective
+
+
+def clean_before_upgrade(base_env: dict[str, str]) -> None:
+    """Remove any Throughline 1.0 install/setup artifacts from Checks 1-4 so Check 5 starts from a clean slate."""
+    exe = expected_default_exe(base_env)
+    if exe.is_file():
+        run_cmd([str(exe), "stop"], env=base_env, timeout=15.0)
+    if os.name == "nt":
+        shutil.rmtree(exe.parent, ignore_errors=True)
+        norm_bin = os.path.normcase(str(exe.parent).rstrip("\\"))
+        cur_path = get_windows_user_path()
+        kept = [p for p in cur_path.split(";") if p.strip() and os.path.normcase(p.strip().rstrip("\\")) != norm_bin]
+        set_windows_user_path(";".join(kept))
+        lnk = Path(base_env["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Throughline.lnk"
+        lnk.unlink(missing_ok=True)
+    else:
+        exe.unlink(missing_ok=True)
+        (exe.parent / "guided-learning").unlink(missing_ok=True)
+        if platform.system().lower() == "darwin":
+            for d in (Path(base_env.get("THROUGHLINE_APPLICATIONS", "/Applications")), Path(base_env["HOME"]) / "Applications"):
+                shutil.rmtree(d / "Throughline.app", ignore_errors=True)
+        else:
+            xdg_data = Path(base_env.get("XDG_DATA_HOME") or (Path(base_env["HOME"]) / ".local" / "share"))
+            (xdg_data / "applications" / "throughline.desktop").unlink(missing_ok=True)
+            (xdg_data / "icons" / "throughline.png").unlink(missing_ok=True)
+    shutil.rmtree(expected_skills_dir(base_env) / "throughline", ignore_errors=True)
+    shutil.rmtree(expected_library(base_env), ignore_errors=True)
+
+
+def check_upgrade(server: LocalArtifactServer, base_env: dict[str, str], expected_new_version: str) -> None:
+    log("\n=== Check 5: upgrade from Python Throughline (stable) ===")
+    clean_before_upgrade(base_env)
+
+    # 1. Install Python Throughline the exact way `stable`'s README tells a learner to.
+    log("Installing Python Throughline from `stable`...")
+    stable_env = dict(os.environ)
+    for var in ("THROUGHLINE_HOME", "GUIDED_LEARNING_HOME", "THROUGHLINE_INSTALL_DIR", "THROUGHLINE_SKILLS_DIR", "THROUGHLINE_UPDATE_URL", "THROUGHLINE_DOWNLOAD_URL", "XDG_BIN_HOME"):
+        stable_env.pop(var, None)
+    if os.name == "nt":
+        stable_env["USERPROFILE"] = base_env["USERPROFILE"]
+        stable_env["LOCALAPPDATA"] = base_env["LOCALAPPDATA"]
+        stable_env["APPDATA"] = base_env["APPDATA"]
+        ps_cmd = "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/keweijun/throughline/stable/install.ps1))) -NoOpen"
+        old_inst = run_cmd(["powershell", "-NoProfile", "-Command", ps_cmd], env=stable_env, timeout=300.0)
+    else:
+        stable_env["HOME"] = base_env["HOME"]
+        if "XDG_CONFIG_HOME" in base_env:
+            stable_env["XDG_CONFIG_HOME"] = base_env["XDG_CONFIG_HOME"]
+        if "XDG_DATA_HOME" in base_env:
+            stable_env["XDG_DATA_HOME"] = base_env["XDG_DATA_HOME"]
+        if "THROUGHLINE_APPLICATIONS" in base_env:
+            stable_env["THROUGHLINE_APPLICATIONS"] = base_env["THROUGHLINE_APPLICATIONS"]
+        sh_cmd = "curl -LsSf https://raw.githubusercontent.com/keweijun/throughline/stable/install.sh | sh -s -- --no-open"
+        old_inst = run_cmd(["sh", "-c", sh_cmd], env=stable_env, timeout=300.0)
+
+    log(old_inst.stdout)
+    if old_inst.stderr:
+        log(f"[stable installer stderr]\n{old_inst.stderr}")
+    if old_inst.returncode != 0:
+        raise CheckFailure("upgrade", f"Installing Python Throughline from stable failed (rc={old_inst.returncode})")
+
+    old_found, old_shell_path = fresh_shell_which_throughline(stable_env)
+    log(f"After stable install, fresh shell resolves `throughline` -> {old_found!r}")
+    if not old_found:
+        raise CheckFailure("upgrade", f"Fresh shell could not find Python Throughline after stable install (PATH={old_shell_path!r})")
+    old_ver_res = run_cmd([old_found, "--version"], env=dict(stable_env, PATH=old_shell_path), timeout=30.0)
+    old_ver = old_ver_res.stdout.strip()
+    log(f"Python Throughline version: {old_ver!r}")
+    if old_ver_res.returncode != 0 or not old_ver.startswith("0."):
+        raise CheckFailure("upgrade", f"Expected Python Throughline 0.x version, got rc={old_ver_res.returncode} out={old_ver!r} err={old_ver_res.stderr!r}")
+
+    # 2. Populate the learner's library with a Python-format (format 7) course and verify Python Throughline sees it.
+    library = expected_library(base_env)
+    course_dir = library / "quantum"
+    pre_convert_sha = load_python_fixture_course(course_dir)
+    old_courses = run_cmd([old_found, "courses"], env=dict(stable_env, PATH=old_shell_path), timeout=30.0)
+    if old_courses.returncode != 0 or "quantum" not in old_courses.stdout:
+        raise CheckFailure("upgrade", f"Python Throughline did not list fixture course: rc={old_courses.returncode} out={old_courses.stdout!r} err={old_courses.stderr!r}")
+    log(f"Seeded Python format-7 course at {course_dir} (sha256={pre_convert_sha[:12]}...)")
+
+    # 3. Run the new 1.0 installer and setup (against local HTTP server, clean PATH).
+    log("Running new 1.0 installer over existing Python Throughline installation...")
+    new_inst = run_installer(download_url=f"{server.base_url}/release", base_env=base_env)
+    log(new_inst.stdout)
+    if new_inst.stderr:
+        log(f"[new installer stderr]\n{new_inst.stderr}")
+    if new_inst.returncode != 0:
+        raise CheckFailure("upgrade", f"New 1.0 installer failed over Python Throughline (rc={new_inst.returncode})")
+
+    expected_new_exe = expected_default_exe(base_env)
+    if not expected_new_exe.is_file():
+        raise CheckFailure("upgrade", f"New 1.0 executable missing at {expected_new_exe}")
+
+    # 4. Check which `throughline` a fresh learner shell now finds (must NOT be shadowed by Python's install).
+    failures: list[str] = []
+    new_found, new_shell_path = fresh_shell_which_throughline(stable_env)
+    log(f"After 1.0 install, fresh shell resolves `throughline` -> {new_found!r}")
+    log(f"Fresh shell PATH: {new_shell_path}")
+    if not new_found:
+        failures.append(f"Fresh shell could not find `throughline` after 1.0 install (PATH={new_shell_path!r})")
+    else:
+        found_ver_res = run_cmd([new_found, "--version"], env=dict(stable_env, PATH=new_shell_path), timeout=30.0)
+        found_ver = found_ver_res.stdout.strip()
+        log(f"Fresh shell `throughline --version` -> {found_ver!r} (from {new_found})")
+        resolved_found = os.path.normcase(os.path.realpath(new_found))
+        resolved_expected = os.path.normcase(os.path.realpath(str(expected_new_exe)))
+        if resolved_found != resolved_expected or found_ver != expected_new_version:
+            failures.append(
+                f"Old Python Throughline shadows the new binary in a fresh shell: "
+                f"shell resolved {new_found!r} (version {found_ver!r}), expected {str(expected_new_exe)!r} (version {expected_new_version!r}). "
+                f"Fresh PATH={new_shell_path!r}"
+            )
+
+    # 5. Check that the new 1.0 executable finds the library, lists `quantum` without converting it,
+    #    and converts it on first open keeping the exact format-7 backup and serving its records.
+    courses_res = run_cmd([str(expected_new_exe), "courses"], env=base_env, timeout=30.0)
+    if courses_res.returncode != 0:
+        raise CheckFailure("upgrade", f"`throughline courses` failed (rc={courses_res.returncode}): {courses_res.stdout} {courses_res.stderr}")
+    courses_data = json.loads(courses_res.stdout)
+    if not courses_data.get("ok"):
+        raise CheckFailure("upgrade", f"`throughline courses` returned error: {courses_data}")
+    listed = courses_data["result"]["courses"]
+    q_entry = next((c for c in listed if c.get("name") == "quantum"), None)
+    if q_entry is None:
+        raise CheckFailure("upgrade", f"Course `quantum` not found in `throughline courses`: {listed}")
+    if q_entry.get("title") != "Introductory Quantum Mechanics":
+        raise CheckFailure("upgrade", f"Unexpected course title in listing: {q_entry}")
+    if q_entry.get("convert") != "needed":
+        raise CheckFailure("upgrade", f"Expected format-7 course to report convert='needed' before open, got: {q_entry}")
+
+    backup_path = course_dir / "backups" / "course-format-7.sqlite3"
+    if backup_path.exists():
+        raise CheckFailure("upgrade", f"Listing converted the course prematurely (backup already exists: {backup_path})")
+
+    port = free_port()
+    try:
+        open_res = run_cmd([str(expected_new_exe), "open", "--no-browser", "--port", str(port)], env=base_env, timeout=45.0)
+        if open_res.returncode != 0:
+            dump_host_logs(library)
+            raise CheckFailure("upgrade", f"`throughline open` failed after upgrade: {open_res.stdout}\n{open_res.stderr}")
+        wait_for_health(port)
+        key = (library / ".throughline" / "host.key").read_text(encoding="ascii").strip()
+        auth = {"X-Throughline-Key": key}
+
+        # Verify GET /api/library sees `quantum` before conversion.
+        st_lib, _, body_lib = http_request(f"http://127.0.0.1:{port}/api/library", headers=auth)
+        if st_lib != 200:
+            raise CheckFailure("upgrade", f"GET /api/library returned {st_lib}: {body_lib!r}")
+        lib_q = next((c for c in json.loads(body_lib).get("courses", []) if c.get("name") == "quantum"), None)
+        if not lib_q or lib_q.get("convert") != "needed":
+            raise CheckFailure("upgrade", f"GET /api/library before open did not list quantum with convert='needed': {lib_q}")
+
+        # Open `quantum` -> triggers conversion on first open.
+        st_open, _, body_open = http_request(
+            f"http://127.0.0.1:{port}/api/library/open",
+            method="POST",
+            headers={**auth, "Content-Type": "application/json"},
+            body=json.dumps({"name": "quantum"}).encode("utf-8"),
+            timeout=60.0,
+        )
+        if st_open != 200:
+            dump_host_logs(library)
+            raise CheckFailure("upgrade", f"POST /api/library/open returned {st_open}: {body_open!r}")
+        course_key = json.loads(body_open).get("key")
+        if not course_key:
+            raise CheckFailure("upgrade", f"POST /api/library/open returned no course key: {body_open!r}")
+
+        # Verify backup exists and is byte-identical to the pre-conversion format-7 database.
+        if not backup_path.is_file():
+            raise CheckFailure("upgrade", f"Format-7 backup missing after first open: {backup_path}")
+        backup_sha = sha256_file(backup_path)
+        if backup_sha != pre_convert_sha:
+            raise CheckFailure("upgrade", f"Backup SHA-256 {backup_sha} != original format-7 DB SHA-256 {pre_convert_sha}")
+
+        # Verify course.sqlite3 is now format 1000.
+        db = sqlite3.connect(str(course_dir / "course.sqlite3"))
+        try:
+            user_version = db.execute("PRAGMA user_version").fetchone()[0]
+        finally:
+            db.close()
+        if user_version != 1000:
+            raise CheckFailure("upgrade", f"Converted course.sqlite3 PRAGMA user_version={user_version}, expected 1000")
+
+        # Verify live tables and section bodies are served from the converted course.
+        st_live, _, body_live = http_request(f"http://127.0.0.1:{port}/api/courses/{course_key}/live", headers=auth)
+        if st_live != 200:
+            dump_host_logs(library)
+            raise CheckFailure("upgrade", f"GET /api/courses/{course_key}/live returned {st_live}: {body_live!r}")
+        tables = json.loads(body_live).get("tables", {})
+        for tbl in ("sections", "lessons", "turns", "annotations", "memory_entries", "exercises", "side_questions", "sources"):
+            rows = tables.get(tbl, {}).get("rows", [])
+            if not rows:
+                raise CheckFailure("upgrade", f"Converted course live table {tbl!r} is empty")
+
+        st_sec, _, body_sec = http_request(f"http://127.0.0.1:{port}/api/courses/{course_key}/sections/paths", headers=auth)
+        if st_sec != 200 or "Path amplitudes" not in body_sec.decode("utf-8", errors="replace"):
+            raise CheckFailure("upgrade", f"GET /api/courses/{course_key}/sections/paths did not serve lesson records: {st_sec} {body_sec[:300]!r}")
+
+        # After conversion, GET /api/library no longer marks quantum as needing conversion.
+        st_lib2, _, body_lib2 = http_request(f"http://127.0.0.1:{port}/api/library", headers=auth)
+        lib_q2 = next((c for c in json.loads(body_lib2).get("courses", []) if c.get("name") == "quantum"), None)
+        if not lib_q2 or lib_q2.get("convert") == "needed":
+            raise CheckFailure("upgrade", f"Course still marked convert='needed' after conversion: {lib_q2}")
+
+        log("Library discovery, format-7 conversion, backup preservation, and record serving verified OK")
+    finally:
+        run_cmd([str(expected_new_exe), "stop"], env=base_env, timeout=15.0)
+
+    if failures:
+        raise CheckFailure("upgrade", "; ".join(failures))
+
+    log("PASS [upgrade]: shell resolves new 1.0 binary, library found, format-7 course converted with backup and records served")
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Walk through the Throughline 1.0 install, setup, command, and self-update flow.")
+    parser = argparse.ArgumentParser(description="Walk through the Throughline 1.0 install, setup, command, self-update, and upgrade flow.")
     parser.add_argument("--binaries", type=Path, required=True, help="Directory holding throughline-<os>-<arch>[.exe] and SHA256SUMS")
-    parser.add_argument("--update-from", type=Path, required=True, help="Directory holding release-versioned base binary for self-update")
-    parser.add_argument("--update-to", type=Path, required=True, help="Directory holding higher-version binary + package.json for self-update")
+    parser.add_argument("--update-from", type=Path, help="Directory holding release-versioned base binary for self-update")
+    parser.add_argument("--update-to", type=Path, help="Directory holding higher-version binary + package.json for self-update")
+    parser.add_argument("--phase", choices=("core", "upgrade", "all"), default="core", help="Which checks to run: core (1-4), upgrade (5), or all (1-5)")
     parser.add_argument(
         "--allow-real-home",
         action="store_true",
@@ -928,8 +1220,6 @@ def main() -> int:
     target = host_target()
     asset = asset_name(target)
     binaries_dir = args.binaries.resolve()
-    update_from_dir = args.update_from.resolve()
-    update_to_dir = args.update_to.resolve()
 
     if not (binaries_dir / asset).is_file():
         log(f"FAIL [env]: Missing binary {binaries_dir / asset}")
@@ -938,15 +1228,27 @@ def main() -> int:
         log(f"FAIL [env]: Missing SHA256SUMS in {binaries_dir}")
         return 1
 
-    pkg_version = json.loads((REPO / "app" / "package.json").read_text(encoding="utf-8"))["version"]
-    update_from_version = json.loads((update_from_dir / "package.json").read_text(encoding="utf-8"))["version"]
-    update_to_version = json.loads((update_to_dir / "package.json").read_text(encoding="utf-8"))["version"]
+    routes: dict[str, Path] = {"release": binaries_dir}
+    update_from_version = ""
+    update_to_version = ""
+    if args.phase in ("core", "all"):
+        if not args.update_from or not args.update_to:
+            log("FAIL [env]: --update-from and --update-to are required for phase 'core' or 'all'")
+            return 1
+        update_from_dir = args.update_from.resolve()
+        update_to_dir = args.update_to.resolve()
+        routes["update-from"] = update_from_dir
+        routes["update-to"] = update_to_dir
+        update_from_version = json.loads((update_from_dir / "package.json").read_text(encoding="utf-8"))["version"]
+        update_to_version = json.loads((update_to_dir / "package.json").read_text(encoding="utf-8"))["version"]
 
-    log(f"Throughline install walkthrough on {platform.system()} {platform.machine()} (target={target}, version={pkg_version})")
+    pkg_version = json.loads((REPO / "app" / "package.json").read_text(encoding="utf-8"))["version"]
+
+    log(f"Throughline install walkthrough on {platform.system()} {platform.machine()} (target={target}, version={pkg_version}, phase={args.phase})")
 
     scratch = Path(tempfile.mkdtemp(prefix="throughline-walkthrough-"))
     server = LocalArtifactServer(
-        routes={"release": binaries_dir, "update-from": update_from_dir, "update-to": update_to_dir},
+        routes=routes,
         tampered_asset=asset,
         tampered_sums=binaries_dir / "SHA256SUMS",
     )
@@ -976,12 +1278,16 @@ def main() -> int:
                 for d in ("home", "config", "data", "Applications"):
                     (iso / d).mkdir(parents=True, exist_ok=True)
 
-        exe = check_install(server, base_env, pkg_version)
-        library = check_setup(exe, base_env)
-        check_command(exe, library, base_env, pkg_version, scratch)
-        check_self_update(server, base_env, exe, pkg_version, update_from_version, update_to_version, scratch)
+        if args.phase in ("core", "all"):
+            exe = check_install(server, base_env, pkg_version)
+            library = check_setup(exe, base_env)
+            check_command(exe, library, base_env, pkg_version, scratch)
+            check_self_update(server, base_env, exe, pkg_version, update_from_version, update_to_version, scratch)
 
-        log("\nALL CHECKS PASSED (install, setup, command, self-update)")
+        if args.phase in ("upgrade", "all"):
+            check_upgrade(server, base_env, pkg_version)
+
+        log(f"\nALL CHECKS PASSED (phase={args.phase})")
         return 0
     except CheckFailure as exc:
         log(f"\nFAIL {exc}")

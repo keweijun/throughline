@@ -229,7 +229,9 @@ jobs:
           name: throughline-update-${{ matrix.target }}
           path: app/dist/update
       - name: Run install, setup, command, and self-update walkthrough
-        run: python app/scripts/install-walkthrough.py --allow-real-home --binaries app/dist/bin --update-from app/dist/update/from --update-to app/dist/update/to
+        run: python app/scripts/install-walkthrough.py --allow-real-home --phase core --binaries app/dist/bin --update-from app/dist/update/from --update-to app/dist/update/to
+      - name: Run upgrade from Python Throughline walkthrough
+        run: python app/scripts/install-walkthrough.py --allow-real-home --phase upgrade --binaries app/dist/bin
 
   version:
     name: Version and changelog

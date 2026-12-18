@@ -319,6 +319,13 @@ export const REWRITES: SpecRewrite[] = [
     find: "  await page.keyboard.press(']');",
     replace: "  await page.locator('#route .entry[data-section-id]:not([aria-current=\"page\"])').first().click();",
   },
+  {
+    spec: 'search.spec.ts',
+    reason: 'Double-Shift search was dropped; open search with Ctrl+K instead.',
+    find: `  await page.keyboard.press('Shift');
+  await page.keyboard.press('Shift');`,
+    replace: "  await page.keyboard.press('Control+k');",
+  },
 ];
 
 /** Applies every rewrite and skip registered for `spec` to its source text, throwing if any target no longer matches. */

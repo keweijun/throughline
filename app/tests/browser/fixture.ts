@@ -7,6 +7,8 @@
 // - `courseOperation` runs `bun local/cli.ts --workspace <folder>` (the new `throughline` command) instead of Python's.
 // - `samplePdf` writes the same text PDF in TypeScript (tests/sample_pdf.py's `write_pdf`).
 // - `/api/seen` may not exist yet in the new server: the intro tips are then answered as seen without asking it.
+// - `page.route('**/api/sources/...')`, `page.waitForResponse('**/api/sections/enter')`, and `page.request.get(... + '/api/state')`
+//   adapt the old single-course URLs to the new `/api/courses/<key>/...` routes and live copy.
 // The rest is the Python fixture's, unchanged.
 
 import { test as base, expect, type Page } from '@playwright/test';
@@ -69,6 +71,37 @@ async function open(page: Page, module: string, children: ChildProcess[], option
   const base = `http://127.0.0.1:${out.toString().trim()}`;
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  // The reader's and section routes name the course now (/api/courses/<key>/...): adapt the old spec globs to them.
+  const route = page.route.bind(page);
+  page.route = ((url: Parameters<Page['route']>[0], ...rest: unknown[]) =>
+    (route as (...args: unknown[]) => ReturnType<Page['route']>)(typeof url === 'string' ? url.replace('**/api/sources/', '**/api/courses/*/sources/') : url, ...rest)) as Page['route'];
+  const waitForResponse = page.waitForResponse.bind(page);
+  page.waitForResponse = ((url: Parameters<Page['waitForResponse']>[0], ...rest: unknown[]) =>
+    (waitForResponse as (...args: unknown[]) => ReturnType<Page['waitForResponse']>)(
+      url === '**/api/sections/enter' ? '**/api/courses/*/sections/*/enter' : url,
+      ...rest,
+    )) as Page['waitForResponse'];
+  // Specs that read GET /api/state to inspect final server state read the live copy instead (no legacy /api/state route).
+  const request = page.request;
+  const get = request.get.bind(request);
+  request.get = (async (url: string, ...rest: unknown[]) => {
+    if (url !== `${base}/api/state`) return (get as (...args: unknown[]) => ReturnType<typeof get>)(url, ...rest);
+    const session = (await (await get(`${base}/api/session`)).json()) as { courses: { key: string }[] };
+    const key = session.courses[0]?.key;
+    const liveResponse = await get(`${base}/api/courses/${encodeURIComponent(key)}/live`);
+    const live = (await liveResponse.json()) as { tables: Record<string, { columns: string[]; rows: unknown[][] }> };
+    const rows = (name: string) =>
+      (live.tables[name]?.rows ?? []).map((r) => Object.fromEntries(live.tables[name].columns.map((c, i) => [c, r[i]])));
+    const settings = Object.fromEntries(rows('course_settings').map((r) => [String(r.key), r.value]));
+    const state = {
+      course: settings.metadata ?? {},
+      position: settings.position ?? {},
+      turns: rows('turns'),
+      annotations: rows('annotations'),
+      key_points: rows('key_points'),
+    };
+    return Object.assign(Object.create(Object.getPrototypeOf(liveResponse)), liveResponse, { json: async () => state });
+  }) as typeof request.get;
   // Codex is never asked for its models from a test; tests that need a list route /api/models themselves.
   await page.route('**/api/models', (route) => route.fulfill({ json: { models: [] } }));
   // The first-run series and the once-per-learner Studio introduction (ADR 0017, issue #229) are taken as seen, unless

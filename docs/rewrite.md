@@ -454,8 +454,12 @@ Not finished in this lane:
 - **Chapter page**: exercise counts and source coverage counts are not in the live copy; the page leaves them out.
   A failed build shows "failed" without its message (`chapter_builds.error` is in `data`; give it a column).
 - **Desktop notifications** are wired but nothing turns them on until Settings offers it (lane D).
-- **Browser specs** for reader, figures, studio, chapters and chapter-build wait for their fixture hosts to be ported
-  (`app/tests/browser/hosts/`); not done in this lane.
+- **Browser specs** of lane B's area run against the new app (fixture hosts in `app/tests/browser/hosts/`): figures 1/1,
+  chapter-build 2/2, studio 23/27, chapters 6/10, reader 8/22, lists 1/2, context-menus 1/2. Every failure left stops at
+  another lane's page: Questions, Notes, "Ask about this passage", practice citations, key points, Review (lane A);
+  Settings, help, the library page and its Studio (lane D). `app/tests/browser/fixture.ts` maps the specs' old
+  single-course URLs (`**/api/sources/...`, `**/api/sections/enter`) and their `GET /api/state` reads onto the new
+  routes and the live copy, so the specs stay unchanged.
 
 Dropped: `renderer_unavailable` (PDF support is always there); the Codex-too-old `codex://` fallback stays as today.
 

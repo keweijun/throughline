@@ -12,6 +12,10 @@ import { live, Edit, type Row } from './live.svelte';
 import { course, sectionHooks, type CheckChoice } from './course.svelte';
 import { reader } from './reader.svelte';
 import { api } from './api';
+import { t } from './i18n.svelte';
+import { drafts } from './drafts.svelte';
+import { scrollStage, stageHeight, stageOffset, stageScroll } from './stage';
+import { flash, locate, occurrences } from './highlight';
 import type { Ref } from './reader.svelte';
 
 const rows = <T>(table: string) => [...live.rows(table).values()] as unknown as T[];
@@ -100,7 +104,7 @@ export type ExerciseRow = {
   created_at: number | null;
   updated_at: number;
 };
-export type PracticeJobRow = { id: string; action: string; section_id: string | null; exercise_id: string | null; purpose: string | null; set_id: string | null; processed: number | null; error: string | null; withdrawn_at: number | null };
+export type PracticeJobRow = { id: string; action: string; section_id: string | null; exercise_id: string | null; purpose: string | null; set_id: string | null; processed: number | null; error: string | null; withdrawn_at: number | null; answer: string | null; question: string | null; images: string[] | null; variant_of: string | null; note: string | null; replaces: string[] | null };
 export type KeyPoint = { statement: string; holds_when?: string; common_mistake?: string; turn_id?: string; source_refs: Ref[] };
 export type KeyPointsRow = { section_id: string; origin: string; turn_id: string | null; point_count: number; written_at: number; requests: { text: string; at: number }[] | null };
 export type ChapterSheetRow = { chapter_id: string; connection: string; basis: Record<string, number>; turn_id: string | null; written_at: number };
@@ -116,8 +120,21 @@ export type Annotation = {
   occurrence: number | null;
   note: string;
   source: AnnotationSource | null;
+  key_points?: boolean;
+  from_sender?: boolean;
+  images?: string[];
   created_at: number;
   updated_at: number;
+};
+export type NoteQuote = {
+  concept_id: string;
+  passage: string;
+  occurrence?: number;
+  turn_id?: string | null;
+  task_id?: string | null;
+  source?: AnnotationSource | null;
+  key_points?: boolean;
+  sheet_id?: string | null;
 };
 export type MemoryEntry = { id: string; kind: 'preference' | 'taught_term' | 'difficulty'; status: string; section_id: string | null; text: string; created_at: number; updated_at: number | null };
 export type MemoryRequestRow = { id: string; text: string; section_id: string; turn_id: string; created_at: number };
@@ -125,6 +142,7 @@ export type DrillSessionRow = { id: string; kind: string; way: string | null; se
 export type SheetRow = { id: string; title: string; scope: { chapter_ids?: string[]; concept_ids?: string[] } | null; created_at: number; updated_at: number | null };
 export type ReviewSetRow = { id: string; kind: string; section_id: string | null; chapter_id: string | null; prepared: number | null; closed_at: number | null; created_at: number };
 export type PreparationJobRow = { id: string; section_id: string; status: string; reason: string | null; language: string | null; used_by: string | null; created_at: number };
+export type DeferredExplanation = { id: string; interaction_id: string | null; target_section_id: string | null; status: 'pending' | 'resolved'; provisional_answer_interaction_id: string | null; answer_interaction_id: string | null };
 export type Quote = { text: string; source?: string; turnId?: string | null; taskId?: string | null; questionId?: string | null; conceptId?: string | null; scrollY?: number };
 
 class Learning {
@@ -139,7 +157,7 @@ class Learning {
   quote = $state<Quote | null>(null);
   openQuestion = $state<string | null>(null);
   focusThread = $state<string | null>(null);
-  noteQuote = $state<Quote | null>(null);
+  noteQuote = $state<NoteQuote | null>(null);
   focusAnnotation = $state<string | null>(null);
   editAnnotation = $state(false);
   /** A pause request for the next question asked. */
@@ -157,8 +175,10 @@ class Learning {
     // A changed exercise or side question reloads its section's bodies (history and replies are bodies).
     live.onRow((table, row) => {
       if (!row) return;
-      if (table === 'exercises' && this.tasks.has(row.id as string)) void course.reloadSection((row as unknown as ExerciseRow).section_id);
-      else if (table === 'side_questions' || table === 'side_question_replies') {
+      if (table === 'exercises') {
+        const section = (row as unknown as ExerciseRow).section_id;
+        if (this.tasks.has(row.id as string) || course.overviews.has(section)) void course.reloadSection(section);
+      } else if (table === 'side_questions' || table === 'side_question_replies') {
         const id = (table === 'side_questions' ? row.id : row.question_id) as string;
         const section = (live.get('side_questions', id)?.section_id as string | undefined) ?? null;
         if (section && this.#questions.has(id)) void course.reloadSection(section);
@@ -198,6 +218,11 @@ class Learning {
   /** Every turn that answers a side question: the answer, a foundation supplement and follow-up replies. */
   questionTurnIds(question: Question) {
     return [question.turn_id, question.supplement_turn_id, ...(question.replies ?? []).map((r) => r.turn_id)].filter((id): id is string => !!id);
+  }
+
+  /** A deferred explanation saved for a later section (`deferred_explanations` row). */
+  deferredExplanation(id: string): DeferredExplanation | undefined {
+    return live.get('deferred_explanations', id) as DeferredExplanation | undefined;
   }
 
   async #act<T>(path: string, body: unknown, method: 'post' | 'put' | 'delete' = 'post', edit?: Edit): Promise<T | null> {
@@ -252,7 +277,7 @@ class Learning {
   }
 
   /** Shows the annotation at once; the server's row replaces it, or an error takes it back. */
-  annotate(annotation: { kind: Annotation['kind']; concept_id: string } & Partial<{ passage: string; occurrence: number; note: string; images: string[]; turn_id: string; task_id: string; source: AnnotationSource; key_points: boolean; sheet_id: string }>) {
+  annotate(annotation: { kind: Annotation['kind']; concept_id: string } & Partial<{ passage: string; occurrence: number; note: string; images: string[]; turn_id: string | null; task_id: string | null; source: AnnotationSource | null; key_points: boolean; sheet_id: string | null }>) {
     const now = Date.now() / 1000;
     const id = newId();
     const edit = new Edit(live);
@@ -265,8 +290,10 @@ class Learning {
       sheet_id: annotation.sheet_id ?? null,
       passage: annotation.passage ?? '',
       occurrence: annotation.occurrence ?? 0,
-      note: annotation.note ?? '',
+      note: (annotation.note ?? '').trim(),
       source: annotation.source ?? null,
+      ...(annotation.key_points ? { key_points: true } : {}),
+      ...(annotation.images?.length ? { images: annotation.images } : {}),
       created_at: now,
       updated_at: now,
     } as Row);
@@ -275,7 +302,10 @@ class Learning {
 
   editNote(id: string, note: string, images?: string[]) {
     const edit = new Edit(live);
-    edit.update('annotations', live.get('annotations', id), { note: note.trim() });
+    edit.update('annotations', live.get('annotations', id), {
+      note: note.trim(),
+      ...(images ? { images: images.length ? images : undefined } : {}),
+    });
     return this.#act(`/annotations/${encodeURIComponent(id)}`, images ? { note, images } : { note }, 'put', edit);
   }
 
@@ -302,9 +332,122 @@ class Learning {
     reader.openPanel('notes');
   }
 
-  notePassage(quote: Quote) {
+  /** Puts a selected passage in the Notes box, to be saved as a highlight with the note written there. */
+  notePassage(quote: NoteQuote) {
     this.noteQuote = quote;
     reader.openPanel('notes');
+  }
+
+  /** The chapter owning a lesson or exercise an annotation or question points at, when it is a recap or quiz question. */
+  ownerChapter(item: { turn_id?: string | null; task_id?: string | null }): string | undefined {
+    if (item.turn_id) return course.turn(item.turn_id)?.chapter_id ?? undefined;
+    if (item.task_id) return (this.exercise(item.task_id)?.chapter_id ?? this.tasks.get(item.task_id)?.chapter_id) ?? undefined;
+    return undefined;
+  }
+
+  /** Brings an annotation's lesson passage or source back into view, or a passage a search found (`flash` marks it). */
+  async goTo(
+    annotation: Pick<Annotation, 'section_id' | 'turn_id' | 'passage'> & Partial<Pick<Annotation, 'task_id' | 'occurrence' | 'source' | 'key_points' | 'sheet_id'>>,
+    { flash: marked = false } = {},
+  ) {
+    if (annotation.source) {
+      void reader.openSource({ ...annotation.source });
+      return;
+    }
+    const scrollOptions = { occurrence: annotation.occurrence ?? 0, flash: marked };
+    if (annotation.sheet_id) {
+      await this.#scrollToPassage(`[data-sheet="${CSS.escape(annotation.sheet_id)}"] .body`, annotation.passage, scrollOptions);
+      return;
+    }
+    const turn = course.turn(annotation.turn_id);
+    if (turn?.channel === 'drill') {
+      await this.#scrollToPassage(`[data-turn-id="${CSS.escape(turn.id)}"]`, annotation.passage, scrollOptions);
+      return;
+    }
+    if (turn?.channel === 'sidequestion') {
+      const question = this.questions.find((q) => this.questionTurnIds(q).includes(turn.id));
+      if (question) {
+        this.focusThread = question.id;
+        reader.openPanel('questions');
+      }
+      return;
+    }
+    const chapter = this.ownerChapter(annotation);
+    if (chapter) course.viewChapter(chapter);
+    else course.view(annotation.section_id);
+    if (annotation.key_points) {
+      await this.#scrollToPassage(`[data-key-points="${CSS.escape(annotation.section_id)}"]`, annotation.passage, scrollOptions);
+      return;
+    }
+    if (annotation.task_id) {
+      await this.#scrollToTask(annotation.task_id, annotation.passage, scrollOptions);
+      return;
+    }
+    if (annotation.turn_id) await this.#scrollToLesson(annotation.turn_id, annotation.passage, scrollOptions);
+  }
+
+  async #scrollToLesson(
+    turnId: string | null | undefined,
+    passage: string | null | undefined,
+    options: { near?: number; fallback?: number; occurrence?: number; flash?: boolean } = {},
+  ) {
+    await tick();
+    const run = (attempt = 0) => {
+      const lesson = turnId ? document.getElementById(`turn-${turnId}`) : null;
+      // A lesson a New lesson replaced rests folded (ADR 0023); unfold what holds it so the passage shows.
+      for (let fold = lesson?.closest('details'); fold; fold = fold.parentElement?.closest('details')) fold.open = true;
+      // A passage may be in the lesson's text or in the check question that ends it.
+      const blocks = lesson ? [...lesson.querySelectorAll<HTMLElement>('.lesson-body, [data-check]')] : [];
+      if (lesson && passage && !blocks.length && attempt < 30) {
+        requestAnimationFrame(() => run(attempt + 1));
+        return;
+      }
+      let range: Range | null = null;
+      for (const block of passage ? blocks : []) {
+        range =
+          options.occurrence !== undefined
+            ? (occurrences(block, passage!)[options.occurrence] ?? locate(block, passage!))
+            : locate(block, passage!, options.near);
+        if (range) break;
+      }
+      let top: number | null = null;
+      if (range) top = stageOffset(range.getBoundingClientRect().top) - stageHeight() / 3;
+      else if (options.fallback !== undefined) top = options.fallback;
+      else if (lesson) top = stageOffset(lesson.getBoundingClientRect().top) - 24;
+      if (top !== null) scrollStage(Math.max(0, top));
+      if (range && options.flash) flash(range);
+    };
+    requestAnimationFrame(() => run());
+  }
+
+  async #scrollToTask(taskId: string, passage: string | null | undefined, options: { occurrence?: number; flash?: boolean } = {}) {
+    await tick();
+    const run = (attempt = 0) => {
+      const exercise = document.getElementById(`exercise-${taskId}`);
+      if (!exercise) {
+        if (attempt < 30) requestAnimationFrame(() => run(attempt + 1));
+        return;
+      }
+      const range = passage
+        ? [...exercise.querySelectorAll<HTMLElement>('[data-exercise], [data-check]')].map((block) => occurrences(block, passage)[options.occurrence ?? 0]).find(Boolean)
+        : undefined;
+      if (range) scrollStage(Math.max(0, stageOffset(range.getBoundingClientRect().top) - stageHeight() / 3));
+      else exercise.scrollIntoView({ block: 'center', behavior: 'instant' });
+      if (range && options.flash) flash(range);
+    };
+    requestAnimationFrame(() => run());
+  }
+
+  async #scrollToPassage(selector: string, passage: string | null | undefined, options: { occurrence?: number; flash?: boolean } = {}) {
+    await tick();
+    requestAnimationFrame(() => {
+      const area = document.querySelector<HTMLElement>(selector);
+      if (!area) return;
+      const range = passage ? occurrences(area, passage)[options.occurrence ?? 0] : undefined;
+      if (range) scrollStage(Math.max(0, stageOffset(range.getBoundingClientRect().top) - stageHeight() / 3));
+      else area.scrollIntoView({ block: 'center', behavior: 'instant' });
+      if (range && options.flash) flash(range);
+    });
   }
 
   // ---- memory ----
@@ -352,6 +495,23 @@ class Learning {
     return ordered;
   }
 
+  /** Open exercises from the chapter's other sections (live rows), oldest first. */
+  earlierExercises(sectionId: string): ExerciseRow[] {
+    const chapter = course.chapterOf(sectionId)?.id;
+    if (!chapter) return [];
+    return this.#exercises
+      .filter(
+        (e) =>
+          e.section_id !== sectionId &&
+          !e.chapter_id &&
+          e.origin !== 'review' &&
+          !['replaced', 'retired', 'skipped'].includes(e.status) &&
+          course.chapterOf(e.section_id)?.id === chapter &&
+          !(e.part_statuses?.length && e.part_statuses.every((s) => s === 'correct')),
+      )
+      .sort((a, b) => (a.created_at ?? 0) - (b.created_at ?? 0));
+  }
+
   exercise(id: string): ExerciseRow | undefined {
     return live.get('exercises', id) as ExerciseRow | undefined;
   }
@@ -360,17 +520,53 @@ class Learning {
     return rows<PracticeJobRow>('practice_jobs');
   }
 
+  /** A practice request as it was sent: its answer, question, images, and what it replaces or is a variant of. */
+  jobMeta(jobId: string): { answer?: string; question?: string; images?: string[]; variant_of?: string; replaces?: boolean; note?: string } | undefined {
+    const job = live.get('practice_jobs', jobId) as PracticeJobRow | undefined;
+    if (!job) return undefined;
+    return {
+      ...(job.answer !== null ? { answer: job.answer } : {}),
+      ...(job.question !== null ? { question: job.question } : {}),
+      ...(job.images ? { images: job.images } : {}),
+      ...(job.variant_of ? { variant_of: job.variant_of } : {}),
+      ...(job.replaces ? { replaces: true } : {}),
+      ...(job.note ? { note: job.note } : {}),
+    };
+  }
+
+  jobAnswer(jobId: string): string {
+    return this.jobMeta(jobId)?.answer ?? '';
+  }
+
+  jobQuestion(jobId: string): string {
+    return this.jobMeta(jobId)?.question ?? '';
+  }
+
+  jobImages(jobId: string): string[] {
+    return this.jobMeta(jobId)?.images ?? [];
+  }
+
   generate(conceptId: string) {
     return this.#act('/practice/generate', { concept_id: conceptId });
   }
   replaceExercises(conceptId: string, note?: string) {
-    return this.#act('/practice/replace', { concept_id: conceptId, ...(note ? { note } : {}) });
+    return this.#act<{ turn?: { id?: string } }>('/practice/replace', { concept_id: conceptId, ...(note ? { note } : {}) });
   }
-  practice(taskId: string, action: string, body: Record<string, unknown> = {}) {
-    return this.#act<Record<string, unknown>>(`/practice/tasks/${encodeURIComponent(taskId)}/${action}`, body);
+  async practice(taskId: string, action: string, body: Record<string, unknown> = {}) {
+    const result = await this.#act<Record<string, unknown>>(`/practice/tasks/${encodeURIComponent(taskId)}/${action}`, body);
+    if (result?.task && typeof result.task === 'object') this.tasks.set(taskId, result.task as Task);
+    return result;
   }
   stopPractice(jobId: string) {
-    return this.#act(`/practice/jobs/${encodeURIComponent(jobId)}/stop`, {});
+    return this.#act<{ job?: { id: string; action?: string; answer?: string; question?: string; images?: string[] } }>(`/practice/jobs/${encodeURIComponent(jobId)}/stop`, {});
+  }
+
+  /** Revisit a missed review question: a new side question quoting it, ready to send (ADR 0014). */
+  revisit(task: Task) {
+    this.quote = { text: task.question, turnId: null, taskId: task.id, conceptId: task.concept_id, scrollY: stageScroll() };
+    if (!drafts.get('question').trim()) drafts.set('question', t("I missed this in review. Can you go over the idea again?"));
+    reader.openPanel('questions');
+    requestAnimationFrame(() => document.getElementById('question-input')?.focus());
   }
 
   // ---- key points ----

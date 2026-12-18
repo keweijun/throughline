@@ -4,6 +4,8 @@
   import { t } from '../lib/i18n.svelte';
   import { reader as app, type PanelTab } from '../lib/reader.svelte';
   import SourceViewer from './SourceViewer.svelte';
+  import Questions from './Questions.svelte';
+  import Notes from './Notes.svelte';
   // Questions and Notes are lane A's: their views mount in the slots below when that lane ports them.
 
   // The rail's toggles are the panel's only navigation; each view keeps its own scroll position between visits.
@@ -87,9 +89,9 @@
     <Icon icon={X} size={16} />
   </button>
   <div class="body" class:fill={app.panelTab === 'source'} bind:this={body}>
-    <div class="view docked" id="panel-questions" hidden={app.panelTab !== 'questions'}></div>
+    <div class="view docked" id="panel-questions" hidden={app.panelTab !== 'questions'}><Questions /></div>
     <div class="view" id="panel-source" hidden={app.panelTab !== 'source'}><SourceViewer /></div>
-    <div class="view docked" id="panel-notes" hidden={app.panelTab !== 'notes'}></div>
+    <div class="view docked" id="panel-notes" hidden={app.panelTab !== 'notes'}><Notes /></div>
   </div>
 </aside>
 

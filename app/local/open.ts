@@ -173,8 +173,13 @@ export async function appUrl(port: number, language?: string): Promise<string> {
 
 /** Opens a URL in the default browser. */
 export function openBrowser(url: string): void {
-  const command = process.platform === 'win32' ? ['cmd', '/c', 'start', '', url] : process.platform === 'darwin' ? ['open', url] : ['xdg-open', url];
   try {
+    if (process.platform === 'win32') {
+      const rundll = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'rundll32.exe');
+      spawnDetachedWindows([rundll, 'url.dll,FileProtocolHandler', url]).close();
+      return;
+    }
+    const command = process.platform === 'darwin' ? ['open', url] : ['xdg-open', url];
     Bun.spawn(command, { stdin: 'ignore', stdout: 'ignore', stderr: 'ignore', windowsHide: true }).unref();
   } catch {
     // the address is printed

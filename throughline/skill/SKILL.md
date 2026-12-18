@@ -9,7 +9,7 @@ Throughline is the study app; this skill builds and changes courses and opens th
 
 The `throughline` command is the app; the browser interface it opens is the teaching surface. The learner should not need to type commands: run them yourself. If `throughline` is not found, ask the learner to install Throughline first (the project README has a prompt to paste) and stop.
 
-To update Throughline when the learner asks: run `throughline stop`, then remove the pre-0.5.1 package name (`uv tool uninstall codex-guided-learning` or `pipx uninstall codex-guided-learning`; "not installed" is fine), then `uv tool install --reinstall-package throughline "throughline[pdf] @ git+https://github.com/keweijun/throughline@stable"` (or `pipx install --force` with the same package), then `throughline setup`, outside the sandbox. Courses are kept.
+Throughline updates itself from Settings → About. When the learner asks you to update it, run the install script outside the sandbox: `curl -fsSL https://raw.githubusercontent.com/keweijun/throughline/stable/install.sh | sh` (macOS/Linux) or `irm https://raw.githubusercontent.com/keweijun/throughline/stable/install.ps1 | iex` (Windows; pass flags via `sh -s --` or `[scriptblock]::Create`). Courses are kept.
 
 Use the course workspace as the only official state. Courses live in the learner's Throughline folder; the learner may call this skill from any Codex chat or folder, so always address courses by name through the command, never by the current directory; `throughline courses` prints its `root` and lists courses by name.
 

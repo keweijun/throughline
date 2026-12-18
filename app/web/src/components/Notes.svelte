@@ -178,7 +178,8 @@
             {#if item.from_sender}<span>{t("From the shared course")}</span>{/if}
           {/snippet}
           {#if jump && !item.passage}
-            <button class="caption jump" aria-label={t("Go to")} title={t("Go to")} onclick={() => learning.goTo(item)}>
+            <button class="caption jump" title={t("Go to")} onclick={() => learning.goTo(item)}>
+              <span class="visually-hidden">{t("Go to")}</span>
               <Icon icon={item.source ? PageBookmarkIcon : BookmarkIcon} size={16} />
               {@render caption()}
             </button>
@@ -284,6 +285,7 @@
   }
 
   .panel-list {
+    container-type: inline-size;
     --panel-item-gap: 0;
   }
 
@@ -374,6 +376,23 @@
   .item:hover .actions,
   .item:focus-within .actions {
     opacity: 1;
+  }
+
+  /* Keep the reading width for display math when the splitter is near its minimum. */
+  @container (max-width: 21rem) {
+    .actions {
+      flex-direction: column;
+    }
+
+    .actions .btn {
+      width: var(--control-mini);
+      min-height: var(--control-mini);
+      height: var(--control-mini);
+    }
+
+    .passage :global(.katex-display) {
+      font-size: var(--step--1);
+    }
   }
 
   .delete:hover,

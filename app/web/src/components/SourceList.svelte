@@ -206,6 +206,7 @@
   }
 
   .results {
+    container-type: inline-size;
     overflow: auto;
   }
 
@@ -292,6 +293,17 @@
     font-weight: 550;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
+  }
+
+  @container (max-width: 21rem) {
+    .open {
+      column-gap: 0.4rem;
+      padding-inline: 0.2rem;
+    }
+
+    .name {
+      font-size: var(--step--1);
+    }
   }
 
   .usage {

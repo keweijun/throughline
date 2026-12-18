@@ -1,6 +1,6 @@
 <script lang="ts">
   import CourseSwitcher from './CourseSwitcher.svelte';
-  import { ArrowUp, BookOpen, Menu, RotateCcw, Sparkles } from 'lucide';
+  import { ArrowUp, BookOpen, Menu, RotateCcw, Search, Sparkles } from 'lucide';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
@@ -128,6 +128,18 @@
         <span class="wide-only update-label">{t("Update available")}</span>
       </button>
     {/if}
+    {#if studying}
+      <button
+        id="open-search"
+        class="btn btn-quiet btn-round"
+        aria-label={t('Search this course')}
+        aria-keyshortcuts="Control+k Meta+k"
+        title={t('Search this course (Shift Shift)')}
+        onclick={() => (app.searchOpen = true)}
+      >
+        <Icon icon={Search} />
+      </button>
+    {/if}
   </div>
 </header>
 
@@ -234,6 +246,10 @@
     display: flex;
     align-items: center;
     gap: 0.25rem;
+  }
+
+  #open-search {
+    color: var(--ink-soft);
   }
 
   /* In a course the bar also carries the places in its middle; below a wide window the notice keeps only its dot, so it

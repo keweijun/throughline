@@ -6,14 +6,16 @@
 //   bun scripts/browser-tests.ts --list          which specs can run, and which hosts each one still waits for
 //   Anything after `--` goes to `playwright test` (for example `-- --grep "check question" --workers 2`).
 //
-// The specs import './fixture'. They are copied into .browser-tests/tests at the repository root (ignored by git),
-// beside a fixture.ts that re-exports app/tests/browser/fixture.ts, so each spec runs as written. The copy sits two
+// The specs import './fixture'. They are staged into .browser-tests/tests at the repository root (ignored by git),
+// beside a fixture.ts that re-exports app/tests/browser/fixture.ts, with any rewrite-specific skips or narrow rewrites
+// in app/tests/browser/adaptations.ts applied on the way so web/tests/*.spec.ts stays untouched. The copy sits two
 // levels below the repository like web/tests, so a spec that finds the repository from its own path still does.
 // The page is built first (`bun run build:web`); Playwright runs under Node, as before.
 
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { adaptSpec } from '../tests/browser/adaptations';
 
 const APP = resolve(import.meta.dir, '..');
 const REPO = resolve(APP, '..');
@@ -61,7 +63,10 @@ if (build.status !== 0) process.exit(build.status ?? 1);
 
 rmSync(STAGE, { recursive: true, force: true });
 mkdirSync(join(STAGE, 'tests'), { recursive: true });
-for (const spec of chosen) cpSync(join(SPECS, spec), join(STAGE, 'tests', spec));
+for (const spec of chosen) {
+  const source = readFileSync(join(SPECS, spec), 'utf8');
+  writeFileSync(join(STAGE, 'tests', spec), adaptSpec(spec, source));
+}
 writeFileSync(
   join(STAGE, 'tests/fixture.ts'),
   "// Written by app/scripts/browser-tests.ts: the specs' fixture is the new app's.\nexport * from '../../app/tests/browser/fixture';\n",

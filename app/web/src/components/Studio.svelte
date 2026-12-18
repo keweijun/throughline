@@ -6,7 +6,7 @@
   import type { EditorView } from '@codemirror/view';
   import { insertChip, type ChipRange } from '../lib/editor';
   import { t } from '../lib/i18n.svelte';
-  import { ApiError } from '../lib/api';
+  import { api, ApiError } from '../lib/api';
   import { course as app } from '../lib/course.svelte';
   import { drafts } from '../lib/drafts.svelte';
   import { untrack } from 'svelte';
@@ -157,6 +157,8 @@
     busy = true;
     drafts.set(key, '');
     drafts.setImages(key, []);
+    // On the library page, a chat remembers the courses there were when it began, to offer the one Codex makes.
+    if (library && studio.coursesBefore === null) studio.coursesBefore = (app.library?.courses ?? []).map((c) => c.name);
     try {
       await studio.send({ ...sent, images: attached });
     } catch (e) {
@@ -184,15 +186,33 @@
     }
   }
 
-  // On the library page, the courses Codex made since this chat began are offered here.
-  const made = $derived.by(() => {
-    if (!library || !studio.coursesBefore) return [];
-    const before = new Set(studio.coursesBefore);
-    return (app.library?.courses ?? []).filter((c) => !before.has(c.name) && !c.error && c.concepts);
-  });
-  function openMade(name: string) {
-    app.askCourseStudio(name, '', studio.threadId);
+  // Courses that appeared in the library since this chat began, offered once Codex has finished with them.
+  const made = $derived(
+    library && studio.coursesBefore && !studio.running
+      ? (app.library?.courses ?? []).filter((c) => !c.error && c.concepts && !studio.coursesBefore!.includes(c.name))
+      : [],
+  );
+
+  // Opening the course files this chat under it and opens the course at its Studio, where the same chat carries on.
+  let moving = false;
+  async function openMade(name: string) {
+    if (moving) return;
+    moving = true;
+    const thread = studio.threadId;
+    try {
+      if (thread) await api.post(`/api/studio/threads/${encodeURIComponent(thread)}/course`, { name });
+    } catch (e) {
+      app.error = e instanceof Error ? e.message : String(e);
+      moving = false;
+      return;
+    }
+    app.askCourseStudio(name, '', thread);
   }
+
+  // Once Codex has finished and the course it made has a route, the chat moves into that course by itself.
+  $effect(() => {
+    if (library && active && made.length === 1) void openMade(made[0].name);
+  });
 
   function recall() {
     const sent = studio.sent;

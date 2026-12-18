@@ -5,6 +5,18 @@ import { stage } from './stage';
 let observer: IntersectionObserver | null = null;
 let root: Element | null = null;
 const waiting = new Map<Element, () => void>();
+let drawAll = false;
+
+/** Draws everything now and from here on until `false`: while a reload's scroll spot is restored. */
+export function drawEverything(on: boolean) {
+  drawAll = on;
+  if (!on) return;
+  for (const [element, near] of [...waiting]) {
+    waiting.delete(element);
+    observer?.unobserve(element);
+    near();
+  }
+}
 
 function shared(): IntersectionObserver {
   const current = stage();
@@ -31,6 +43,12 @@ function shared(): IntersectionObserver {
 /** Calls `near` once, when `element` first comes within about a screen of the view. Returns a function that stops
  * watching. */
 export function whenNear(element: Element, near: () => void): () => void {
+  // A reload that returns to a scroll spot draws the page at once, so the spot's anchor (a lesson, the exercises) is
+  // there and has its height when the page scrolls to it.
+  if (drawAll) {
+    near();
+    return () => {};
+  }
   waiting.set(element, near);
   shared().observe(element);
   return () => {

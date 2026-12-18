@@ -62,9 +62,10 @@ export function imagePath(folder: string, name: unknown): string {
 type Opened = { entry: CourseEntry; course: Course };
 type Env = { Variables: { who: Identity } };
 
-/** What the routes need from the server: the course a key names (opened), for the person asking. */
+/** What the routes need from the server: the course a key names (opened), or the active course when omitted. */
 export interface StudioPlaces {
   open(who: Identity, key: string): Promise<Opened | null>;
+  current?(who: Identity): Promise<Opened | null>;
 }
 
 export function studioRoutes(app: Hono<Env>, seams: Seams, places: StudioPlaces): void {
@@ -83,7 +84,7 @@ export function studioRoutes(app: Hono<Env>, seams: Seams, places: StudioPlaces)
       return { course: LIBRARY, opened: null, studio };
     }
     const key = c.req.query('course');
-    const opened = key ? await places.open(c.get('who'), key) : null;
+    const opened = key ? await places.open(c.get('who'), key) : ((await places.current?.(c.get('who'))) ?? null);
     if (!opened) throw new StudioError('unknown_course', 'No such course');
     return { course: resolve(opened.entry.folder), opened, studio };
   }
@@ -95,7 +96,8 @@ export function studioRoutes(app: Hono<Env>, seams: Seams, places: StudioPlaces)
   for (const path of ['/api/studio/messages', '/api/studio/threads/*', '/api/studio/files', '/api/studio/files/open', '/api/images'])
     app.on(['POST', 'PUT', 'DELETE'], path, async (c, next) => {
       const key = c.req.query('course');
-      await writable(c, key ? await places.open(c.get('who'), key) : null);
+      const opened = key ? await places.open(c.get('who'), key) : c.req.query('scope') === 'library' ? null : ((await places.current?.(c.get('who'))) ?? null);
+      await writable(c, opened);
       await next();
     });
 
@@ -249,7 +251,7 @@ export function studioRoutes(app: Hono<Env>, seams: Seams, places: StudioPlaces)
   const imageFolder = async (c: Context<Env>) => {
     if (c.req.query('scope') === 'library') return (await scoped(c)).studio.intake();
     const key = c.req.query('course');
-    const opened = key ? await places.open(c.get('who'), key) : null;
+    const opened = key ? await places.open(c.get('who'), key) : ((await places.current?.(c.get('who'))) ?? null);
     if (!opened) throw new StudioError('unknown_course', 'No such course');
     return opened.entry.folder;
   };

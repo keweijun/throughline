@@ -30,6 +30,8 @@ export interface Courses {
   list(who: Identity): Promise<CourseEntry[]>;
   /** The course `key` names, if `who` may open it. */
   find(who: Identity, key: string): Promise<CourseEntry | null>;
+  /** The active course on a single-learner local host, when a request omits `?course=`. */
+  current?(who: Identity): Promise<CourseEntry | null>;
 }
 
 /** What the page offers to this person in this course. */

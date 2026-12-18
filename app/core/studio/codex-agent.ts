@@ -1,5 +1,7 @@
 // Studio's agent on a learner's machine: one `codex app-server --stdio` process (the second App Server client, beside
 // the teaching runner in core/model/codex.ts). Messages are one JSON object per line, without a "jsonrpc" field.
+import { existsSync } from 'node:fs';
+import { isAbsolute } from 'node:path';
 import { spawnLines, type Child } from '../platform/spawn';
 import { NOT_FOUND, appServer, codexEnv } from '../model/codex';
 import { AgentError, type AgentMessage, type AgentScope, type AgentSession, type StudioAgent } from './agent';
@@ -17,6 +19,8 @@ class AppServerSession implements AgentSession {
     private child: Child,
     onMessage: (message: AgentMessage) => void,
     onExit: () => void,
+    /** The executable it was started from, when known as a path. */
+    private executable: string | null = null,
   ) {
     (async () => {
       try {
@@ -52,6 +56,13 @@ class AppServerSession implements AgentSession {
 
   alive() {
     return this.running;
+  }
+
+  /** The Codex desktop app on Windows (and its macOS bundle) replaces itself on update and deletes the old version's
+   * folder. A session started from there keeps answering chat, but every command fails to start its helpers (#270), so
+   * Studio starts a fresh one, from wherever Codex is now, as soon as the old executable is gone. */
+  current() {
+    return !this.executable || existsSync(this.executable);
   }
 
   private send(message: unknown) {
@@ -114,16 +125,17 @@ class AppServerSession implements AgentSession {
 
 /** Codex's App Server, started on demand. `command` replaces it (tests use a scripted one). */
 export class CodexAgent implements StudioAgent {
-  constructor(private command?: string[]) {}
+  /** `command` may be a function, read at each start, as `appServer()` finds Codex again each time. */
+  constructor(private command?: string[] | (() => string[])) {}
 
   async start(scope: AgentScope, onMessage: (message: AgentMessage) => void, onExit: () => void): Promise<AgentSession> {
-    const command = this.command ?? appServer();
+    const command = (typeof this.command === 'function' ? this.command() : this.command) ?? appServer();
     let child: Child;
     try {
       child = spawnLines(command, { cwd: scope.cwd, env: codexEnv(command[0]) ?? { ...process.env } });
     } catch {
       throw new AgentError('studio_unavailable', NOT_FOUND);
     }
-    return new AppServerSession(child, onMessage, onExit);
+    return new AppServerSession(child, onMessage, onExit, isAbsolute(command[0]) ? command[0] : null);
   }
 }

@@ -6,6 +6,7 @@
   import { course as app } from '../lib/course.svelte';
   import type { LibraryCourse } from '../lib/types';
   import Icon from './Icon.svelte';
+  import { host } from '../lib/host.svelte';
 
   let { expanded = $bindable() }: { expanded: boolean } = $props();
   let filter = $state('');
@@ -34,7 +35,7 @@
   }
 
   $effect(() => {
-    if (!app.library && !app.libraryError && !app.signedOut) void app.loadLibrary(true);
+    if (host.offer.library && !host.slots.rail && !app.library && !app.libraryError && !app.signedOut) void app.loadLibrary(true);
   });
 
   const courses = $derived(courseList(app.library, ''));
@@ -45,11 +46,12 @@
     if (app.phone) close();
     filter = '';
     if (course.path === app.library?.active) app.libraryOpen = false;
+    else if (host.openCourse && course.key) host.openCourse(course.key);
     else void app.openCourse(course.name);
   }
 </script>
 
-<nav id="app-sidebar" class="sidebar" class:expanded aria-label={t('Throughline')}>
+<nav id="app-sidebar" class="sidebar" class:expanded class:hosted={!!host.slots.rail} aria-label={host.name || t('Throughline')}>
   <div class="top">
     <button
       id="toggle-sidebar"
@@ -64,31 +66,37 @@
       {#if !expanded}
         <span class="expand"><Icon icon={PanelLeftOpen} /></span>
       {:else}
-        <span class="label brand-name">{t('Throughline')}</span><span class="collapse"><Icon icon={PanelLeftClose} /></span>
+        <span class="label brand-name">{host.name || t('Throughline')}</span><span class="collapse"><Icon icon={PanelLeftClose} /></span>
       {/if}
     </button>
 
-    <button id="open-courses" class="row" class:rail-tool={!expanded} aria-current={app.libraryOpen ? 'page' : undefined} onclick={() => { if (app.phone && expanded) close(); app.showLibrary(); }} aria-label={t('All courses')} data-tip={expanded ? undefined : t('All courses')}>
-      <span class="glyph"><Icon icon={LayoutGrid} /></span>
-      {#if expanded}<span class="label">{t('All courses')}</span>{/if}
-    </button>
+    {#if host.slots.rail}
+      <host.slots.rail {expanded} expand={() => setExpanded(true)} />
+    {:else}
+      {#if host.offer.library}
+        <button id="open-courses" class="row" class:rail-tool={!expanded} aria-current={app.libraryOpen ? 'page' : undefined} onclick={() => { if (app.phone && expanded) close(); app.showLibrary(); }} aria-label={t('All courses')} data-tip={expanded ? undefined : t('All courses')}>
+          <span class="glyph"><Icon icon={LayoutGrid} /></span>
+          {#if expanded}<span class="label">{t('All courses')}</span>{/if}
+        </button>
+      {/if}
 
-    {#if expanded && courses.length}
-      <div class="rule" aria-hidden="true"></div>
-      <input type="search" placeholder={t('Find a course')} aria-label={t('Find a course')} bind:value={filter} />
-      <ul class="course-list" aria-label={t('Courses')}>
-        {#each matching as course (course.path)}
-          {@const name = course.title ?? course.name}
-          <li>
-            <button class="row course" style:--course-ink={courseColour(name)} aria-current={isOpen(course) ? 'page' : undefined} onclick={() => open(course)} aria-label={name} title={name}>
-              <span class="label">{name}</span>
-              {#if course.current}<small>{course.current}</small>{/if}
-            </button>
-          </li>
-        {:else}
-          <li class="none">{t('No matching courses')}</li>
-        {/each}
-      </ul>
+      {#if expanded && courses.length}
+        <div class="rule" aria-hidden="true"></div>
+        <input type="search" placeholder={t('Find a course')} aria-label={t('Find a course')} bind:value={filter} />
+        <ul class="course-list" aria-label={t('Courses')}>
+          {#each matching as course (course.path)}
+            {@const name = course.title ?? course.name}
+            <li>
+              <button class="row course" style:--course-ink={courseColour(name)} aria-current={isOpen(course) ? 'page' : undefined} onclick={() => open(course)} aria-label={name} title={name}>
+                <span class="label">{name}</span>
+                {#if course.current}<small>{course.current}</small>{/if}
+              </button>
+            </li>
+          {:else}
+            <li class="none">{t('No matching courses')}</li>
+          {/each}
+        </ul>
+      {/if}
     {/if}
   </div>
 
@@ -150,6 +158,10 @@
     flex-direction: column;
     min-height: 0;
   }
+
+  /* A host's rail fills the sidebar, with its own foot. */
+  .hosted .top { flex: 1; }
+  .hosted .brand-name { font-size: 1rem; }
 
   .row {
     display: flex;

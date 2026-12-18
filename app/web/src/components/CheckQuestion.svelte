@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { host } from '../lib/host.svelte';
   import { locale, t } from '../lib/i18n.svelte';
   import { course as app, type CheckAnswer, type CheckChoice, type CheckQuestion } from '../lib/course.svelte';
   import { markdown } from '../lib/markdown';
@@ -59,14 +60,14 @@
         class:chosen={choice === index}
         class:right={choice !== null && index === check.correct}
         class:wrong={choice === index && index !== check.correct}
-        disabled={choice !== null}
+        disabled={choice !== null || !host.offer.learn}
         aria-pressed={choice === index}
         aria-label={option.text}
         data-action={choice === null ? 'answer-check' : undefined}
         onclick={() => pick(index)}
       ><span class="prose" use:markdown={md(option.text)}></span></button>
     {/each}
-    <button class="option unsure" data-action={choice === null ? 'answer-check' : undefined} class:chosen={choice === 'unsure'} disabled={choice !== null} aria-pressed={choice === 'unsure'} onclick={() => pick('unsure')}>
+    <button class="option unsure" data-action={choice === null ? 'answer-check' : undefined} class:chosen={choice === 'unsure'} disabled={choice !== null || !host.offer.learn} aria-pressed={choice === 'unsure'} onclick={() => pick('unsure')}>
       {t("I'm not sure")}
     </button>
   </div>

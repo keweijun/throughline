@@ -4,6 +4,7 @@
  * the button.
  */
 
+import { host } from './host.svelte';
 import type { IconNode } from 'lucide';
 
 export type MenuItem = {
@@ -104,7 +105,7 @@ export function fromKeyboard(event: MouseEvent) {
 export function contextMenu(node: HTMLElement, build: (event: MouseEvent) => MenuSpec | null) {
   let current = build;
   function open(event: MouseEvent) {
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented || !host.offer.learn) return; // a reader's menus open nothing
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('input, textarea, select, [contenteditable="true"], .cm-editor, a[href]')) return;
     // Selected text has its own menu (SelectionAsk), or the browser's.

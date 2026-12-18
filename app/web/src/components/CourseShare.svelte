@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api } from '../lib/api';
+  import { site } from '../lib/base';
   import { t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
   import type { PackageContents, ShareLevel } from '../lib/types';
@@ -63,7 +64,7 @@
 </fieldset>
 <p class="note">{t('The file holds the course’s source documents. Share it only with people allowed to have them.')}</p>
 <div class="actions">
-  <a class="btn btn-primary btn-small" aria-busy={!levels} aria-disabled={!levels} href={levels ? path + '/' + level : undefined} download="{name}.throughline">{t('Download the file')}</a>
+  <a class="btn btn-primary btn-small" aria-busy={!levels} aria-disabled={!levels} href={levels ? site(path + '/' + level) : undefined} download="{name}.throughline">{t('Download the file')}</a>
   <button class="btn btn-quiet btn-small" onclick={onclose}>{t('Close')}</button>
 </div>
 

@@ -26,9 +26,15 @@
   import { reader } from './lib/reader.svelte';
   import { panelCoversLesson } from './lib/media';
 
+  import { host } from './lib/host.svelte';
+
+  // A host names the course it opens (`course`); locally the address or library does.
+  // `sidebar` false when the host draws the app sidebar itself, beside its own pages and the course alike.
+  let { course: key, sidebar: withSidebar = true }: { course?: string; sidebar?: boolean } = $props();
+
   // A course action in the library asks this course's Studio: fill it in once the course has loaded.
   async function handOver() {
-    if (!live.loaded) return;
+    if (!live.loaded || !host.offer.library) return;
     if (!app.library) await app.loadLibrary(true);
     const handed = app.takeStudioHandoff();
     if (!handed) return;
@@ -36,20 +42,26 @@
     drafts.set('studio:new', studio.handoff(handed.prompt));
     showStudio({ focus: true });
   }
-
   onMount(() => {
     reader.onError = (message) => (app.error = message);
     connectReader();
     seen.load();
-    void app.open().then(handOver);
-    // A quiet check at launch: a newer version only marks Settings, and a failure shows nothing.
-    app.checkForUpdate().catch(() => {});
-    app.resumeUpdate().catch(() => {});
-    // The update this tab waited for reloaded it: About says what was installed.
-    if (app.updated) {
-      app.settingsPane = 'about';
-      app.settingsOpen = true;
+    void app.open(key).then(handOver);
+    if (host.offer.library) {
+      // A quiet check at launch: a newer version only marks Settings, and a failure shows nothing.
+      app.checkForUpdate().catch(() => {});
+      app.resumeUpdate().catch(() => {});
+      // The update this tab waited for reloaded it: About says what was installed.
+      if (app.updated) {
+        app.settingsPane = 'about';
+        app.settingsOpen = true;
+      }
     }
+    return () => live.close();
+  });
+  // The place on screen, for a host that records where the learner is.
+  $effect(() => {
+    if (live.loaded) host.events.screen?.(place);
   });
   // Drafts are kept per course, and a course opened from the library picks up any stashed Studio hand-off.
   $effect(() => {
@@ -88,11 +100,13 @@
     document.body.dataset.position = app.currentId ?? '';
   });
 
+  // The interface follows the course's language, unless the host keeps the person's own across their courses.
   $effect(() => {
-    if (!live.loaded) return;
-    const lang = courseLanguage();
-    locale.language = lang;
-    rememberLanguage(lang);
+    if (!host.keepsLanguage && live.loaded) {
+      const lang = courseLanguage();
+      locale.language = lang;
+      rememberLanguage(lang);
+    }
   });
   $effect(() => {
     document.documentElement.lang = locale.language;
@@ -105,7 +119,7 @@
 
   // The route folds when the reading column has no room beside it, and is a drawer on a phone.
   let expanded = $state(false);
-  let sidebar: AppSidebar;
+  let sidebar = $state<AppSidebar>();
   let stage = $state<HTMLElement>();
   let room = $state(Infinity);
   $effect(() => {
@@ -140,7 +154,7 @@
   function onKey(event: KeyboardEvent) {
     if (event.key === 'Escape') {
       if (app.routeOpen) app.routeOpen = false;
-      else if (expanded && (event.target as HTMLElement).closest('#app-sidebar')) sidebar.close();
+      else if (expanded && sidebar && (event.target as HTMLElement).closest('#app-sidebar')) sidebar?.close();
       else if (app.libraryOpen && live.loaded && !(event.target as HTMLElement).closest('dialog')) app.libraryOpen = false;
       else if (reader.panelShown && panelCoversLesson()) reader.panelOpen = false;
       return;
@@ -153,7 +167,7 @@
     else if (event.key === 'r') app.toggleRoute();
     else if (event.key === 'c') (document.getElementById('continue-step') as HTMLButtonElement | null)?.click();
     else if (event.key === 's') reader.panelShown && reader.panelTab === 'source' ? (reader.panelOpen = false) : reader.openPanel('source');
-    else if (event.key === 'd') studioShown() ? (app.courseOpen = false) : showStudio({ focus: true });
+    else if (event.key === 'd' && host.offer.studio !== false) studioShown() ? (app.courseOpen = false) : showStudio({ focus: true });
     else if (event.key === '?') app.helpOpen = true;
   }
 </script>
@@ -161,7 +175,7 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="shell">
-<AppSidebar bind:this={sidebar} bind:expanded />
+{#if withSidebar}<AppSidebar bind:this={sidebar} bind:expanded />{/if}
 <div class="main-col" style:--topbar={studyingNow ? undefined : '0px'} style:--panel="{reader.panelWidth}px">
 <TopBar />
 
@@ -181,6 +195,7 @@
     <!-- Studio shows the whole route in its chapter strip, so the rail steps aside for it. -->
     {#if !app.courseOpen}<RouteRail />{/if}
     <main id="main">
+      {#if host.slots.banner && !app.courseOpen}<host.slots.banner />{/if}
       {#if app.courseOpen}
         <StudioPage />
       {:else if app.viewingChapter}

@@ -21,6 +21,7 @@ import type { Ref } from './reader.svelte';
 import { reader } from './reader.svelte';
 import { scrollStage } from './stage';
 import type { Library, Settings, UpdateCheck, UpdateInstall, UpdateProgress } from './types';
+import { host, type Offer } from './host.svelte';
 
 export type TurnStatus = 'running' | 'completed' | 'paused' | 'interrupted' | 'failed';
 export type Section = {
@@ -249,14 +250,25 @@ class Course {
     reader.sourceList = false;
   }
 
-  async open() {
+  /** Opens a course: the one a host names (`key`), else the one the address names, else the library's active course. */
+  async open(key?: string) {
     this.openError = null;
-    const wanted = new URLSearchParams(location.search).get('course');
-    if (wanted) {
+    const wanted = key ?? new URLSearchParams(location.search).get('course');
+    if (wanted || !host.offer.library) {
       try {
-        await live.open(wanted);
-        void this.loadLibrary(true);
-        void this.loadSettings(true);
+        const session = await api.get<{ courses: { key: string; title: string }[]; offer: Offer }>(
+          '/api/session' + (key ? '?course=' + encodeURIComponent(key) : ''),
+        );
+        this.courses = session.courses;
+        host.offer = { ...host.offer, ...session.offer };
+        const found = key ?? session.courses.find((c) => c.key === wanted)?.key ?? session.courses[0]?.key;
+        if (!found) throw new ApiError('No course to open');
+        await live.open(found);
+        this.#startAt();
+        if (host.offer.library) {
+          void this.loadLibrary(true);
+          void this.loadSettings(true);
+        }
       } catch (e) {
         if (!this.signedOut) this.openError = (e as Error).message;
       }
@@ -269,10 +281,11 @@ class Course {
       this.courses = lib.courses.filter((c) => c.key).map((c) => ({ key: c.key!, title: c.title ?? c.name }));
       if (lib.active) {
         const active = lib.courses.find((c) => c.path === lib.active);
-        const key = active?.key;
-        if (key) {
+        const activeKey = active?.key;
+        if (activeKey) {
           this.libraryOpen = false;
-          await live.open(key);
+          await live.open(activeKey);
+          this.#startAt();
           void this.loadSettings(true);
           return;
         }
@@ -284,25 +297,29 @@ class Course {
         return;
       }
       // Single-course server without a library root: fall back to /api/session.
-      const session = await api.get<{ courses: { key: string; title: string }[] }>('/api/session');
+      const session = await api.get<{ courses: { key: string; title: string }[]; offer: Offer }>('/api/session');
       this.courses = session.courses;
-      const key = session.courses[0]?.key;
-      if (!key) {
+      host.offer = { ...host.offer, ...session.offer };
+      const found = session.courses[0]?.key;
+      if (!found) {
         this.libraryOpen = true;
         return;
       }
-      await live.open(key);
+      await live.open(found);
+      this.#startAt();
       void this.loadSettings(true);
     } catch (e) {
       if (this.signedOut) return;
       if (e instanceof ApiError && e.status === 404) {
         // Server without local library routes (pure CourseServer).
         try {
-          const session = await api.get<{ courses: { key: string; title: string }[] }>('/api/session');
+          const session = await api.get<{ courses: { key: string; title: string }[]; offer: Offer }>('/api/session');
           this.courses = session.courses;
-          const key = session.courses[0]?.key;
-          if (!key) throw new ApiError('No course to open');
-          await live.open(key);
+          host.offer = { ...host.offer, ...session.offer };
+          const found = session.courses[0]?.key;
+          if (!found) throw new ApiError('No course to open');
+          await live.open(found);
+          this.#startAt();
         } catch (err) {
           if (!this.signedOut) this.openError = (err as Error).message;
         }
@@ -519,6 +536,19 @@ class Course {
 
   #api(path: string) {
     return `/api/courses/${encodeURIComponent(live.key ?? '')}${path}`;
+  }
+
+  /** Opens where a host's link points, once the copy is here (host.startAt). */
+  #startAt() {
+    if (!host.startAt) return;
+    const latest = [...this.#turns.values()]
+      .filter((t) => t.channel === 'mainline' && t.status === 'completed' && !t.chapter_id && t.section_id)
+      .sort((a, b) => b.started_at - a.started_at)[0];
+    const titles = Object.fromEntries(this.route.map((id) => [id, this.section(id)?.title ?? '']));
+    const target = host.startAt({ route: this.route, chapters: this.chapters.map((c) => c.id), titles, latestLesson: latest?.section_id ?? null });
+    if (target?.studio) this.showCourse();
+    else if (target?.chapter) this.viewChapter(target.chapter);
+    else if (target?.section) this.view(target.section);
   }
 
   // ---- views over the copy ----

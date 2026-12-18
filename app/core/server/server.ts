@@ -1,7 +1,7 @@
 // The HTTP server: Hono on Bun.serve. Every course URL starts /api/courses/:course and names the course by the key
 // the Courses seam gives it, so one server can hold many courses (and, through the seams, many accounts).
 //
-//   GET  /api/session                        who is asking, what is offered, which courses exist
+//   GET  /api/session[?course=key]           who is asking, what is offered (in that course), which courses exist
 //   GET  /api/courses/:c/live                the first load of the live copy, with its seq
 //   GET  /api/courses/:c/events?after=seq    one SSE stream: `rows` (changed rows), `delta` (streamed text), `reset`
 //   GET  /api/courses/:c/sections/:id        a section's bodies: its lesson step texts, checks, plan overview
@@ -31,7 +31,7 @@ import { StudioError } from '../studio/studio';
 import '../ops/modules';
 import type { CourseEntry, Identity, Seams } from './seams';
 
-type Open = { entry: CourseEntry; course: Course; teacher: Teacher; builds: ChapterBuilds };
+type Open = { entry: CourseEntry; course: Course; teacher: Teacher; builds: ChapterBuilds; streams: number; used: number; backgroundStarted?: boolean };
 
 /** An action's result without what the page reads from its copy or loads as bodies: a turn's snapshot and texts. */
 function slim(value: unknown): unknown {
@@ -71,13 +71,18 @@ export class CourseServer {
     app.use('/api/courses/:course/*', async (c, next) => {
       const entry = await seams.courses.find(c.get('who'), c.req.param('course')!);
       if (!entry) return c.json({ error: { code: 'unknown_course', message: 'No such course' } }, 404);
-      c.set('open', this.course(entry, c.get('who')));
+      const open = this.course(entry, c.get('who'));
+      await this.startBackground(open, c.get('who'));
+      c.set('open', open);
       await next();
     });
 
     app.get('/api/session', async (c) => {
       const who = c.get('who');
-      return c.json({ who, offer: await seams.offers.offer(who, null), courses: (await seams.courses.list(who)).map(({ key, title }) => ({ key, title })) });
+      const key = c.req.query('course');
+      const entry = key ? await seams.courses.find(who, key) : null;
+      if (key && !entry) return c.json({ error: { code: 'unknown_course', message: 'No such course' } }, 404);
+      return c.json({ who, offer: await seams.offers.offer(who, entry), courses: (await seams.courses.list(who)).map(({ key, title }) => ({ key, title })) });
     });
 
     app.get('/api/courses/:course/live', (c) => c.json({ key: c.get('open').entry.key, ...c.get('open').course.live.firstLoad() }));
@@ -128,7 +133,10 @@ export class CourseServer {
     studioRoutes(app as never, seams, {
       open: async (who, key) => {
         const entry = await seams.courses.find(who, key);
-        return entry ? this.course(entry, who) : null;
+        if (!entry) return null;
+        const open = this.course(entry, who);
+        await this.startBackground(open, who);
+        return open;
       },
     });
   }
@@ -138,17 +146,29 @@ export class CourseServer {
     if (!open) {
       const course = new Course(entry.key, entry.folder);
       const teacher = new Teacher(course, this.seams.models(who, entry));
-      // Chapter builds run in the background while the course is open (lane B: core/studio/builds.ts).
+      // Chapter builds run in the background while the course is open (lane B: core/studio/builds.ts), once someone
+      // who may learn in it has opened it: background work is held while only readers have it open, as the Python
+      // host's hold was (a host with many accounts opens a learner's course for others to read).
       const builds = new ChapterBuilds(teacher);
-      if (this.backgroundBuilds) builds.start();
-      open = { entry, course, teacher, builds };
+      open = { entry, course, teacher, builds, streams: 0, used: Date.now() };
       this.open.set(entry.key, open);
     }
+    open.used = Date.now();
     return open;
   }
 
+  /** Starts a course's background work the first time someone who may learn in it uses it. */
+  private async startBackground(open: Open, who: Identity): Promise<void> {
+    if (!this.backgroundBuilds || open.backgroundStarted) return;
+    if (!(await this.seams.offers.offer(who, open.entry)).learn) return;
+    open.backgroundStarted = true;
+    open.builds.start();
+  }
+
   private events(c: Context<Env>) {
-    const { course } = c.get('open');
+    const open = c.get('open');
+    const { course } = open;
+    open.streams += 1;
     const after = Number(c.req.query('after') ?? c.req.header('last-event-id') ?? 0);
     return streamSSE(c, async (stream) => {
       const queue: CourseEvent[] = [];
@@ -200,6 +220,8 @@ export class CourseServer {
       }
       course.reached(reader, null);
       unsubscribe();
+      open.streams -= 1;
+      open.used = Date.now();
     });
   }
 
@@ -209,6 +231,7 @@ export class CourseServer {
     const open = this.open.get(key);
     if (!open) return;
     this.open.delete(key);
+    open.builds.stop();
     await open.teacher.close();
     open.course.close();
   }
@@ -219,6 +242,22 @@ export class CourseServer {
     // Background work (preparation, memory, key points, a step written ahead) can be stopped at any time.
     const background = new Set(['prepared_step', 'key_points', 'preparation', 'consolidation', 'memory', 'chapter_sheet']);
     return !!open && open.course.records.briefTurns().some((t) => t.status === 'running' && !background.has(t.channel));
+  }
+
+  /** Whether any open course has a turn being written that a restart should wait for (background work aside). */
+  busy(): boolean {
+    for (const key of this.open.keys()) if (this.writing(key)) return true;
+    return false;
+  }
+
+  /** Closes the courses nobody has had open for `ms`: no page's event stream, no request, no turn being written. A host
+   * with many courses calls it now and then, so a course is held only while it is in use. */
+  async closeIdle(ms: number): Promise<void> {
+    const now = Date.now();
+    for (const [key, open] of [...this.open]) {
+      if (open.streams > 0 || now - open.used < ms || this.writing(key)) continue;
+      await this.release(key);
+    }
   }
 
   async close(): Promise<void> {

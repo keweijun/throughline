@@ -19,7 +19,15 @@ export const SMALL_MODEL = ['preparation', 'consolidation', 'memory', 'chapter_s
 const PREREQUISITE_FIELDS = ['id', 'title', 'core_question', 'objective', 'goal', 'overview'];
 const INTERACTION_KINDS = ['check_answer', 'review_answer'];
 
-export const now = () => Date.now() / 1000;
+/** time.time(): seconds, to the microsecond, and never the same twice in a row. Python's clock resolves microseconds, so
+ * records written one after another sort by their times in the order they were written; Date.now()'s milliseconds
+ * would tie, and records sorted by time would come out in another order. */
+let lastNow = 0;
+export const now = () => {
+  const t = Math.round((performance.timeOrigin + performance.now()) * 1000) / 1e6;
+  lastNow = t > lastNow ? t : Math.round((lastNow + 1e-6) * 1e6) / 1e6;
+  return lastNow;
+};
 const clone = <T>(value: T): T => structuredClone(value);
 const isDoc = (v: unknown): v is Doc => typeof v === 'object' && v !== null && !Array.isArray(v);
 

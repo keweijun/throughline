@@ -12,7 +12,7 @@
 // Status persists across the restart in `<stateDir>/update.json` and `<stateDir>/update-result.json`, as before.
 
 import { createHash } from 'node:crypto';
-import { appendFileSync, chmodSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Hono } from 'hono';
@@ -293,14 +293,15 @@ export interface InstallOptions {
 
 function defaultSpawnRestart(exe: string, args: string[], logFile: string): void {
   mkdirSync(dirname(logFile), { recursive: true });
-  const fd = openSync(logFile, 'a');
+  const fd = process.platform === 'win32' ? null : openSync(logFile, 'a');
   const child = Bun.spawn([exe, ...args], {
     stdin: 'ignore',
-    stdout: fd,
-    stderr: fd,
+    stdout: fd ?? 'ignore',
+    stderr: fd ?? 'ignore',
     windowsHide: true,
     detached: true,
   });
+  if (fd !== null) closeSync(fd);
   child.unref();
 }
 

@@ -156,9 +156,21 @@ export const REWRITES: SpecRewrite[] = [
   },
   {
     spec: 'reader.spec.ts',
-    reason: 'Help no longer adds "Only you see them" to Notes (the owner found it odd).',
+    reason: 'Help starts with the section being read, then the course, then the app.',
+    find: "['Throughline', 'This course', 'The section you are reading']",
+    replace: "['This section', 'This course', 'Throughline']",
+  },
+  {
+    spec: 'reader.spec.ts',
+    reason: 'Find the Notes row by its label after shortening the Help text.',
     find: "filter({ hasText: 'Only you see them' })",
-    replace: "filter({ hasText: 'Select text and choose Highlight or Note.' })",
+    replace: "filter({ has: page.getByText('Notes', { exact: true }) })",
+  },
+  {
+    spec: 'reader.spec.ts',
+    reason: 'Find the Studio row by its label after shortening the Help text.',
+    find: "filter({ hasText: 'Codex itself, working on your course' })",
+    replace: "filter({ has: page.getByText('Studio', { exact: true }) })",
   },
   {
     spec: 'chapters.spec.ts',
@@ -282,7 +294,7 @@ export const REWRITES: SpecRewrite[] = [
     reason: 'Single-letter shortcuts were dropped; click the Help button instead.',
     find: `  // Studio has no control of its own to point at; Help opens it on the Course page.
   await page.keyboard.press('?');`,
-    replace: `  // Studio has no control of its own to point at; Help opens it on the Course page.
+    replace: `  // Help opens Studio directly.
   await page.locator('#open-help').click();`,
   },
   {

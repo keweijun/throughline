@@ -107,7 +107,7 @@
   dialog {
     --name-width: 14rem;
     width: min(calc(var(--name-width) + 36rem), calc(100vw - 2rem));
-    max-height: calc(100vh - 3rem);
+    max-height: calc(100vh - 2rem);
     padding: 1.25rem 1.75rem;
   }
 

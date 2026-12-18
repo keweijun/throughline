@@ -942,8 +942,16 @@ def check_self_update(
             run_cmd([str(exe_cleanup), "stop"], env=update_env, timeout=15.0)
 
 
-def load_python_fixture_course(course_dir: Path) -> str:
-    """Materialize tests/fixtures/courses/format-7.sql into course_dir and return course.sqlite3's SHA-256."""
+def read_old_documents(db_path: Path) -> list[tuple[str, str, str]]:
+    db = sqlite3.connect(str(db_path))
+    try:
+        return db.execute("SELECT namespace, key, value FROM documents ORDER BY namespace, key").fetchall()
+    finally:
+        db.close()
+
+
+def load_python_fixture_course(course_dir: Path) -> list[tuple[str, str, str]]:
+    """Materialize tests/fixtures/courses/format-7.sql into course_dir and return all format-7 documents."""
     fixture = REPO / "tests" / "fixtures" / "courses" / "format-7.sql"
     if not fixture.is_file():
         raise CheckFailure("upgrade", f"Course fixture missing: {fixture}")
@@ -974,7 +982,7 @@ def load_python_fixture_course(course_dir: Path) -> str:
         src_dir = course_dir / "sources" / src["id"]
         src_dir.mkdir(parents=True, exist_ok=True)
         (src_dir / src["revision"]).write_bytes(notes_bytes)
-    return sha256_file(db_path)
+    return read_old_documents(db_path)
 
 
 def fresh_shell_which_throughline(env: dict[str, str]) -> tuple[str | None, str]:
@@ -1096,11 +1104,12 @@ def check_upgrade(server: LocalArtifactServer, base_env: dict[str, str], expecte
     # 2. Populate the learner's library with a Python-format (format 7) course and verify Python Throughline sees it.
     library = expected_library(base_env)
     course_dir = library / "quantum"
-    pre_convert_sha = load_python_fixture_course(course_dir)
+    load_python_fixture_course(course_dir)
     old_courses = run_cmd([old_found, "courses"], env=dict(stable_env, PATH=old_shell_path), timeout=30.0)
     if old_courses.returncode != 0 or "quantum" not in old_courses.stdout:
         raise CheckFailure("upgrade", f"Python Throughline did not list fixture course: rc={old_courses.returncode} out={old_courses.stdout!r} err={old_courses.stderr!r}")
-    log(f"Seeded Python format-7 course at {course_dir} (sha256={pre_convert_sha[:12]}...)")
+    pre_convert_docs = read_old_documents(course_dir / "course.sqlite3")
+    log(f"Seeded Python format-7 course at {course_dir} ({len(pre_convert_docs)} documents)")
 
     # 3. Run the new 1.0 installer and setup (against local HTTP server, clean PATH).
     log("Running new 1.0 installer over existing Python Throughline installation...")
@@ -1189,12 +1198,22 @@ def check_upgrade(server: LocalArtifactServer, base_env: dict[str, str], expecte
         if not course_key:
             raise CheckFailure("upgrade", f"POST /api/library/open returned no course key: {body_open!r}")
 
-        # Verify backup exists and is byte-identical to the pre-conversion format-7 database.
+        # Verify backup exists, is a valid SQLite database (written via VACUUM INTO), and preserves every format-7 document.
         if not backup_path.is_file():
             raise CheckFailure("upgrade", f"Format-7 backup missing after first open: {backup_path}")
-        backup_sha = sha256_file(backup_path)
-        if backup_sha != pre_convert_sha:
-            raise CheckFailure("upgrade", f"Backup SHA-256 {backup_sha} != original format-7 DB SHA-256 {pre_convert_sha}")
+        backup_db = sqlite3.connect(str(backup_path))
+        try:
+            integrity = backup_db.execute("PRAGMA integrity_check").fetchone()[0]
+        finally:
+            backup_db.close()
+        if integrity != "ok":
+            raise CheckFailure("upgrade", f"Format-7 backup failed PRAGMA integrity_check: {integrity!r}")
+        backup_docs = read_old_documents(backup_path)
+        if backup_docs != pre_convert_docs:
+            raise CheckFailure(
+                "upgrade",
+                f"Format-7 backup documents ({len(backup_docs)}) differ from pre-conversion DB ({len(pre_convert_docs)})",
+            )
 
         # Verify course.sqlite3 is now format 1000.
         db = sqlite3.connect(str(course_dir / "course.sqlite3"))

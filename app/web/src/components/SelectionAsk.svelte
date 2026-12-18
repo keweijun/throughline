@@ -10,7 +10,7 @@
   import { seen } from '../lib/seen.svelte';
   import { host } from '../lib/host.svelte';
   import { stageScroll } from '../lib/stage';
-  import { highlightAt, occurrenceOf } from '../lib/highlight';
+  import { highlightAt, occurrenceOf, passagesAt } from '../lib/highlight';
   import { PASSAGE_AREAS, areaOf, canHighlight, type PassageAnchor } from '../lib/passage.svelte';
   import { fromKeyboard, menu } from '../lib/menu.svelte';
 
@@ -83,7 +83,15 @@
     if (!selection?.rangeCount || !selection.toString().trim()) {
       // A plain click on a highlight offers to note or remove it; links and controls inside keep their own clicks.
       const on = point?.on instanceof Element ? point.on : null;
-      const hit = point && !on?.closest('a, button, input, textarea, select, .citation') ? clickedHighlight(point.x, point.y) : null;
+      const plain = point && !on?.closest('a, button, input, textarea, select, .citation');
+      const hit = plain ? clickedHighlight(point.x, point.y) : null;
+      // A passage the learner asked about opens its question beside the lesson, as its margin marker does.
+      const asked = plain && !hit ? passagesAt('asked', point.x, point.y) : null;
+      if (asked) {
+        learning.focusThread = asked.ids[0];
+        reader.openPanel('questions');
+        return;
+      }
       if (!hit) return;
       target = hit.annotation;
       pending = null;

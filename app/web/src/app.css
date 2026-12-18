@@ -218,6 +218,17 @@ a {
   background-color: var(--mine-wash);
 }
 
+/* A marked passage under the pointer: a little stronger, so it shows it can be clicked. */
+::highlight(hover-asked) {
+  background-color: var(--marker-wash);
+  text-decoration: underline 2px var(--marker);
+  text-underline-offset: 0.22em;
+}
+
+::highlight(hover-mine) {
+  background-color: color-mix(in srgb, var(--mine-wash), var(--mine) 25%);
+}
+
 /* The passage a search opened, marked for a moment. */
 ::highlight(found) {
   background-color: var(--marker-wash);

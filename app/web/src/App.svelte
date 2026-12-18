@@ -25,6 +25,7 @@
   import ErrorToast from './components/ErrorToast.svelte';
   import SidePanel from './components/SidePanel.svelte';
   import SelectionAsk from './components/SelectionAsk.svelte';
+  import PassagePeek from './components/PassagePeek.svelte';
   import PanelRail from './components/PanelRail.svelte';
   import CitationPeek from './components/CitationPeek.svelte';
   import { reader, type PanelTab } from './lib/reader.svelte';
@@ -424,6 +425,7 @@
 </div>
 
 <SelectionAsk />
+<PassagePeek />
 {#if host.offer.library}<SettingsDialog />{/if}
 <CitationPeek />
 <Help />

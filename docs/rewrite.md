@@ -553,13 +553,26 @@ tasks with their history, its side questions as stored, its key points and its c
 Practice, Exercise, RememberPrompt, SuggestedMemory, AttachedImages, KeyPoints, ChapterSheet, NextSection,
 Preparation, Hint, menu items, margin markers. Practice actions call `host.events.track('practice', …)`.
 
-**Browser specs in lane A's area** (`bun scripts/browser-tests.ts <spec>`), with the hosts ported: lists 2/2,
-hints 2/2, steps 6/9, practice 13/19, questions 9/14, parts 2/3, language 3/4, annotations 4/14, recovery 1/2.
-Being finished when this was written: the Review place (ReviewPage, DrillSession, MistakesBook, SheetView, ReviewSet,
-ChapterDrill, ReviewScope, a `/review` route, `review` in the saved screen), Regenerate and earlier attempts, the
-move confirmation, route badges and bookmark star, `returnTo` with flashing, suggested memory under lessons, linked
-sources in About this section, and the lesson widgets (code highlighting, Mermaid, python cells). The reports of each
-batch are in the pull requests that merge them.
+**Browser specs in lane A's area** (`bun scripts/browser-tests.ts <spec>`, 26 fixture hosts ported in
+`tests/browser/hosts/`): every spec passes: steps 9/9, practice 20/20, questions 15/15, annotations 14/14, review
+12/12, recovery 2/2, continuity 1/1, language 4/4, parts 3/3, homework-parts 1/1, answer-images 2/2, chapters 10/10,
+reader 22/22, lists 2/2, hints 2/2, context-menus 2/2, preparation 1/1, memory 1/1, widgets 1/1, figures 1/1. Two
+are 3/4: python (its last test asks `/api/studio/access`, and the fixture host runs without Studio) and latex-input (it
+presses Enter mid-formula; the answer is sent and the box closes while the reply runs, so the next keystrokes miss it).
+
+The Review place (`ReviewPage`, `DrillSession`, `MistakesBook`, `SheetView`, `ReviewSet`, `ChapterDrill`,
+`ReviewScope`) reads `GET /review` (Python's `Review.state`), `/mistakes`, `/drills`, `/sheets` and `/annotations`; it is
+a place beside Studio and Learn and is kept in the saved screen with the open side question. Lesson widgets:
+highlight.js, Mermaid (its ELK layout resolved to dagre at build, as today) and python-run cells. Exercises on the
+section page are drawn once they come near the view, as lessons are.
+
+**Lane A: dropped, and left** (19 December):
+- Dropped, as the spec says: making new review sets, chapter recaps and chapter quizzes (old ones stay readable:
+  `ReviewSet`, recaps on the chapter page, quiz questions); the deprecated `background.*` note queue is lane B's.
+- Changed on purpose: reply blocks with unescaped LaTeX backslashes are kept (`core/teach/reply.ts`).
+- Left: opening one of the heaviest sections with the CPU throttled 4× is 88–96 ms median but up to about 250 ms for its
+  click frame; at normal speed every open is 16/32 ms (median/max). Keeping the last few section pages alive instead
+  of tearing them down (`{#key app.viewingId}`) is the next step if a slow machine matters. The two 3/4 specs above.
 
 ## Measurements (18 December 2026, the owner's largest course)
 

@@ -157,7 +157,7 @@
         <button
           class="fold btn btn-round btn-mini btn-quiet"
           aria-label={app.folded ? t('Unfold the route') : t('Fold the route')}
-          title={app.folded ? t('Unfold the route (r)') : t('Fold the route (r)')}
+          title={app.folded ? t('Unfold the route') : t('Fold the route')}
           onclick={() => app.toggleRoute()}
         >
           <Icon icon={app.folded ? ChevronRight : ChevronLeft} size={16} />

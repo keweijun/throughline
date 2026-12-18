@@ -35,7 +35,7 @@
             title: 'This course' as MessageKey,
             items: [
               { title: 'Route', text: 'Chapters and sections in teaching order, with where you are. Select one to look at it without moving.', target: '#route' },
-              { title: 'Studio', text: 'Codex itself, working on your course. If you can describe a change, it can probably make it: new sections or exercises, added files, a different way of teaching. Beside it, your chats with it and how you are taught. Studio, Learn and Review are the course\'s three places.', target: '#open-course', key: 'd', open: () => showStudio({ focus: true }) },
+              { title: 'Studio', text: 'Codex itself, working on your course. If you can describe a change, it can probably make it: new sections or exercises, added files, a different way of teaching. Beside it, your chats with it and how you are taught. Studio, Learn and Review are the course\'s three places.', target: '#open-course', open: () => showStudio({ focus: true }) },
               { title: 'Review', text: 'Questions to answer from memory on what you have studied, whenever you ask for them.', target: '#open-review' },
               { title: 'Search', text: 'Find any section, lesson passage, question, exercise, note or source page in this course.', target: '#open-search', key: searchKey },
               { title: 'Right-click', text: 'Right-click a section or chapter in the route, an exercise, a note, a Studio chat or selected text for what you can do with it, such as bookmarking a section or drilling it.' },
@@ -44,30 +44,15 @@
           {
             title: 'The section you are reading' as MessageKey,
             items: [
-              { title: 'Lesson and practice', text: 'The lesson comes in steps; Continue moves on. Exercises follow, checked part by part.', target: '#main', key: 'c' },
-              { title: 'Questions', text: 'Select a passage and choose Ask about this passage.', target: '#toggle-questions', key: '/' },
-              { title: 'Source', text: 'Click a citation to open the page it cites beside the lesson.', target: '#toggle-source', key: 's' },
-              { title: 'Notes', text: 'Select text and choose Highlight or Note.', target: '#toggle-notes', key: 'n' },
+              { title: 'Lesson and practice', text: 'The lesson comes in steps; Continue moves on. Exercises follow, checked part by part.', target: '#main' },
+              { title: 'Questions', text: 'Select a passage and choose Ask about this passage.', target: '#toggle-questions' },
+              { title: 'Source', text: 'Click a citation to open the page it cites beside the lesson.', target: '#toggle-source' },
+              { title: 'Notes', text: 'Select text and choose Highlight or Note.', target: '#toggle-notes' },
             ] as Item[],
           },
         ]
       : []),
   ]);
-
-  const keys: [string, MessageKey][] = [
-    [searchKey, 'Search this course'],
-    ['Shift Shift', 'Search this course'],
-    ['c', 'Continue the lesson'],
-    ['/', 'Ask a side question'],
-    ['[', 'Previous section'],
-    [']', 'Next section'],
-    ['s', 'Show or hide the source reader'],
-    ['n', 'Show or hide your notes'],
-    ['d', 'Show or hide Studio'],
-    ['r', 'Fold or unfold the route'],
-    ['Esc', 'Close a drawer or popup'],
-    ['?', 'Show this help'],
-  ];
 
   $effect(() => {
     if (!dialog) return;
@@ -115,14 +100,6 @@
     {/each}
   </div>
 
-  <details class="keys">
-    <summary>{t('Keyboard shortcuts')}</summary>
-    <dl>
-      {#each keys as [key, action]}
-        <div><dt><kbd>{key}</kbd></dt><dd>{t(action)}</dd></div>
-      {/each}
-    </dl>
-  </details>
 </dialog>
 
 <style>
@@ -189,35 +166,6 @@
     font-size: var(--step--1);
     line-height: 1.45;
     color: var(--ink-soft);
-  }
-
-  .keys {
-    margin-top: 1.5rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--rule);
-  }
-
-  summary {
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  dl {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-    gap: 0.45rem 1.5rem;
-    margin: 0.75rem 0 0;
-  }
-
-  dl div {
-    display: grid;
-    grid-template-columns: 6rem 1fr;
-    align-items: center;
-    font-size: var(--step--1);
-  }
-
-  dd {
-    margin: 0;
   }
 
   kbd {

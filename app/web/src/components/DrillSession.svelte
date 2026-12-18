@@ -72,6 +72,8 @@
       more={false}
       label={t('Question {number}', { number: numbers.get(task.id) ?? 0 }) + (task.marks ? ' · ' + marks(task.marks) : '') + ' · ' + t("tests {sections}", { sections: titles(task.tests_concept_ids) })}
       onanswer={(choice) => learning.answerRecall(task.id, choice)}
+      taskId={task.id}
+      section={task.concept_id}
     >
       {#snippet after(right: boolean)}
         {#if !right && host.offer.learn}<button class="btn btn-quiet btn-small" onclick={() => learning.revisit(task)}>{t("Revisit")}</button>{/if}

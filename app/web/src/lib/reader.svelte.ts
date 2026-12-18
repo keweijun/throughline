@@ -64,18 +64,22 @@ class Reader {
   tabs = $state<PanelTab[]>(['source']);
   /** Open side questions, for the rail's badge (lane A). */
   openQuestions = $state(0);
+  /** Whether Studio is on screen: in Studio only Source opens beside it; Questions and Notes return to Learn. */
+  inStudio: () => boolean = () => false;
+  leaveStudio: () => void = () => {};
   #widthChosen = storedWidth() !== DEFAULT_PANEL;
   #sources = new Map<string, Promise<SourceView>>();
   #sourceRequest = 0;
 
   /** Opens a view of the side panel. */
   openPanel(tab: PanelTab) {
+    if (tab !== 'source') this.leaveStudio();
     this.panelTab = tab;
     this.panelOpen = true;
   }
 
   get panelShown() {
-    return this.panelOpen;
+    return this.panelOpen && (!this.inStudio() || this.panelTab === 'source');
   }
 
   /** Sets the panel width; a width the learner chose is kept for later visits unless `save` defers that. */

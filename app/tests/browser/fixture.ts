@@ -128,8 +128,15 @@ async function open(page: Page, module: string, children: ChildProcess[], option
   request.get = (async (url: string, ...rest: unknown[]) => {
     if (url !== `${base}/api/state`) return (get as (...args: unknown[]) => ReturnType<typeof get>)(url, ...rest);
     const key = await courseKey();
-    const liveResponse = await get(`${base}/api/courses/${encodeURIComponent(key)}/live`);
+    const courseBase = `${base}/api/courses/${encodeURIComponent(key)}`;
+    const [liveResponse, annotationsResponse, drillsResponse] = await Promise.all([
+      get(`${courseBase}/live`),
+      get(`${courseBase}/annotations`),
+      get(`${courseBase}/drills`),
+    ]);
     const live = (await liveResponse.json()) as { tables: Record<string, { columns: string[]; rows: unknown[][] }> };
+    const annotationsBody = annotationsResponse.ok() ? ((await annotationsResponse.json()) as { annotations?: Record<string, unknown>[] }) : null;
+    const drillsBody = drillsResponse.ok() ? ((await drillsResponse.json()) as { sessions?: Record<string, unknown>[] }) : null;
     const rows = (name: string) =>
       (live.tables[name]?.rows ?? []).map((r) => Object.fromEntries(live.tables[name].columns.map((c, i) => [c, r[i]])));
     const settings = Object.fromEntries(rows('course_settings').map((r) => [String(r.key), r.value]));
@@ -137,9 +144,9 @@ async function open(page: Page, module: string, children: ChildProcess[], option
       course: settings.metadata ?? {},
       position: settings.position ?? {},
       turns: rows('turns'),
-      annotations: rows('annotations').map((a) => ({ ...a, concept_id: a.concept_id ?? a.section_id })),
-      key_points: rows('key_points'),
-      drills: rows('drill_sessions'),
+      annotations: annotationsBody?.annotations ?? rows('annotations').map((a) => ({ ...a, concept_id: a.concept_id ?? a.section_id })),
+      key_points: rows('key_points').map((k) => ({ ...k, concept_id: k.concept_id ?? k.section_id })),
+      drills: drillsBody?.sessions ?? rows('drill_sessions'),
       sheets: rows('sheets'),
       session: { recent_interactions: rows('interactions') },
     };

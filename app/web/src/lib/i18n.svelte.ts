@@ -1056,6 +1056,16 @@ const messages = {
   "Regenerate step": "重新生成这一步",
   "Set aside for now": "暂时搁置",
   "Regenerate supplement": "重新生成补讲",
+  "No thanks": "不用了",
+  "Open its chapter": "打开所在的章",
+  "Open question": "打开问题",
+  "Questions from earlier sections that this section's lesson explained in full.": "之前小节提出、已在本节讲解中完整解释的问题。",
+  "Saved for this section": "留到本节讲解的问题",
+  "This section builds on {sections}, which you have not practised for a while.": "本节以 {sections} 为基础，这些内容你有一段时间没练了。",
+  "Warm up on what this builds on": "先热身前置内容",
+  "Warm-up": "热身",
+  "You asked these earlier and got a short answer. The full explanation is part of this section's lesson.": "这些是你之前提出、当时只得到简短回答的问题，完整解释会在本节讲解中给出。",
+  "Open exercises": "未完成的练习",
 } as const;
 export type MessageKey
  = keyof typeof messages;

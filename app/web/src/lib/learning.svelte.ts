@@ -236,6 +236,11 @@ class Learning {
   tasks = new SvelteMap<string, Task>();
   /** Side questions as stored (with replies and images), by id: loaded with their section, else built from rows. */
   #questions = new SvelteMap<string, Question>();
+  /** Annotations as stored (with key_points, images and from_sender, which live rows omit), by id. */
+  #annotations = new SvelteMap<string, Annotation>();
+  #annotationsLoading = false;
+  #annotationsQueued = false;
+  #annotationsLoadedFor: string | null = null;
   /** Each section's key points, loaded with it. */
   keyPoints = new SvelteMap<string, KeyPoint[]>();
   /** Earlier unfinished attempts of regenerated turns, by turn id. */
@@ -243,6 +248,8 @@ class Learning {
   /** Each loaded section's linked sources and set-aside coverage entries (About this section). */
   sectionSources = new SvelteMap<string, SectionSource[]>();
   sectionSetAside = new SvelteMap<string, SetAsideSource[]>();
+  /** Question texts of deferred explanations, by id: loaded with their target section. */
+  deferredQuestions = new SvelteMap<string, string>();
 
   // ---- the side panel's Questions and Notes (today's store) ----
   quote = $state<Quote | null>(null);
@@ -277,11 +284,16 @@ class Learning {
     sectionHooks.clear.push(() => {
       this.tasks.clear();
       this.#questions.clear();
+      this.#annotations.clear();
+      this.#annotationsLoadedFor = null;
       this.keyPoints.clear();
       this.attempts.clear();
       this.sectionSources.clear();
       this.sectionSetAside.clear();
+      this.deferredQuestions.clear();
       this.courseExercises.clear();
+      this.openQuestion = null;
+      this.focusThread = null;
       this.reviewOpen = false;
       this.drillOpen = null;
       this.sheetOpen = null;
@@ -314,6 +326,14 @@ class Learning {
       } else if (table === 'turns') {
         const turn = row as unknown as Turn;
         if (turn.attempt > 1 && (this.attempts.get(turn.id)?.length ?? 0) < turn.attempt - 1) void this.#fetchTurnAttempts(turn.id);
+      } else if (table === 'annotations') {
+        if (row && !this.#annotations.has(row.id as string)) void this.loadAnnotations();
+      } else if (table === 'deferred_explanations') {
+        const id = row.id as string;
+        const target = row.target_section_id as string | null;
+        if (target && !id.startsWith('web:') && !this.deferredQuestions.has(id) && (course.overviews.has(target) || course.viewingId === target)) {
+          void course.reloadSection(target);
+        }
       }
     });
   }
@@ -342,16 +362,19 @@ class Learning {
       attempts?: Record<string, TurnAttempt[]>;
       links?: SectionSource[];
       set_aside?: SetAsideSource[];
+      deferred_explanations?: { id: string; question?: string }[];
     },
   ) {
     this.courseExercises.set(sectionId, body.exercises ?? []);
     this.sectionSources.set(sectionId, body.links ?? []);
     this.sectionSetAside.set(sectionId, body.set_aside ?? []);
+    for (const item of body.deferred_explanations ?? []) if (item.question) this.deferredQuestions.set(item.id, item.question);
     for (const [turnId, list] of Object.entries(body.attempts ?? {})) this.attempts.set(turnId, list);
     for (const task of body.tasks ?? []) this.tasks.set(task.id, task);
     for (const question of body.questions ?? []) this.#questions.set(question.id, question);
     if (body.key_points) this.keyPoints.set(sectionId, body.key_points);
     else this.keyPoints.delete(sectionId);
+    if (live.key && this.#annotationsLoadedFor !== live.key) void this.loadAnnotations();
   }
 
   // ---- side questions ----
@@ -391,6 +414,20 @@ class Learning {
     return live.get('deferred_explanations', id) as DeferredExplanation | undefined;
   }
 
+  /** Deferred explanations saved for a section, with their question text. */
+  explanationsFor(sectionId: string | null): (DeferredExplanation & { question: string })[] {
+    if (!sectionId) return [];
+    return this.deferredExplanations
+      .filter((e) => e.target_section_id === sectionId)
+      .map((e) => ({
+        ...e,
+        question:
+          this.deferredQuestions.get(e.id) ??
+          (e.id.startsWith('web:') ? this.question(e.id.slice(4))?.question : undefined) ??
+          '',
+      }));
+  }
+
   async #act<T>(path: string, body: unknown, method: 'post' | 'put' | 'delete' = 'post', edit?: Edit): Promise<T | null> {
     const url = `/api/courses/${encodeURIComponent(live.key ?? '')}${path}`;
     try {
@@ -426,8 +463,40 @@ class Learning {
 
   // ---- annotations (today's store: annotate, editNote, removeAnnotation, bookmarks) ----
 
+  async loadAnnotations() {
+    const key = live.key;
+    if (!key) return;
+    if (this.#annotationsLoading) {
+      this.#annotationsQueued = true;
+      return;
+    }
+    this.#annotationsLoading = true;
+    try {
+      const body = await api.get<{ annotations: (Annotation & { concept_id?: string })[] }>(`/api/courses/${encodeURIComponent(key)}/annotations`);
+      if (live.key !== key) return;
+      this.#annotations.clear();
+      for (const item of body.annotations ?? []) {
+        this.#annotations.set(item.id, { ...item, section_id: item.section_id ?? item.concept_id ?? '' });
+      }
+      this.#annotationsLoadedFor = key;
+    } catch {
+      // Live rows remain readable without extra fields.
+    } finally {
+      this.#annotationsLoading = false;
+      if (this.#annotationsQueued) {
+        this.#annotationsQueued = false;
+        void this.loadAnnotations();
+      }
+    }
+  }
+
   get annotations(): Annotation[] {
-    return rows<Annotation>('annotations').sort((a, b) => a.created_at - b.created_at);
+    return rows<Annotation>('annotations')
+      .map((row) => {
+        const stored = this.#annotations.get(row.id);
+        return stored ? { ...stored, ...row } : row;
+      })
+      .sort((a, b) => a.created_at - b.created_at);
   }
 
   annotationsFor(sectionId: string | null): Annotation[] {
@@ -443,7 +512,7 @@ class Learning {
   }
 
   /** Shows the annotation at once; the server's row replaces it, or an error takes it back. */
-  annotate(annotation: { kind: Annotation['kind']; concept_id: string } & Partial<{ passage: string; occurrence: number; note: string; images: string[]; turn_id: string | null; task_id: string | null; source: AnnotationSource | null; key_points: boolean; sheet_id: string | null }>) {
+  async annotate(annotation: { kind: Annotation['kind']; concept_id: string } & Partial<{ passage: string; occurrence: number; note: string; images: string[]; turn_id: string | null; task_id: string | null; source: AnnotationSource | null; key_points: boolean; sheet_id: string | null }>) {
     const now = Date.now() / 1000;
     const id = newId();
     const edit = new Edit(live);
@@ -463,26 +532,39 @@ class Learning {
       created_at: now,
       updated_at: now,
     } as Row);
-    return this.#act<{ annotation: Annotation }>('/annotations', { ...annotation, id }, 'post', edit);
+    const result = await this.#act<{ annotation: Annotation & { concept_id?: string } }>('/annotations', { ...annotation, id }, 'post', edit);
+    if (result?.annotation) {
+      this.#annotations.set(result.annotation.id, { ...result.annotation, section_id: result.annotation.section_id ?? result.annotation.concept_id ?? annotation.concept_id });
+    }
+    return result;
   }
 
-  editNote(id: string, note: string, images?: string[]) {
+  async editNote(id: string, note: string, images?: string[]) {
     const edit = new Edit(live);
     edit.update('annotations', live.get('annotations', id), {
       note: note.trim(),
-      ...(images ? { images: images.length ? images : undefined } : {}),
+      ...(images ? { images } : {}),
     });
-    return this.#act(`/annotations/${encodeURIComponent(id)}`, images ? { note, images } : { note }, 'put', edit);
+    const result = await this.#act<{ annotation?: Annotation & { concept_id?: string } }>(`/annotations/${encodeURIComponent(id)}`, images ? { note, images } : { note }, 'put', edit);
+    if (result?.annotation) {
+      this.#annotations.set(result.annotation.id, { ...result.annotation, section_id: result.annotation.section_id ?? result.annotation.concept_id ?? '' });
+    }
+    return result;
   }
 
   /** Removed at once; put back if the server refuses. */
   async removeAnnotation(id: string) {
     const row = live.get('annotations', id);
+    const stored = this.#annotations.get(id);
     const all = live.rows('annotations');
     const key = row ? live.keyOf('annotations', row) : null;
     if (key) all.delete(key);
+    this.#annotations.delete(id);
     const result = await this.#act(`/annotations/${encodeURIComponent(id)}`, undefined, 'delete');
-    if (result === null && row && key && !all.has(key)) all.set(key, row);
+    if (result === null && row && key && !all.has(key)) {
+      all.set(key, row);
+      if (stored) this.#annotations.set(id, stored);
+    }
     return result;
   }
 
@@ -812,6 +894,11 @@ class Learning {
     });
   }
 
+  /** Loads Review state once per course for views outside the Review place (warm-up offers on a section page). */
+  ensureReview() {
+    if (live.key && this.#reviewLoadedFor !== live.key && !this.#reviewLoading) void this.loadReview();
+  }
+
   /** Loads Review state, mistakes, drill sessions and sheets from the server, coalescing concurrent reloads. */
   async loadReview() {
     const key = live.key;
@@ -836,6 +923,7 @@ class Learning {
       this.sheetList = sheets.sheets ?? [];
       this.#reviewLoadedFor = key;
       for (const task of review.tasks ?? []) this.tasks.set(task.id, task);
+      if (this.#annotationsLoadedFor !== key) void this.loadAnnotations();
     } catch (e) {
       if (live.key === key) course.error = (e as Error).message;
     } finally {
@@ -936,11 +1024,15 @@ class Learning {
     }
     return result;
   }
-  answerRecall(taskId: string, choice: CheckChoice) {
-    return this.#act(`/review/tasks/${encodeURIComponent(taskId)}/answer`, { choice });
+  async answerRecall(taskId: string, choice: CheckChoice) {
+    const result = await this.#act(`/review/tasks/${encodeURIComponent(taskId)}/answer`, { choice });
+    if (result) void this.loadReview();
+    return result;
   }
-  dismissWarmUp(conceptId: string) {
-    return this.#act(`/review/warm-ups/${encodeURIComponent(conceptId)}/dismiss`, {});
+  async dismissWarmUp(conceptId: string) {
+    const result = await this.#act(`/review/warm-ups/${encodeURIComponent(conceptId)}/dismiss`, {});
+    if (result) await this.loadReview();
+    return result;
   }
   deleteSheet(id: string) {
     return this.#act(`/sheets/${encodeURIComponent(id)}`, undefined, 'delete');

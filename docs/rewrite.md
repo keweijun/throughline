@@ -204,6 +204,29 @@ Never run `setup`, `doctor`'s probe or the launcher against the owner's real fol
 `XDG_DATA_HOME`, `THROUGHLINE_HOME`, `THROUGHLINE_SKILLS_DIR`, `THROUGHLINE_APPLICATIONS` and `CODEX_CLI_PATH` to scratch
 paths.
 
+## Build, install and update (lane D)
+
+Throughline 1.0 ships as one self-contained executable per platform (Proposed ADR 0032, superseding ADR 0021 for 1.0):
+
+- **Build (`app/scripts/build.ts`, `bun run build`)**: builds the Svelte page (`vite build` into `app/dist/web`), then compiles `local/cli.ts` with `bun build --compile --minify --bytecode --format=esm --asset=dist/web --no-compile-autoload-dotenv --no-compile-autoload-bunfig` and `--define=THROUGHLINE_BUILD_VERSION=...` for all six targets (`linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64`, `windows-x64`, `windows-arm64`), and writes `SHA256SUMS` beside them in `app/dist/bin/` (gitignored). `local/page.ts` serves the embedded page from `Bun.embeddedFiles` in compiled binaries and falls back to `app/dist/web` in a checkout. CI's `build-artefacts` job builds all six targets on `rewrite` pushes/PRs and uploads `app/dist/bin` as a workflow artifact (never tagging or releasing).
+- **Install (`app/install/install.sh`, `app/install/install.ps1`, `app/install/README.md`)**: stops any running host, downloads `throughline-<os>-<arch>[.exe]` and `SHA256SUMS` from `THROUGHLINE_DOWNLOAD_URL` (default `https://github.com/keweijun/throughline/releases/latest/download`), verifies SHA-256 before touching the installed executable, installs into `~/.local/bin` (`$XDG_BIN_HOME`) or `%LOCALAPPDATA%\Programs\Throughline` (adding it to the user `PATH` on Windows), and runs `throughline setup`. `app/install/README.md` documents Windows SmartScreen/Defender unsigned-binary guidance and macOS quarantine notes.
+- **Self-update (`app/local/updates.ts`, mounted by `updateRoutes` in `app/local/serve.ts`)**: `GET /api/about`, `GET /api/update[?fresh=1]` (6-hour cache, numeric version compare, development checkouts never behind, `THROUGHLINE_UPDATE_URL` override, `update_check_failed` 502), and `GET`/`POST /api/update/install`. Updating no longer spawns Codex: the host downloads `SHA256SUMS` and the new platform binary, verifies SHA-256, stages it beside the running executable, renames the running executable to `<exe>.old`, moves the new executable into place, writes `.throughline/update.json` and `update-result.json`, releases its port and `host.json`, spawns `<exe> open --port <port> --no-browser` detached, and exits. Startup (`cli.ts`, `open.ts`) deletes leftover `<exe>.old`.
+
+**Measurements (18 December 2026, Bun 1.4.5 on Linux x64 WSL2, `bun scripts/build.ts --measure`)**:
+
+| Target | Size | Gzipped | Cross-compile time |
+|---|---|---|---|
+| `throughline-linux-x64` | 122.7 MB | 59.0 MB | 0.4 s |
+| `throughline-linux-arm64` | 122.7 MB | 59.4 MB | 0.5 s |
+| `throughline-darwin-x64` | 111.7 MB | 50.9 MB | 0.5 s |
+| `throughline-darwin-arm64` | 102.7 MB | 48.5 MB | 0.7 s |
+| `throughline-windows-x64.exe` | 128.8 MB | 62.3 MB | 0.6 s |
+| `throughline-windows-arm64.exe` | 113.7 MB | 57.3 MB | 0.6 s |
+
+- Full 6-target build including `vite build` (`0.9 s`), gzip measurements, and startup benchmark: 13 s.
+- Start-up on `linux-x64` (median wall time): `throughline --version` 10 ms; `course.status` 11 ms.
+- End-to-end local verification (port 8698, isolated scratch folders): `install.sh` downloaded, verified, installed, ran `setup --no-open`, and rejected a tampered `SHA256SUMS`; live compiled self-update swapped a running `1.0.0` host to `1.1.0` on the same port (verify + swap in ~160 ms on loopback), resumed with a new PID and version `1.1.0`, cleared `update.json`/`update-result.json`, and deleted `throughline.old` on startup.
+
 ## Browser tests
 
 The Python app's Playwright specs in `web/tests/` run unchanged against the new app:

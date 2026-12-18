@@ -9,8 +9,12 @@
 // - Slots are mounted where named: `rail` inside the app sidebar in place of the course list, `barStart` and `barEnd` in
 //   the course bar, `banner` above the reading sheet, `turnFailure` in place of a failed turn's error (it receives the
 //   turn and decides whether to show itself; it returns nothing when the error is not one it knows).
-// - `events.screen(place)` is called whenever the place on screen changes; `openCourse(key)` replaces switching
-//   courses by address.
+// - `events.screen(place)` is called whenever the place on screen changes, `events.track(name, detail)` at the
+//   moments a host may record (`handoff`: a request sent to Studio; `suggestion`: a suggested course change taken or
+//   dismissed); `openCourse(key)` replaces switching courses by address.
+// - `studio` says how a host runs Studio: `hosted` when the host runs the agent itself (in a sandbox), so there is no
+//   access or model to choose and no Codex chat to open instead, and a hand-off runs in one click. `reword` gives the
+//   host's own wording for a catalog message (one that names Codex), by key and language.
 import type { Component } from 'svelte';
 
 export type Offer = { library: boolean; learn: boolean; studio?: boolean };
@@ -33,7 +37,13 @@ class Host {
    * or `studio`); returning nothing opens at the learner's position. */
   startAt: ((course: { route: string[]; chapters: string[]; titles: Record<string, string>; latestLesson: string | null }) => { section?: string; chapter?: string; studio?: boolean } | null) | null = null;
   slots = $state.raw<Slots>({});
-  events: { screen?: (place: string) => void } = {};
+  events: { screen?: (place: string) => void; track?: (name: string, detail: Record<string, unknown>) => void } = {};
+  /** How the host runs Studio. `text` shows a chat's text the host's way: what the learner sent (`said`, without
+   * transport markers the host adds), the agent's message (`agent`, with its item id) and a turn's error (`error`).
+   * A hosted Studio's message waiting for a free agent is an agent message whose id starts `line-`: no "Working…"
+   * under it. */
+  studio: { hosted: boolean; text?: (kind: 'said' | 'agent' | 'error', text: string, id?: string) => string } = { hosted: false };
+  reword: ((key: string, language: string) => string | undefined) | null = null;
   openCourse: ((key: string) => void) | null = null;
 }
 

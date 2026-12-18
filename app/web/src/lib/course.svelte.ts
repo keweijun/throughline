@@ -184,7 +184,7 @@ class Course {
   welcomeAgain = $state(false);
   /** The latest update check; stays null when GitHub cannot be reached, so a failed launch check shows nothing. */
   update = $state<UpdateCheck | null>(null);
-  /** An update a background Codex is installing, followed by this tab; it keeps a failure until the next attempt. */
+  /** This tab follows the host's update and keeps any failure until the next attempt. */
   updating = $state<UpdateProgress | null>(null);
   /** The version the update this tab waited for installed, shown once in About after the reload. */
   updated = $state<string | null>(takeUpdated());
@@ -484,7 +484,7 @@ class Course {
     return this.update;
   }
 
-  /** Has a background Codex install the latest version; Throughline closes and comes back by itself (ADR 0004). */
+  /** Ask the local host to install the latest version and restart (ADR 0032). */
   async installUpdate(language: Language) {
     const { pid } = await api.get<{ pid: number }>('/api/health');
     const { update } = await api.post<{ update: UpdateInstall }>('/api/update/install', { language });
@@ -497,7 +497,7 @@ class Course {
       api.get<{ update: UpdateInstall | null }>('/api/update/install'),
       api.get<{ pid: number }>('/api/health'),
     ]);
-    if (update?.state === 'failed') this.updating = { to: update.to, step: 'starting', progress: 0, failed: update.message ?? '' };
+    if (update?.state === 'failed') this.updating = { to: update.to, step: 'starting', progress: 0, failed: update.message || t('Update failed') };
     else if (update) void this.#follow(update, pid);
   }
 
@@ -536,7 +536,7 @@ class Course {
       }
       if (health && tickCount % 2 === 1) {
         const state = await api.get<{ update: UpdateInstall | null }>('/api/update/install').catch(() => null);
-        if (state?.update?.state === 'failed') return show(state.update.message ?? '');
+        if (state?.update?.state === 'failed') return show(state.update.message || t('Update failed'));
       }
       if (Date.now() - began > UPDATE_WAIT) {
         return show(

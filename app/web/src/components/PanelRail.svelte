@@ -1,9 +1,23 @@
 <script lang="ts">
-  import { MessagesSquare, Files, Search, SquarePen, type IconNode } from 'lucide';
+  import { CircleHelp, Files, MessagesSquare, Search, Settings, SquarePen, type IconNode } from 'lucide';
   import { t } from '../lib/i18n.svelte';
   import { reader as app, type PanelTab } from '../lib/reader.svelte';
   import Icon from './Icon.svelte';
   import { course } from '../lib/course.svelte';
+
+  let { studying, local }: { studying: boolean; local: boolean } = $props();
+
+  const updateStatus = $derived.by(() => {
+    if (course.updating?.failed) return t('Update failed');
+    if (course.updating) return t('Updating · {percent}%', { percent: Math.round(course.updating.progress) });
+    if (course.update?.available) return t('Version {latest} is available. Open About to update.', { latest: course.update.latest });
+    return undefined;
+  });
+
+  function openSettings() {
+    if (updateStatus) course.settingsPane = 'about';
+    course.settingsOpen = true;
+  }
 
   // Hide a clicked tool's tip until the pointer leaves so it cannot cover the panel controls.
   let activated = $state<PanelTab | 'search' | null>(null);
@@ -27,34 +41,61 @@
 </script>
 
 <!-- At the window's right edge, beside the panel it opens, as an editor keeps its views: icons, named by their tooltips. -->
-<nav id="panel-rail" class="rail" aria-label={t('Questions and sources')}>
-  {#each views as view (view.tab)}
-    <button
-      id="toggle-{view.tab}"
-      class="view rail-tool"
-      aria-controls="auxiliary"
-      aria-pressed={showing(view.tab)}
-      aria-label={view.label()}
-      data-tip={view.label() + '  ' + view.key}
-      aria-keyshortcuts={view.key}
-      class:activated={activated === view.tab}
-      onpointerdown={() => (activated = view.tab)}
+<nav id="panel-rail" class="rail" class:library={!studying} aria-label={local ? t('Throughline') : t('Questions and sources')}>
+  {#if studying}
+    {#each views as view (view.tab)}
+      <button
+        id="toggle-{view.tab}"
+        class="view rail-tool"
+        aria-controls="auxiliary"
+        aria-pressed={showing(view.tab)}
+        aria-label={view.label()}
+        data-tip={view.label() + '  ' + view.key}
+        aria-keyshortcuts={view.key}
+        class:activated={activated === view.tab}
+        onpointerdown={() => (activated = view.tab)}
+        onpointerleave={() => (activated = null)}
+        onclick={() => toggle(view.tab)}
+      >
+        <Icon icon={view.icon} />
+        {#if view.tab === 'questions' && openQuestions}<span class="count badge">{openQuestions}</span>{/if}
+      </button>
+    {/each}
+    <button id="open-search" class="view rail-tool"
+      aria-label={t('Search this course')} aria-keyshortcuts="Control+k Meta+k"
+      data-tip={t('Search this course (Shift Shift)')}
+      class:activated={activated === 'search'}
+      onpointerdown={() => (activated = 'search')}
       onpointerleave={() => (activated = null)}
-      onclick={() => toggle(view.tab)}
-    >
-      <Icon icon={view.icon} />
-      {#if view.tab === 'questions' && openQuestions}<span class="count badge">{openQuestions}</span>{/if}
+      onclick={() => (course.searchOpen = true)}>
+      <Icon icon={Search} />
     </button>
-  {/each}
-  <button id="open-search" class="view rail-tool"
-    aria-label={t('Search this course')} aria-keyshortcuts="Control+k Meta+k"
-    data-tip={t('Search this course (Shift Shift)')}
-    class:activated={activated === 'search'}
-    onpointerdown={() => (activated = 'search')}
-    onpointerleave={() => (activated = null)}
-    onclick={() => (course.searchOpen = true)}>
-    <Icon icon={Search} />
-  </button>
+  {/if}
+  {#if local}
+    <div class="utilities">
+      <button id="open-help" class="view rail-tool" aria-label={t('Help')}
+        data-tip={t('Help and keyboard shortcuts (?)')} onclick={() => (course.helpOpen = true)}>
+        <Icon icon={CircleHelp} />
+      </button>
+      <button id="open-settings" class="view rail-tool" aria-label={t('Settings')}
+        aria-describedby={updateStatus ? 'update-status' : undefined} data-tip={updateStatus ? t('Settings') + ' · ' + updateStatus : t('Settings')}
+        onclick={openSettings}>
+        <Icon icon={Settings} />
+        {#if course.updating?.failed}
+          <span class="warning" aria-hidden="true">!</span>
+        {:else if course.updating}
+          <svg class="progress" aria-hidden="true" viewBox="0 0 36 36">
+            <circle cx="18" cy="18" r="16" stroke="var(--rule)" />
+            <circle cx="18" cy="18" r="16" pathLength="100" stroke="var(--accent)" stroke-linecap="round"
+              stroke-dasharray="100" stroke-dashoffset={100 - course.updating.progress} />
+          </svg>
+        {:else if course.update?.available}
+          <span class="dot" aria-hidden="true"></span>
+        {/if}
+      </button>
+      {#if updateStatus}<span class="visually-hidden" id="update-status">{updateStatus}</span>{/if}
+    </div>
+  {/if}
 </nav>
 
 <style>
@@ -71,6 +112,49 @@
     --inset: min(0.5rem, (var(--side-rail) - var(--tool-size)) / 2);
     border-left: 1px solid var(--rule);
     background: var(--sheet);
+  }
+
+  .rail.library {
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .utilities {
+    display: grid;
+    gap: inherit;
+    margin-top: auto;
+  }
+
+  .dot, .warning {
+    position: absolute;
+    top: .375rem;
+    right: .375rem;
+    border-radius: 50%;
+    background: var(--accent);
+    width: .5rem;
+    height: .5rem;
+    box-shadow: 0 0 0 2px var(--sheet);
+  }
+
+  .warning {
+    top: .125rem;
+    right: .125rem;
+    display: grid;
+    place-items: center;
+    width: .875rem;
+    height: .875rem;
+    font: 700 var(--step--2)/1 var(--sans);
+    color: var(--sheet);
+    background: var(--caution);
+  }
+
+  .progress {
+    position: absolute;
+    width: 2.25rem;
+    height: 2.25rem;
+    fill: none;
+    stroke-width: 2.5;
+    transform: rotate(-90deg);
   }
 
   .view {

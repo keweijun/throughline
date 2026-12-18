@@ -109,7 +109,13 @@
     color: var(--ink);
     padding: .625rem .75rem;
   }
-  .switch { max-width: 100%; letter-spacing: -.02em; }
+  .switch {
+    max-width: 100%;
+    min-height: var(--tool-size);
+    padding-block: .35rem;
+    font-size: var(--course-label);
+    letter-spacing: -.02em;
+  }
   .switch span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .switch :global(svg), small, p { color: var(--pencil); }
   .picker :global(svg) { flex: none; }

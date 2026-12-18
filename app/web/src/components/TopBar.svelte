@@ -1,6 +1,6 @@
 <script lang="ts">
   import CourseSwitcher from './CourseSwitcher.svelte';
-  import { ArrowUp, BookOpen, CircleHelp, Menu, RotateCcw, Settings, Sparkles } from 'lucide';
+  import { BookOpen, Menu, RotateCcw, Sparkles } from 'lucide';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
@@ -32,7 +32,7 @@
     {#if host.slots.barStart}<host.slots.barStart />{/if}
     {#if studying && host.offer.library}
       <CourseSwitcher />
-    {:else if local && !app.signedOut && (app.libraryOpen || app.openError)}
+    {:else if local && (app.libraryOpen || app.openError)}
       <button id="open-courses" class="btn btn-quiet library" aria-label={t('All courses')}
         aria-current={app.libraryOpen && app.libraryView === 'list' ? 'page' : undefined}
         onclick={() => app.showLibrary()}>
@@ -107,51 +107,13 @@
         <span class="notice-label">{studio.waiting.length ? t("Studio needs you") : t("Studio working…")}</span>
       </button>
     {/if}
-    {#if app.updating && !app.updating.failed}
-      <!-- The host is expected to go away while Codex installs; this replaces the reconnecting notice. -->
-      <button
-        class="btn btn-small update"
-        aria-label={t("Updating · {percent}%", { percent: Math.round(app.updating.progress) })}
-        onclick={() => {
-          app.settingsPane = 'about';
-          app.settingsOpen = true;
-        }}
-        title={t("Codex is installing version {version}. Throughline comes back by itself.", { version: app.updating.to })}
-      >
-        <span class="live-dot" aria-hidden="true"></span>
-        <span class="update-label">{t("Updating · {percent}%", { percent: Math.round(app.updating.progress) })}</span>
-      </button>
-    {:else if app.update?.available && studying}
-      <button
-        class="btn btn-small update"
-        onclick={() => {
-          app.settingsPane = 'about';
-          app.settingsOpen = true;
-        }}
-        title={t("Version {latest} is available. Open About to update.", { latest: app.update.latest })}
-        aria-label={t("Update available")}
-      >
-        <Icon icon={ArrowUp} size={16} />
-        <span class="wide-only update-label">{t("Update available")}</span>
-      </button>
-    {/if}
-    {#if local && !app.signedOut}
-      <button id="open-help" class="btn btn-quiet btn-round" aria-label={t('Help')}
-        title={t('Help and keyboard shortcuts (?)')} onclick={() => (app.helpOpen = true)}>
-        <Icon icon={CircleHelp} />
-      </button>
-      <button id="open-settings" class="btn btn-quiet btn-round" aria-label={t('Settings')}
-        title={t('Settings: teacher, appearance and about')} onclick={() => (app.settingsOpen = true)}>
-        <Icon icon={Settings} />
-        {#if !studying && app.update?.available}<span class="dot" title={t('Update available')}></span>{/if}
-      </button>
-    {/if}
   </div>
 </header>
 
 <style>
   .topbar {
     position: relative;
+    --course-label: 1.1rem;
     container: course-bar / inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -221,7 +183,7 @@
     border-radius: var(--radius);
     background: transparent;
     color: var(--ink-soft);
-    font-size: 1.1rem;
+    font-size: var(--course-label);
     font-weight: 600;
     cursor: pointer;
   }
@@ -254,18 +216,8 @@
     gap: 0.25rem;
   }
 
-  .library, .actions .btn-quiet {
+  .library {
     color: var(--ink-soft);
-  }
-
-  #open-settings {
-    position: relative;
-  }
-
-  #open-settings .dot {
-    position: absolute;
-    inset: .2rem .2rem auto auto;
-    margin: 0;
   }
 
   /* In a course the bar also carries the places in its middle; below a wide window the notice keeps only its dot, so it
@@ -277,29 +229,14 @@
       font-size: var(--step--2);
     }
 
-    .topbar.studying :is(.update, .studio-status) {
+    .topbar.studying .studio-status {
       width: var(--control-small);
       padding: 0;
     }
 
-    .topbar.studying .update-label,
     .topbar.studying .notice-label {
       display: none;
     }
-  }
-
-  .update {
-    animation: enter-fade var(--settle) var(--ease-out);
-    gap: 0.3rem;
-    border-color: transparent;
-    background: var(--accent-wash);
-    color: var(--accent);
-    font-weight: 600;
-  }
-
-  .update:hover {
-    background: var(--accent);
-    color: var(--on-accent);
   }
 
   .studio-status {

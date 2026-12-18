@@ -17,6 +17,7 @@ import {
   isCompiledExecutable,
   isDevVersion,
   KEEP_MS,
+  LATEST_URL,
   newer,
   parseLatestVersion,
   parseSha256Sums,
@@ -26,6 +27,7 @@ import {
   updateProgress,
   type UpdateResult,
 } from '../local/updates';
+import { REPO } from './fixtures';
 
 const tempDirs: string[] = [];
 function makeTmp(prefix = 'throughline-updates-'): string {
@@ -78,6 +80,17 @@ describe('version comparison and parsing', () => {
     expect(isCompiledExecutable('C:\\Users\\u\\.bun\\bin\\bun.exe')).toBe(false);
     expect(isCompiledExecutable('/home/user/.local/bin/throughline')).toBe(true);
     expect(isCompiledExecutable('C:\\Users\\u\\AppData\\Local\\Programs\\Throughline\\throughline.exe')).toBe(true);
+  });
+
+  test('LATEST_URL points to app/package.json on stable and pyproject.toml carries the same version', () => {
+    expect(LATEST_URL).toBe('https://raw.githubusercontent.com/keweijun/throughline/stable/app/package.json');
+    const rel = LATEST_URL.replace('https://raw.githubusercontent.com/keweijun/throughline/stable/', '');
+    const pkgText = readFileSync(join(REPO, rel), 'utf8');
+    const tomlText = readFileSync(join(REPO, 'pyproject.toml'), 'utf8');
+    const appVersion = parseLatestVersion(pkgText);
+    const pyVersion = parseLatestVersion(tomlText);
+    expect(appVersion).toBeTruthy();
+    expect(pyVersion).toBe(appVersion);
   });
 });
 

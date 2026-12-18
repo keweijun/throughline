@@ -21,7 +21,7 @@ import { stateDir } from './host';
 import { VERSION } from './version';
 
 /** Default URL announcing the latest release's version (the `stable` branch, moved forward on each release). */
-export const LATEST_URL = 'https://raw.githubusercontent.com/keweijun/throughline/stable/package.json';
+export const LATEST_URL = 'https://raw.githubusercontent.com/keweijun/throughline/stable/app/package.json';
 /** Default base URL serving `throughline-<os>-<arch>[.exe]` and `SHA256SUMS`. */
 export const DEFAULT_DOWNLOAD_URL = 'https://github.com/keweijun/throughline/releases/latest/download';
 

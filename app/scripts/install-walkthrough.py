@@ -1,0 +1,990 @@
+#!/usr/bin/env python3
+"""Cross-platform end-to-end walkthrough of the Throughline 1.0 install, setup, command, and self-update path.
+
+Runs the real platform installers (`sh app/install/install.sh`, `powershell -File app/install/install.ps1`)
+against a local HTTP server serving the built single-file executables, with Bun, Node, and Python stripped
+from the PATH the installer and Throughline see.
+
+Checks (phases 1-4):
+  1. install     - installer downloads, verifies SHA256SUMS, places executable where README says,
+                   runs it, and refuses a tampered binary without touching the installed executable.
+  2. setup       - platform launcher (.lnk / Throughline.app / .desktop), Codex skill, and library folder.
+  3. command     - `throughline open --no-browser --port <n>`, HTTP UI & API auth, reuse on second start,
+                   stop, and replacing a host with a mismatched key.
+  4. self-update - `GET /api/update` and `POST /api/update/install` swapping a running executable in place,
+                   coming back on the same port with the new version, clearing update state, and deleting `.old`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import http.server
+import json
+import os
+import platform
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+REPO = Path(__file__).resolve().parent.parent.parent
+LIBRARY_MARKER = "<!-- Written by throughline setup; rerunning setup replaces this file. -->"
+
+
+class CheckFailure(RuntimeError):
+    def __init__(self, check: str, message: str):
+        super().__init__(f"[{check}] {message}")
+        self.check = check
+        self.message = message
+
+
+def log(msg: str) -> None:
+    print(msg, flush=True)
+
+
+def host_target() -> str:
+    sys_name = platform.system().lower()
+    if sys_name == "windows":
+        os_name = "windows"
+    elif sys_name == "darwin":
+        os_name = "darwin"
+    elif sys_name == "linux":
+        os_name = "linux"
+    else:
+        raise RuntimeError(f"Unsupported OS: {platform.system()}")
+
+    machine = platform.machine().lower()
+    if machine in ("x86_64", "amd64"):
+        arch = "x64"
+    elif machine in ("arm64", "aarch64"):
+        arch = "arm64"
+    else:
+        raise RuntimeError(f"Unsupported arch: {platform.machine()}")
+    return f"{os_name}-{arch}"
+
+
+def asset_name(target: str) -> str:
+    return f"throughline-{target}.exe" if target.startswith("windows") else f"throughline-{target}"
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        while True:
+            chunk = f.read(1024 * 1024)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def is_dev_version(version: str) -> bool:
+    v = version.strip()
+    if not v or v.lower() == "development":
+        return True
+    if re.search(r"(^|[-+.])dev($|[-+.])", v, re.IGNORECASE):
+        return True
+    return not re.search(r"\d", v)
+
+
+def make_clean_path(scratch: Path) -> str:
+    """Return a PATH containing OS shell/utilities needed by installers and setup, with NO bun/node/python/uv."""
+    if os.name == "nt":
+        sysroot = os.environ.get("SystemRoot", r"C:\Windows")
+        parts = [
+            os.path.join(sysroot, "System32"),
+            sysroot,
+            os.path.join(sysroot, "System32", "WindowsPowerShell", "v1.0"),
+        ]
+        clean = os.pathsep.join(parts)
+    else:
+        clean_bin = scratch / "clean-bin"
+        clean_bin.mkdir(parents=True, exist_ok=True)
+        # POSIX tools used by install.sh, setup, and the macOS bundle script (intentionally excluding bun/node/python/uv/open/xdg-open).
+        tools = [
+            "sh",
+            "uname",
+            "curl",
+            "wget",
+            "sha256sum",
+            "shasum",
+            "openssl",
+            "awk",
+            "mktemp",
+            "cp",
+            "chmod",
+            "mv",
+            "ln",
+            "rm",
+            "mkdir",
+            "env",
+            "dirname",
+            "basename",
+            "cat",
+            "sed",
+            "tr",
+            "head",
+            "tail",
+            "grep",
+            "test",
+            "[",
+            "kill",
+            "ps",
+            "id",
+            "readlink",
+            "date",
+            "sleep",
+            "true",
+            "false",
+            "wc",
+            "sort",
+            "cut",
+        ]
+        # Prefer standard system directories so we don't pick up shims from Homebrew/pyenv/nvm/bun.
+        sys_path = os.pathsep.join(["/usr/bin", "/bin", "/usr/sbin", "/sbin"])
+        for tool in tools:
+            found = shutil.which(tool, path=sys_path) or shutil.which(tool)
+            if found:
+                dst = clean_bin / tool
+                if not dst.exists():
+                    os.symlink(found, dst)
+        clean = str(clean_bin)
+
+    for forbidden in ("bun", "node", "python", "python3", "uv"):
+        found = shutil.which(forbidden, path=clean)
+        if found is not None:
+            raise CheckFailure("env", f"Clean PATH unexpectedly still resolves {forbidden!r} to {found}")
+    return clean
+
+
+class LocalArtifactServer:
+    """Serves release, tampered, update-from, and update-to directories over loopback HTTP."""
+
+    def __init__(self, routes: dict[str, Path], tampered_asset: str, tampered_sums: Path):
+        self.routes = routes
+        self.tampered_asset = tampered_asset
+        self.tampered_sums = tampered_sums
+        self._server: http.server.ThreadingHTTPServer | None = None
+        self._thread: threading.Thread | None = None
+        self.port: int = 0
+
+    def start(self) -> None:
+        routes = self.routes
+        tampered_asset = self.tampered_asset
+        tampered_sums = self.tampered_sums
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args: Any) -> None:
+                # Quiet unless debugging; requests are visible in step logs.
+                pass
+
+            def _send_file(self, path: Path) -> None:
+                if not path.is_file():
+                    self.send_error(404, f"Not found: {path.name}")
+                    return
+                size = path.stat().st_size
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(size))
+                self.end_headers()
+                with path.open("rb") as f:
+                    shutil.copyfileobj(f, self.wfile, length=1024 * 1024)
+
+            def _send_bytes(self, data: bytes, content_type: str = "application/octet-stream") -> None:
+                self.send_response(200)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self) -> None:
+                path = self.path.split("?", 1)[0].lstrip("/")
+                if "/" not in path:
+                    self.send_error(404, "Missing route prefix")
+                    return
+                prefix, rel = path.split("/", 1)
+                if ".." in Path(rel).parts:
+                    self.send_error(403, "Forbidden")
+                    return
+                if prefix == "tampered":
+                    if rel == "SHA256SUMS":
+                        self._send_file(tampered_sums)
+                    elif rel == tampered_asset:
+                        self._send_bytes(b"TAMPERED-THROUGHLINE-BINARY-BYTES\n")
+                    else:
+                        self.send_error(404, "Not found")
+                    return
+                folder = routes.get(prefix)
+                if folder is None:
+                    self.send_error(404, f"Unknown prefix: {prefix}")
+                    return
+                self._send_file(folder / rel)
+
+        self._server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.port = int(self._server.server_address[1])
+        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        self._thread.start()
+
+    @property
+    def base_url(self) -> str:
+        return f"http://127.0.0.1:{self.port}"
+
+    def stop(self) -> None:
+        if self._server is not None:
+            self._server.shutdown()
+            self._server.server_close()
+            self._server = None
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def http_request(
+    url: str,
+    *,
+    method: str = "GET",
+    headers: dict[str, str] | None = None,
+    body: bytes | None = None,
+    timeout: float = 15.0,
+    follow_redirects: bool = True,
+) -> tuple[int, dict[str, str], bytes]:
+    handlers: list[Any] = [urllib.request.ProxyHandler({})]
+    if not follow_redirects:
+        handlers.append(_NoRedirect())
+    opener = urllib.request.build_opener(*handlers)
+    req = urllib.request.Request(url, data=body, headers=headers or {}, method=method)
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            resp_headers = {k.lower(): v for k, v in resp.headers.items()}
+            # Preserve all Set-Cookie headers if multiple.
+            cookies = resp.headers.get_all("Set-Cookie")
+            if cookies:
+                resp_headers["set-cookie"] = "\n".join(cookies)
+            return resp.status, resp_headers, resp.read()
+    except urllib.error.HTTPError as e:
+        resp_headers = {k.lower(): v for k, v in e.headers.items()}
+        cookies = e.headers.get_all("Set-Cookie")
+        if cookies:
+            resp_headers["set-cookie"] = "\n".join(cookies)
+        return e.code, resp_headers, e.read()
+
+
+def run_cmd(
+    cmd: list[str],
+    *,
+    env: dict[str, str],
+    cwd: Path | None = None,
+    stdin_text: str | None = None,
+    timeout: float = 120.0,
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        cmd,
+        cwd=str(cwd) if cwd else None,
+        env=env,
+        input=stdin_text,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+    )
+
+
+def dump_host_logs(library: Path) -> None:
+    state = library / ".throughline"
+    for name in ("host.json", "host.log", "host-output.log", "update.json", "update-result.json", "update.log"):
+        p = state / name
+        if p.is_file():
+            log(f"--- {p} ---")
+            try:
+                log(p.read_text(encoding="utf-8", errors="replace")[-4000:])
+            except OSError as exc:
+                log(f"(could not read {p}: {exc})")
+
+
+def get_windows_user_path() -> str:
+    import winreg  # type: ignore[import-not-found]
+
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_READ) as key:
+        try:
+            value, _ = winreg.QueryValueEx(key, "Path")
+            return str(value)
+        except FileNotFoundError:
+            return ""
+
+
+def set_windows_user_path(value: str) -> None:
+    import winreg  # type: ignore[import-not-found]
+
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_SET_VALUE) as key:
+        winreg.SetValueEx(key, "Path", 0, winreg.REG_EXPAND_SZ, value)
+
+
+def run_installer(
+    *,
+    download_url: str,
+    base_env: dict[str, str],
+    install_dir: Path | None = None,
+    no_launcher: bool = False,
+) -> subprocess.CompletedProcess[str]:
+    env = dict(base_env)
+    env["THROUGHLINE_DOWNLOAD_URL"] = download_url
+    if install_dir is not None:
+        env["THROUGHLINE_INSTALL_DIR"] = str(install_dir)
+    else:
+        env.pop("THROUGHLINE_INSTALL_DIR", None)
+
+    if os.name == "nt":
+        cmd = [
+            "powershell",
+            "-NoProfile",
+            "-File",
+            str(REPO / "app" / "install" / "install.ps1"),
+            "-NoOpen",
+        ]
+        if no_launcher:
+            cmd.append("-NoLauncher")
+    else:
+        cmd = ["sh", str(REPO / "app" / "install" / "install.sh"), "--no-open"]
+        if no_launcher:
+            cmd.append("--no-launcher")
+    return run_cmd(cmd, env=env, timeout=180.0)
+
+
+def expected_default_exe(env: dict[str, str]) -> Path:
+    if os.name == "nt":
+        return Path(env["LOCALAPPDATA"]) / "Programs" / "Throughline" / "throughline.exe"
+    return Path(env["HOME"]) / ".local" / "bin" / "throughline"
+
+
+def expected_library(env: dict[str, str]) -> Path:
+    if env.get("THROUGHLINE_HOME"):
+        return Path(env["THROUGHLINE_HOME"]).resolve()
+    home = Path(env["USERPROFILE"] if os.name == "nt" else env["HOME"])
+    return (home / "Throughline").resolve()
+
+
+def expected_skills_dir(env: dict[str, str]) -> Path:
+    if env.get("THROUGHLINE_SKILLS_DIR"):
+        return Path(env["THROUGHLINE_SKILLS_DIR"]).resolve()
+    home = Path(env["USERPROFILE"] if os.name == "nt" else env["HOME"])
+    return (home / ".agents" / "skills").resolve()
+
+
+def wait_for_health(port: int, timeout: float = 20.0) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout
+    last_err: str = "no response"
+    while time.monotonic() < deadline:
+        try:
+            status, _, body = http_request(f"http://127.0.0.1:{port}/api/health", timeout=2.0)
+            if status == 200:
+                return json.loads(body.decode("utf-8"))
+            last_err = f"HTTP {status}: {body[:200]!r}"
+        except Exception as exc:
+            last_err = str(exc)
+        time.sleep(0.25)
+    raise RuntimeError(f"Timed out waiting for /api/health on port {port}: {last_err}")
+
+
+def wait_for_host_stopped(port: int, library: Path, timeout: float = 15.0) -> None:
+    deadline = time.monotonic() + timeout
+    host_json = library / ".throughline" / "host.json"
+    while time.monotonic() < deadline:
+        alive = False
+        try:
+            status, _, _ = http_request(f"http://127.0.0.1:{port}/api/health", timeout=1.0)
+            if status == 200:
+                alive = True
+        except Exception:
+            alive = False
+        if not alive and not host_json.exists():
+            return
+        time.sleep(0.25)
+    raise RuntimeError(f"Host on port {port} did not stop cleanly (host.json exists={host_json.exists()})")
+
+
+def check_install(server: LocalArtifactServer, base_env: dict[str, str], expected_version: str) -> Path:
+    log("\n=== Check 1: install ===")
+    res = run_installer(download_url=f"{server.base_url}/release", base_env=base_env)
+    log(res.stdout)
+    if res.stderr:
+        log(f"[installer stderr]\n{res.stderr}")
+    if res.returncode != 0:
+        raise CheckFailure("install", f"Installer exited with {res.returncode}")
+
+    exe = expected_default_exe(base_env)
+    if not exe.is_file():
+        raise CheckFailure("install", f"Expected executable not found at README path: {exe}")
+    if os.name != "nt" and not os.access(exe, os.X_OK):
+        raise CheckFailure("install", f"Installed executable is not marked executable: {exe}")
+
+    # Check backward-compat alias beside the executable.
+    if os.name == "nt":
+        alias = exe.parent / "guided-learning.cmd"
+        if not alias.is_file():
+            raise CheckFailure("install", f"Expected guided-learning.cmd beside {exe}")
+        user_path = get_windows_user_path()
+        norm_bin = os.path.normcase(str(exe.parent).rstrip("\\"))
+        parts = [os.path.normcase(p.strip().rstrip("\\")) for p in user_path.split(";") if p.strip()]
+        if norm_bin not in parts:
+            raise CheckFailure("install", f"Install dir {exe.parent} was not added to Windows User PATH: {user_path!r}")
+    else:
+        alias = exe.parent / "guided-learning"
+        if not alias.is_symlink():
+            raise CheckFailure("install", f"Expected guided-learning symlink beside {exe}")
+
+    ver = run_cmd([str(exe), "--version"], env=base_env)
+    if ver.returncode != 0:
+        raise CheckFailure("install", f"`{exe} --version` failed (rc={ver.returncode}): {ver.stderr}")
+    actual_version = ver.stdout.strip()
+    if actual_version != expected_version:
+        raise CheckFailure("install", f"`throughline --version` printed {actual_version!r}, expected {expected_version!r}")
+
+    alias_cmd = ["cmd", "/c", str(alias), "--version"] if os.name == "nt" else [str(alias), "--version"]
+    alias_ver = run_cmd(alias_cmd, env=base_env)
+    if alias_ver.returncode != 0 or alias_ver.stdout.strip() != expected_version:
+        raise CheckFailure(
+            "install",
+            f"guided-learning alias `--version` failed (rc={alias_ver.returncode}, out={alias_ver.stdout!r}, err={alias_ver.stderr!r})",
+        )
+
+    before_sha = sha256_file(exe)
+    before_size = exe.stat().st_size
+
+    # Tampered binary must be refused and leave the installed executable untouched.
+    log("Testing tampered binary rejection...")
+    bad = run_installer(download_url=f"{server.base_url}/tampered", base_env=base_env)
+    if bad.returncode == 0:
+        raise CheckFailure("install", "Installer succeeded on a tampered binary whose bytes do not match SHA256SUMS")
+    combined = (bad.stdout + "\n" + bad.stderr).lower()
+    if "checksum mismatch" not in combined:
+        raise CheckFailure("install", f"Installer failed on tampered binary without checksum mismatch message:\n{bad.stdout}\n{bad.stderr}")
+
+    after_sha = sha256_file(exe)
+    after_size = exe.stat().st_size
+    if after_sha != before_sha or after_size != before_size:
+        raise CheckFailure("install", f"Tampered install modified installed executable ({before_sha} -> {after_sha})")
+
+    leftover_tmp = [p.name for p in exe.parent.iterdir() if ".throughline.tmp" in p.name]
+    if leftover_tmp:
+        raise CheckFailure("install", f"Leftover temp files in {exe.parent} after failed install: {leftover_tmp}")
+
+    log(f"PASS [install]: {exe} ({actual_version}, sha256={before_sha[:12]}...), tampered binary refused")
+    return exe
+
+
+def check_setup(exe: Path, base_env: dict[str, str]) -> Path:
+    log("\n=== Check 2: setup ===")
+
+    # 1. Codex skill
+    skill_dir = expected_skills_dir(base_env) / "throughline"
+    if not skill_dir.is_dir():
+        raise CheckFailure("setup", f"Codex skill directory missing: {skill_dir}")
+    skill_md = skill_dir / "SKILL.md"
+    if not skill_md.is_file() or "name: throughline" not in skill_md.read_text(encoding="utf-8"):
+        raise CheckFailure("setup", f"Invalid or missing SKILL.md in {skill_dir}")
+
+    repo_skill = REPO / "throughline" / "skill"
+    expected_files = sorted(p.relative_to(repo_skill).as_posix() for p in repo_skill.rglob("*") if p.is_file())
+    actual_files = sorted(p.relative_to(skill_dir).as_posix() for p in skill_dir.rglob("*") if p.is_file())
+    if actual_files != expected_files:
+        raise CheckFailure("setup", f"Installed skill files {actual_files} != repo skill files {expected_files}")
+    for rel in expected_files:
+        if (skill_dir / rel).read_bytes() != (repo_skill / rel).read_bytes():
+            raise CheckFailure("setup", f"Installed skill file differs from repo: {rel}")
+
+    # 2. Library folder
+    library = expected_library(base_env)
+    if not library.is_dir():
+        raise CheckFailure("setup", f"Course library folder missing: {library}")
+    agents_md = library / "AGENTS.md"
+    if not agents_md.is_file():
+        raise CheckFailure("setup", f"Library AGENTS.md missing: {agents_md}")
+    if not agents_md.read_text(encoding="utf-8").startswith(LIBRARY_MARKER):
+        raise CheckFailure("setup", f"Library AGENTS.md does not start with expected marker: {agents_md}")
+
+    # 3. Platform launcher
+    sys_name = platform.system().lower()
+    if sys_name == "windows":
+        lnk = Path(base_env["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Throughline.lnk"
+        if not lnk.is_file():
+            raise CheckFailure("setup", f"Windows Start Menu shortcut missing: {lnk}")
+        ps = (
+            "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:TL_CHECK_LNK);"
+            "ConvertTo-Json -Compress @{target=$s.TargetPath;args=$s.Arguments;icon=$s.IconLocation}"
+        )
+        env = dict(base_env, TL_CHECK_LNK=str(lnk))
+        res = run_cmd(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], env=env)
+        if res.returncode != 0:
+            raise CheckFailure("setup", f"Could not resolve {lnk}: {res.stderr}")
+        info = json.loads(res.stdout.strip())
+        resolved_target = os.path.normcase(os.path.realpath(info["target"]))
+        resolved_exe = os.path.normcase(os.path.realpath(str(exe)))
+        if resolved_target != resolved_exe:
+            raise CheckFailure("setup", f"Shortcut target {info['target']!r} != installed exe {str(exe)!r}")
+        if info["args"].strip() != "open":
+            raise CheckFailure("setup", f"Shortcut arguments {info['args']!r} != 'open'")
+        icon_path = Path(info["icon"].split(",", 1)[0])
+        if not icon_path.is_file() or icon_path.stat().st_size == 0:
+            raise CheckFailure("setup", f"Shortcut icon missing or empty: {info['icon']!r}")
+        log(f"Windows launcher OK: {lnk} -> {info['target']} {info['args']} (icon {icon_path})")
+
+    elif sys_name == "darwin":
+        app_dirs = [Path(base_env.get("THROUGHLINE_APPLICATIONS", "/Applications")), Path(base_env["HOME"]) / "Applications"]
+        bundle = next((d / "Throughline.app" for d in app_dirs if (d / "Throughline.app").is_dir()), None)
+        if bundle is None:
+            raise CheckFailure("setup", f"macOS app bundle Throughline.app not found in {[str(d) for d in app_dirs]}")
+        plist = bundle / "Contents" / "Info.plist"
+        if not plist.is_file():
+            raise CheckFailure("setup", f"Info.plist missing in {bundle}")
+        lint = run_cmd(["/usr/bin/plutil", "-lint", str(plist)], env=base_env)
+        if lint.returncode != 0:
+            raise CheckFailure("setup", f"plutil -lint failed on {plist}: {lint.stdout} {lint.stderr}")
+        icns = bundle / "Contents" / "Resources" / "throughline.icns"
+        if not icns.is_file() or icns.stat().st_size == 0:
+            raise CheckFailure("setup", f"macOS icon missing or empty: {icns}")
+        bundle_exe = bundle / "Contents" / "MacOS" / "Throughline"
+        if not bundle_exe.is_file() or not os.access(bundle_exe, os.X_OK):
+            raise CheckFailure("setup", f"macOS bundle executable missing or not executable: {bundle_exe}")
+        script_text = bundle_exe.read_text(encoding="utf-8")
+        if str(exe) not in script_text:
+            raise CheckFailure("setup", f"macOS bundle executable does not reference {exe}: {script_text!r}")
+
+        # Launching the bundle's executable must start the host.
+        log(f"Launching macOS bundle executable {bundle_exe}...")
+        launched = run_cmd([str(bundle_exe)], env=base_env, timeout=45.0)
+        if launched.returncode != 0:
+            dump_host_logs(library)
+            raise CheckFailure(
+                "setup",
+                f"Launching {bundle_exe} exited with {launched.returncode}: {launched.stdout}\n{launched.stderr}",
+            )
+        host_json = library / ".throughline" / "host.json"
+        if not host_json.is_file():
+            dump_host_logs(library)
+            raise CheckFailure("setup", f"Launching {bundle_exe} did not create {host_json}")
+        rec = json.loads(host_json.read_text(encoding="utf-8"))
+        try:
+            health = wait_for_health(int(rec["port"]), timeout=15.0)
+            if health.get("pid") != rec.get("pid"):
+                raise CheckFailure("setup", f"Bundle host /api/health pid {health} != host.json {rec}")
+        finally:
+            stop_res = run_cmd([str(exe), "stop"], env=base_env)
+            if stop_res.returncode != 0:
+                log(f"Warning: stop after macOS bundle check returned {stop_res.returncode}: {stop_res.stderr}")
+            wait_for_host_stopped(int(rec["port"]), library, timeout=15.0)
+        log(f"macOS launcher OK: {bundle} (Info.plist valid, bundle executable started host on port {rec['port']})")
+
+    else:
+        xdg_data = Path(base_env.get("XDG_DATA_HOME") or (Path(base_env["HOME"]) / ".local" / "share"))
+        desktop = xdg_data / "applications" / "throughline.desktop"
+        if not desktop.is_file():
+            raise CheckFailure("setup", f"Linux desktop entry missing: {desktop}")
+        validator = shutil.which("desktop-file-validate")
+        if not validator:
+            raise CheckFailure("setup", "desktop-file-validate not installed on Linux runner")
+        val = run_cmd([validator, str(desktop)], env=os.environ.copy())
+        if val.returncode != 0:
+            raise CheckFailure("setup", f"desktop-file-validate failed on {desktop}:\n{val.stdout}\n{val.stderr}")
+        text = desktop.read_text(encoding="utf-8")
+        expected_exec = f'Exec="{exe}" open'
+        if expected_exec not in text:
+            raise CheckFailure("setup", f"Desktop entry missing {expected_exec!r}:\n{text}")
+        m = re.search(r"^Icon=(.+)$", text, re.MULTILINE)
+        if not m or not Path(m.group(1).strip()).is_file() or Path(m.group(1).strip()).stat().st_size == 0:
+            raise CheckFailure("setup", f"Desktop entry icon missing or empty:\n{text}")
+        log(f"Linux launcher OK: {desktop} (desktop-file-validate passed)")
+
+    log(f"PASS [setup]: launcher, Codex skill ({len(expected_files)} files), and library ({library}) verified")
+    return library
+
+
+def check_command(exe: Path, library: Path, base_env: dict[str, str], expected_version: str, scratch: Path) -> None:
+    log("\n=== Check 3: command ===")
+
+    # Quick CLI JSON operation smoke test against a throwaway workspace.
+    smoke_course = scratch / "smoke-course"
+    init_res = run_cmd([str(exe), "--workspace", str(smoke_course)], env=base_env, stdin_text='{"op":"course.init","title":"Smoke"}')
+    if init_res.returncode != 0 or not json.loads(init_res.stdout).get("ok"):
+        raise CheckFailure("command", f"CLI course.init failed (rc={init_res.returncode}): {init_res.stdout} {init_res.stderr}")
+    status_res = run_cmd([str(exe), "--workspace", str(smoke_course)], env=base_env, stdin_text='{"op":"course.status"}')
+    if status_res.returncode != 0 or not json.loads(status_res.stdout).get("ok"):
+        raise CheckFailure("command", f"CLI course.status failed (rc={status_res.returncode}): {status_res.stdout} {status_res.stderr}")
+
+    port1 = free_port()
+    port2 = free_port()
+    while port2 == port1:
+        port2 = free_port()
+
+    try:
+        # 1. Start host with `throughline open --no-browser --port <port1>`.
+        open1 = run_cmd([str(exe), "open", "--no-browser", "--port", str(port1)], env=base_env, timeout=45.0)
+        if open1.returncode != 0:
+            dump_host_logs(library)
+            raise CheckFailure("command", f"`throughline open` failed (rc={open1.returncode}): {open1.stdout}\n{open1.stderr}")
+
+        m = re.search(rf"http://127\.0\.0\.1:{port1}/\?code=([0-9a-f]+)", open1.stdout)
+        if not m:
+            dump_host_logs(library)
+            raise CheckFailure("command", f"`throughline open` did not print expected sign-in URL for port {port1}: {open1.stdout!r}")
+        signin_url = m.group(0)
+
+        host_json = library / ".throughline" / "host.json"
+        if not host_json.is_file():
+            raise CheckFailure("command", f"host.json missing after `open`: {host_json}")
+        rec1 = json.loads(host_json.read_text(encoding="utf-8"))
+        if rec1.get("port") != port1 or not isinstance(rec1.get("pid"), int):
+            raise CheckFailure("command", f"Unexpected host.json: {rec1}")
+
+        health1 = wait_for_health(port1)
+        if health1.get("pid") != rec1["pid"]:
+            raise CheckFailure("command", f"/api/health pid {health1} != host.json {rec1}")
+
+        # Unauthenticated API call must be rejected with 401.
+        st_unauth, _, body_unauth = http_request(f"http://127.0.0.1:{port1}/api/library")
+        if st_unauth != 401:
+            raise CheckFailure("command", f"Unauthenticated /api/library returned {st_unauth}, expected 401: {body_unauth!r}")
+
+        # Redeem one-time sign-in URL and verify cookie + HTML page + static asset + API.
+        st_red, hdr_red, _ = http_request(signin_url, follow_redirects=False)
+        if st_red != 303:
+            raise CheckFailure("command", f"Sign-in URL returned {st_red}, expected 303")
+        set_cookie = hdr_red.get("set-cookie", "")
+        cm = re.search(rf"(throughline-{port1}=[^;\r\n]+)", set_cookie)
+        if not cm:
+            raise CheckFailure("command", f"Sign-in redirect did not set throughline-{port1} cookie: {set_cookie!r}")
+        cookie_header = cm.group(1)
+
+        st_html, _, body_html = http_request(f"http://127.0.0.1:{port1}/", headers={"Cookie": cookie_header})
+        html_text = body_html.decode("utf-8", errors="replace")
+        if st_html != 200 or "<html" not in html_text.lower():
+            raise CheckFailure("command", f"GET / returned status {st_html} without HTML page: {html_text[:300]!r}")
+        asset_m = re.search(r'(?:src|href)="(/assets/[^"]+)"', html_text)
+        if not asset_m:
+            raise CheckFailure("command", f"GET / HTML did not reference any /assets/... bundle: {html_text[:500]!r}")
+        st_asset, _, body_asset = http_request(f"http://127.0.0.1:{port1}{asset_m.group(1)}", headers={"Cookie": cookie_header})
+        if st_asset != 200 or len(body_asset) == 0:
+            raise CheckFailure("command", f"Embedded asset {asset_m.group(1)} returned status {st_asset}, len={len(body_asset)}")
+
+        st_about, _, body_about = http_request(f"http://127.0.0.1:{port1}/api/about", headers={"Cookie": cookie_header})
+        if st_about != 200 or json.loads(body_about).get("version") != expected_version:
+            raise CheckFailure("command", f"GET /api/about with cookie returned {st_about} {body_about!r}")
+
+        st_lib, _, body_lib = http_request(f"http://127.0.0.1:{port1}/api/library", headers={"Cookie": cookie_header})
+        if st_lib != 200 or not isinstance(json.loads(body_lib).get("courses"), list):
+            raise CheckFailure("command", f"GET /api/library returned {st_lib} {body_lib!r}")
+
+        host_key = (library / ".throughline" / "host.key").read_text(encoding="ascii").strip()
+        st_key, _, body_key = http_request(f"http://127.0.0.1:{port1}/api/about", headers={"X-Throughline-Key": host_key})
+        if st_key != 200 or json.loads(body_key).get("version") != expected_version:
+            raise CheckFailure("command", f"GET /api/about with X-Throughline-Key returned {st_key} {body_key!r}")
+
+        # 2. Second `open` must reuse the running host on port1 with the same PID.
+        open2 = run_cmd([str(exe), "open", "--no-browser", "--port", str(port2)], env=base_env, timeout=45.0)
+        if open2.returncode != 0:
+            raise CheckFailure("command", f"Second `throughline open` failed (rc={open2.returncode}): {open2.stderr}")
+        if f"http://127.0.0.1:{port1}/?code=" not in open2.stdout:
+            raise CheckFailure("command", f"Second `open` did not reuse running host on port {port1}: {open2.stdout!r}")
+        health2 = wait_for_health(port1)
+        if health2.get("pid") != rec1["pid"]:
+            raise CheckFailure("command", f"Second `open` changed PID ({rec1['pid']} -> {health2.get('pid')}) instead of reusing")
+
+        # 3. `throughline stop` stops the host cleanly, and a second `stop` reports not running.
+        stop1 = run_cmd([str(exe), "stop"], env=base_env, timeout=30.0)
+        if stop1.returncode != 0:
+            raise CheckFailure("command", f"`throughline stop` failed (rc={stop1.returncode}): {stop1.stdout} {stop1.stderr}")
+        wait_for_host_stopped(port1, library)
+
+        stop2 = run_cmd([str(exe), "stop"], env=base_env, timeout=15.0)
+        if stop2.returncode != 0 or "No learning host is running" not in stop2.stdout:
+            raise CheckFailure("command", f"Second `throughline stop` unexpected: rc={stop2.returncode}, out={stop2.stdout!r}")
+
+        # 4. Replacing a host that refuses the current key (as when host.key changed / older host).
+        open3 = run_cmd([str(exe), "open", "--no-browser", "--port", str(port1)], env=base_env, timeout=45.0)
+        if open3.returncode != 0:
+            raise CheckFailure("command", f"Restart `throughline open` failed: {open3.stderr}")
+        pid_old = wait_for_health(port1)["pid"]
+
+        # Rotate host.key on disk so the running host rejects the new key, then run `open --port port2`.
+        new_key = hashlib.sha256(f"rotated-{time.time_ns()}".encode()).hexdigest()
+        (library / ".throughline" / "host.key").write_text(new_key, encoding="ascii")
+
+        open4 = run_cmd([str(exe), "open", "--no-browser", "--port", str(port2)], env=base_env, timeout=45.0)
+        if open4.returncode != 0:
+            dump_host_logs(library)
+            raise CheckFailure("command", f"Replacement `throughline open` failed (rc={open4.returncode}): {open4.stdout}\n{open4.stderr}")
+        if f"http://127.0.0.1:{port2}/?code=" not in open4.stdout:
+            raise CheckFailure("command", f"Replacement `open` did not start fresh host on port {port2}: {open4.stdout!r}")
+        pid_new = wait_for_health(port2)["pid"]
+        if pid_new == pid_old:
+            raise CheckFailure("command", f"Replacement `open` kept old PID {pid_old}")
+        st_new_about, _, _ = http_request(f"http://127.0.0.1:{port2}/api/about", headers={"X-Throughline-Key": new_key})
+        if st_new_about != 200:
+            raise CheckFailure("command", f"Replacement host did not accept new host.key (status {st_new_about})")
+
+        # Stop replacement host cleanly.
+        stop3 = run_cmd([str(exe), "stop"], env=base_env, timeout=30.0)
+        if stop3.returncode != 0:
+            raise CheckFailure("command", f"Final `throughline stop` failed: {stop3.stderr}")
+        wait_for_host_stopped(port2, library)
+    except Exception:
+        # Best-effort cleanup so we don't leave a stray host running.
+        run_cmd([str(exe), "stop"], env=base_env, timeout=15.0)
+        raise
+
+    log(f"PASS [command]: open/HTML/API/auth, reuse (port {port1}), stop, and stale-key replacement (port {port2}) verified")
+
+
+def check_self_update(
+    server: LocalArtifactServer,
+    base_env: dict[str, str],
+    installed_exe: Path,
+    installed_version: str,
+    update_from_version: str,
+    update_to_version: str,
+    scratch: Path,
+) -> None:
+    log("\n=== Check 4: self-update ===")
+
+    # Use an isolated install dir and library for self-update so we also verify THROUGHLINE_INSTALL_DIR
+    # and handle dev builds (1.0.0-dev) where newer() intentionally reports available: false.
+    update_bin_dir = scratch / "update-bin"
+    update_library = scratch / "update-library"
+    update_env = dict(base_env)
+    update_env["THROUGHLINE_HOME"] = str(update_library)
+    update_env["THROUGHLINE_UPDATE_URL"] = f"{server.base_url}/update-to/package.json"
+    update_env["THROUGHLINE_DOWNLOAD_URL"] = f"{server.base_url}/update-to"
+
+    saved_win_path = get_windows_user_path() if os.name == "nt" else None
+
+    try:
+        # If the main artifact is a dev build, verify dev builds report available: false first,
+        # then install the release-versioned `update-from` binary via THROUGHLINE_INSTALL_DIR.
+        if is_dev_version(installed_version):
+            log(f"Main artifact is a dev build ({installed_version}); installing release-versioned {update_from_version} into THROUGHLINE_INSTALL_DIR={update_bin_dir}...")
+            res = run_installer(
+                download_url=f"{server.base_url}/update-from",
+                base_env=update_env,
+                install_dir=update_bin_dir,
+                no_launcher=True,
+            )
+            if res.returncode != 0:
+                raise CheckFailure("self-update", f"Installing {update_from_version} into THROUGHLINE_INSTALL_DIR failed:\n{res.stdout}\n{res.stderr}")
+            exe = update_bin_dir / ("throughline.exe" if os.name == "nt" else "throughline")
+            from_version = update_from_version
+        else:
+            # Main artifact is already a release version; copy it into update_bin_dir so Check 4 stays isolated.
+            update_bin_dir.mkdir(parents=True, exist_ok=True)
+            exe = update_bin_dir / installed_exe.name
+            shutil.copy2(installed_exe, exe)
+            from_version = installed_version
+
+        if not exe.is_file():
+            raise CheckFailure("self-update", f"Executable for self-update missing at {exe}")
+
+        ver0 = run_cmd([str(exe), "--version"], env=update_env)
+        if ver0.returncode != 0 or ver0.stdout.strip() != from_version:
+            raise CheckFailure("self-update", f"Pre-update `--version` returned {ver0.stdout!r}, expected {from_version!r}")
+
+        port = free_port()
+        open_res = run_cmd([str(exe), "open", "--no-browser", "--port", str(port)], env=update_env, timeout=45.0)
+        if open_res.returncode != 0:
+            dump_host_logs(update_library)
+            raise CheckFailure("self-update", f"Starting {from_version} host failed: {open_res.stdout}\n{open_res.stderr}")
+
+        health_before = wait_for_health(port)
+        old_pid = health_before["pid"]
+        key = (update_library / ".throughline" / "host.key").read_text(encoding="ascii").strip()
+        auth = {"X-Throughline-Key": key}
+
+        st_about, _, body_about = http_request(f"http://127.0.0.1:{port}/api/about", headers=auth)
+        if st_about != 200 or json.loads(body_about).get("version") != from_version:
+            raise CheckFailure("self-update", f"Pre-update /api/about returned {st_about} {body_about!r}")
+
+        st_upd, _, body_upd = http_request(f"http://127.0.0.1:{port}/api/update?fresh=1", headers=auth)
+        if st_upd != 200:
+            dump_host_logs(update_library)
+            raise CheckFailure("self-update", f"GET /api/update?fresh=1 failed ({st_upd}): {body_upd!r}")
+        upd = json.loads(body_upd)
+        if upd != {"version": from_version, "latest": update_to_version, "available": True}:
+            raise CheckFailure("self-update", f"Unexpected GET /api/update response: {upd}")
+
+        log(f"Triggering POST /api/update/install on port {port} (PID {old_pid}: {from_version} -> {update_to_version})...")
+        st_inst, _, body_inst = http_request(
+            f"http://127.0.0.1:{port}/api/update/install",
+            method="POST",
+            headers={**auth, "Content-Type": "application/json"},
+            body=b"{}",
+        )
+        if st_inst != 200:
+            dump_host_logs(update_library)
+            raise CheckFailure("self-update", f"POST /api/update/install returned {st_inst}: {body_inst!r}")
+        inst = json.loads(body_inst).get("update", {})
+        if inst.get("state") != "running" or inst.get("to") != update_to_version:
+            raise CheckFailure("self-update", f"Unexpected POST /api/update/install response: {body_inst!r}")
+
+        # Poll the SAME port until the restarted host answers with the new version.
+        deadline = time.monotonic() + 60.0
+        new_version = None
+        new_pid = None
+        update_json_path = update_library / ".throughline" / "update.json"
+        while time.monotonic() < deadline:
+            if update_json_path.is_file():
+                try:
+                    ujson = json.loads(update_json_path.read_text(encoding="utf-8"))
+                    if ujson.get("state") == "failed":
+                        dump_host_logs(update_library)
+                        raise CheckFailure("self-update", f"Self-update failed: {ujson.get('message')}")
+                except json.JSONDecodeError:
+                    pass
+            try:
+                st, _, b = http_request(f"http://127.0.0.1:{port}/api/about", headers=auth, timeout=2.0)
+                if st == 200:
+                    v = json.loads(b).get("version")
+                    if v == update_to_version:
+                        h = wait_for_health(port, timeout=5.0)
+                        new_version = v
+                        new_pid = h.get("pid")
+                        break
+            except Exception:
+                pass
+            time.sleep(0.3)
+
+        if new_version != update_to_version:
+            dump_host_logs(update_library)
+            raise CheckFailure("self-update", f"Host on port {port} did not come back on version {update_to_version} within 60s")
+        if new_pid == old_pid:
+            raise CheckFailure("self-update", f"Updated host still has old PID {old_pid}")
+
+        # Calling GET /api/update/install on the new host clears update.json and update-result.json.
+        st_prog, _, body_prog = http_request(f"http://127.0.0.1:{port}/api/update/install", headers=auth)
+        if st_prog != 200 or json.loads(body_prog) != {"update": None}:
+            dump_host_logs(update_library)
+            raise CheckFailure("self-update", f"Post-update GET /api/update/install returned {st_prog} {body_prog!r}")
+        for name in ("update.json", "update-result.json"):
+            if (update_library / ".throughline" / name).exists():
+                raise CheckFailure("self-update", f"Post-update state file was not cleared: {name}")
+
+        # Wait up to 15s for `<exe>.old` to be deleted (Windows retries cleanup after 2s).
+        old_exe = Path(f"{exe}.old")
+        old_deadline = time.monotonic() + 15.0
+        while old_exe.exists() and time.monotonic() < old_deadline:
+            time.sleep(0.3)
+        if old_exe.exists():
+            dump_host_logs(update_library)
+            raise CheckFailure("self-update", f"Old executable was not deleted after restart: {old_exe}")
+
+        ver1 = run_cmd([str(exe), "--version"], env=update_env)
+        if ver1.returncode != 0 or ver1.stdout.strip() != update_to_version:
+            raise CheckFailure("self-update", f"Post-update `--version` returned {ver1.stdout!r}, expected {update_to_version!r}")
+
+        stop_res = run_cmd([str(exe), "stop"], env=update_env, timeout=30.0)
+        if stop_res.returncode != 0:
+            raise CheckFailure("self-update", f"Stopping updated host failed: {stop_res.stderr}")
+        wait_for_host_stopped(port, update_library)
+        log(f"PASS [self-update]: {from_version} (PID {old_pid}) -> {update_to_version} (PID {new_pid}) on port {port}, .old cleaned up")
+    finally:
+        if saved_win_path is not None:
+            set_windows_user_path(saved_win_path)
+        exe_cleanup = update_bin_dir / ("throughline.exe" if os.name == "nt" else "throughline")
+        if exe_cleanup.is_file():
+            run_cmd([str(exe_cleanup), "stop"], env=update_env, timeout=15.0)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Walk through the Throughline 1.0 install, setup, command, and self-update flow.")
+    parser.add_argument("--binaries", type=Path, required=True, help="Directory holding throughline-<os>-<arch>[.exe] and SHA256SUMS")
+    parser.add_argument("--update-from", type=Path, required=True, help="Directory holding release-versioned base binary for self-update")
+    parser.add_argument("--update-to", type=Path, required=True, help="Directory holding higher-version binary + package.json for self-update")
+    parser.add_argument(
+        "--allow-real-home",
+        action="store_true",
+        help="Install into the current user's real HOME / LOCALAPPDATA / APPDATA (for ephemeral CI runners only).",
+    )
+    args = parser.parse_args()
+
+    target = host_target()
+    asset = asset_name(target)
+    binaries_dir = args.binaries.resolve()
+    update_from_dir = args.update_from.resolve()
+    update_to_dir = args.update_to.resolve()
+
+    if not (binaries_dir / asset).is_file():
+        log(f"FAIL [env]: Missing binary {binaries_dir / asset}")
+        return 1
+    if not (binaries_dir / "SHA256SUMS").is_file():
+        log(f"FAIL [env]: Missing SHA256SUMS in {binaries_dir}")
+        return 1
+
+    pkg_version = json.loads((REPO / "app" / "package.json").read_text(encoding="utf-8"))["version"]
+    update_from_version = json.loads((update_from_dir / "package.json").read_text(encoding="utf-8"))["version"]
+    update_to_version = json.loads((update_to_dir / "package.json").read_text(encoding="utf-8"))["version"]
+
+    log(f"Throughline install walkthrough on {platform.system()} {platform.machine()} (target={target}, version={pkg_version})")
+
+    scratch = Path(tempfile.mkdtemp(prefix="throughline-walkthrough-"))
+    server = LocalArtifactServer(
+        routes={"release": binaries_dir, "update-from": update_from_dir, "update-to": update_to_dir},
+        tampered_asset=asset,
+        tampered_sums=binaries_dir / "SHA256SUMS",
+    )
+    server.start()
+    try:
+        clean_path = make_clean_path(scratch)
+        base_env = dict(os.environ)
+        base_env["PATH"] = clean_path
+        # Clear any ambient overrides so the defaults are tested cleanly.
+        for var in ("THROUGHLINE_HOME", "GUIDED_LEARNING_HOME", "THROUGHLINE_INSTALL_DIR", "THROUGHLINE_SKILLS_DIR", "THROUGHLINE_UPDATE_URL", "THROUGHLINE_DOWNLOAD_URL", "XDG_BIN_HOME"):
+            base_env.pop(var, None)
+
+        if not args.allow_real_home:
+            iso = scratch / "iso"
+            iso.mkdir(parents=True, exist_ok=True)
+            if os.name == "nt":
+                base_env["USERPROFILE"] = str(iso / "home")
+                base_env["LOCALAPPDATA"] = str(iso / "localappdata")
+                base_env["APPDATA"] = str(iso / "appdata")
+                for d in ("home", "localappdata", "appdata"):
+                    (iso / d).mkdir(parents=True, exist_ok=True)
+            else:
+                base_env["HOME"] = str(iso / "home")
+                base_env["XDG_CONFIG_HOME"] = str(iso / "config")
+                base_env["XDG_DATA_HOME"] = str(iso / "data")
+                base_env["THROUGHLINE_APPLICATIONS"] = str(iso / "Applications")
+                for d in ("home", "config", "data", "Applications"):
+                    (iso / d).mkdir(parents=True, exist_ok=True)
+
+        exe = check_install(server, base_env, pkg_version)
+        library = check_setup(exe, base_env)
+        check_command(exe, library, base_env, pkg_version, scratch)
+        check_self_update(server, base_env, exe, pkg_version, update_from_version, update_to_version, scratch)
+
+        log("\nALL CHECKS PASSED (install, setup, command, self-update)")
+        return 0
+    except CheckFailure as exc:
+        log(f"\nFAIL {exc}")
+        return 1
+    finally:
+        server.stop()
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -6,6 +6,7 @@
   import UnitOverview from './UnitOverview.svelte';
   import Lesson from './Lesson.svelte';
   import LessonRequest from './LessonRequest.svelte';
+  import Practice from './Practice.svelte';
   import StudioIntro from './StudioIntro.svelte';
   import CodexLink from './CodexLink.svelte';
   import { host } from '../lib/host.svelte';
@@ -152,6 +153,8 @@
     {#if isCurrent && host.offer.learn}
       <LessonRequest conceptId={conceptId} hasLesson={app.hasLesson(conceptId)} open={!!app.openLesson(conceptId)} />
     {/if}
+
+    <Practice conceptId={conceptId} {isCurrent} />
   </article>
 {/if}
 

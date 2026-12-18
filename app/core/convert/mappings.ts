@@ -766,6 +766,13 @@ export const MAPPINGS: Mapping[] = [
     bool('processed'),
     text('error'),
     real('withdrawn_at'),
+    // What the practice view shows of a request while it runs or after it was stopped (lane A).
+    text('answer'),
+    text('question'),
+    json('images'),
+    text('variant_of'),
+    text('note'),
+    json('replaces'),
   ]),
   simple('evidence', 'evidence', [
     text('kind'),

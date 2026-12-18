@@ -1,0 +1,13 @@
+<script lang="ts">
+  import { t } from '../lib/i18n.svelte';
+  import { learning, type MemoryEntry } from '../lib/learning.svelte';
+
+  // A preference the teacher suggested takes effect only once the learner confirms it (ADR 0010).
+  let { entry }: { entry: MemoryEntry } = $props();
+</script>
+
+<p>{t('Remember: {text}?', { text: entry.text })}</p>
+<div class="remember-actions prompt-actions">
+  <button class="btn btn-quiet btn-small" onclick={() => learning.removeMemory(entry.id)}>{t("Don't remember")}</button>
+  <button class="btn btn-small btn-primary" onclick={() => learning.confirmMemory(entry.id)}>{t('Remember')}</button>
+</div>

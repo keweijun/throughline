@@ -45,7 +45,7 @@ test('a compact Review shows the sheet scope and folds the list after navigation
   await expect(ways).toBeFocused();
 });
 
-test('the right rail keeps Help and Settings at the bottom when leaving a course', async ({ page, course }) => {
+test('Help and Settings sit at the rail\'s foot in a course and in the top-right corner of the library', async ({ page, course }) => {
   await course('navigation_browser_fixture');
   const gear = page.locator('#open-settings');
   const help = page.locator('#open-help');
@@ -65,7 +65,12 @@ test('the right rail keeps Help and Settings at the bottom when leaving a course
   await page.locator('#open-courses').click();
   await expect(rail.getByRole('button')).toHaveCount(2);
   await expect(help).toBeVisible();
-  expect(await gear.boundingBox()).toEqual(bottom);
+  const corner = (await gear.boundingBox())!;
+  expect(corner.y).toBeLessThan(56);
+  expect(corner.x + corner.width).toBeGreaterThan(page.viewportSize()!.width - 24);
+  const helpBox = (await help.boundingBox())!;
+  expect(helpBox.y).toEqual(corner.y);
+  expect(helpBox.x).toBeLessThan(corner.x);
 });
 
 test('a failed install takes precedence over an available update on the Settings gear', async ({ page, course }) => {

@@ -28,6 +28,8 @@ MODES = ('continue', 'fresh', 'fresh-with-notes')
 # wrote, is carried only by Everything; a test fails when the code uses a namespace this map leaves out.
 NAMESPACES = {
     # The course as built: the route and the sources as they were read.
+    # The concept graph is part of the course plan.
+    'concept_graph': 'route',
     'curriculum': 'route', 'sources': 'route', 'source_revisions': 'route', 'page_readings': 'route', 'figures': 'route',
     # What the sender's teacher wrote. Route and lessons carries the lessons and exercises among them (`share`).
     'lessons': 'lessons', 'streams': 'lessons', 'practice_tasks': 'lessons',

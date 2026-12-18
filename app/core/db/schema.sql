@@ -296,6 +296,12 @@ CREATE TABLE practice_jobs (             -- live
   processed    INTEGER,
   error        TEXT,
   withdrawn_at REAL,
+  answer       TEXT,
+  question     TEXT,
+  images       TEXT CHECK (json_valid(images)),
+  variant_of   TEXT,
+  note         TEXT,
+  replaces     TEXT CHECK (json_valid(replaces)),
   data         TEXT CHECK (json_valid(data))
 ) STRICT;
 CREATE INDEX practice_jobs_section ON practice_jobs (section_id, action);

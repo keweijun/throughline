@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChevronDown } from 'lucide';
+  import { Bookmark, BookmarkCheck, ChevronDown } from 'lucide';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
@@ -11,6 +11,7 @@
   import KeyPoints from './KeyPoints.svelte';
   import StudioIntro from './StudioIntro.svelte';
   import CodexLink from './CodexLink.svelte';
+  import InlineConfirm from './InlineConfirm.svelte';
   import { learning } from '../lib/learning.svelte';
   import { host } from '../lib/host.svelte';
 
@@ -36,7 +37,24 @@
   const points = $derived(learning.sectionKeyPoints(conceptId));
   const teaching = $derived(!!app.openLesson(conceptId) || lessons.some((l) => l.status === 'running'));
   const chapter = $derived(app.chapterOf(conceptId));
+  const bookmarked = $derived(!!learning.bookmark(conceptId));
   const overview = $derived(conceptId ? app.overviews.get(conceptId) : undefined);
+  // Moving here while a lesson step is being written stops it, so the move is confirmed beside its button first.
+  let confirmMove = $state(false);
+  $effect(() => {
+    void conceptId;
+    confirmMove = false;
+  });
+
+  function study() {
+    if (app.moveStops) confirmMove = true;
+    else void app.enter(conceptId!);
+  }
+
+  function studyAnyway() {
+    confirmMove = false;
+    void app.enter(conceptId!);
+  }
 
   $effect(() => {
     if (conceptId) void app.openSection(conceptId);
@@ -85,10 +103,14 @@
           {#if missing.length}{t("{section} builds on {titles}, which you have not studied yet.", { section: concept.title, titles: missing.join(', ') })}{/if}
         </p>
         <!-- Studying a section never marks the ones in between (ADR 0006). -->
-        <div class="previewing-actions">
-          <button class="btn btn-small btn-primary" data-action="enter-section" onclick={() => app.enter(conceptId!)}>{t("Study from here")}</button>
-          <button class="btn btn-small btn-quiet away" onclick={() => app.openFromRoute(app.currentId!)}>{t("Back to current section")}</button>
-        </div>
+        {#if confirmMove && app.moveStops}
+          <InlineConfirm message={app.moveStops} confirmLabel={t("Study from here")} onconfirm={studyAnyway} oncancel={() => (confirmMove = false)} />
+        {:else}
+          <div class="previewing-actions">
+            <button class="btn btn-small btn-primary" data-action="enter-section" onclick={study}>{t("Study from here")}</button>
+            <button class="btn btn-small btn-quiet away" onclick={() => app.openFromRoute(app.currentId!)}>{t("Back to current section")}</button>
+          </div>
+        {/if}
       </div>
     {/if}
 
@@ -101,6 +123,18 @@
           </p>
         {:else}
           <p class="eyebrow">{t('Section {number} of {total}', { number: index + 1, total })}</p>
+        {/if}
+        {#if host.offer.learn}
+          <button
+            class="btn btn-quiet btn-small bookmark"
+            aria-label={bookmarked ? t("Bookmarked") : t("Bookmark section")}
+            aria-pressed={bookmarked}
+            onclick={() => learning.toggleBookmark(concept.id)}
+            title={t("Bookmarks are yours. The teacher does not see them.")}
+          >
+            <Icon icon={bookmarked ? BookmarkCheck : Bookmark} size={16} />
+            <span>{bookmarked ? t("Bookmarked") : t("Bookmark section")}</span>
+          </button>
         {/if}
       </div>
       <h1 id="concept-title">{concept.title}</h1>
@@ -208,6 +242,16 @@
     gap: 0.5rem;
   }
 
+  .bookmark {
+    color: var(--pencil);
+  }
+
+  @media (max-width: 40rem) {
+    .bookmark span {
+      display: none;
+    }
+  }
+
 
 
   /* A link to the chapter page today; plain until chapter pages come with their lane. */
@@ -224,6 +268,11 @@
   /* Leaving the preview is not one of the choices about this section: it keeps to the right. */
   .away {
     margin-left: auto;
+  }
+
+  .bookmark[aria-pressed='true'] {
+    color: var(--mine);
+    font-weight: 600;
   }
 
 

@@ -116,7 +116,7 @@
   {/if}
   {#if turn.status !== 'completed' && turn.status !== 'running'}
     <div class="state">
-      <TurnControls {turn} chip={false} />
+      <TurnControls {turn} chip={false} regenerateLabel={t("Regenerate answer")} />
     </div>
   {/if}
   <SuggestedMemory entries={learning.suggestedBy([turn.id])} />
@@ -208,7 +208,7 @@
       {/if}
       {#if supplement.status !== 'completed' && supplement.status !== 'running'}
         <div class="state">
-          <TurnControls turn={supplement} />
+          <TurnControls turn={supplement} regenerateLabel={t("Regenerate supplement")} />
         </div>
       {/if}
     </section>

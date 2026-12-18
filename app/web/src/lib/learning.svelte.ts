@@ -221,6 +221,9 @@ export type ReviewTab = (typeof REVIEW_TABS)[number];
 const REVIEW_TABLES = new Set(['exercises', 'review_sets', 'drill_sessions', 'drill_turns', 'sheets', 'practice_jobs', 'lesson_steps', 'review_warm_ups']);
 export type PreparationJobRow = { id: string; section_id: string; status: string; reason: string | null; language: string | null; used_by: string | null; created_at: number };
 export type DeferredExplanation = { id: string; interaction_id: string | null; target_section_id: string | null; status: 'pending' | 'resolved'; provisional_answer_interaction_id: string | null; answer_interaction_id: string | null };
+export type TurnAttempt = { attempt: number | null; status: string | null; text: string };
+export type SectionSource = Ref & { verification?: string };
+export type SetAsideSource = Ref & { disposition: 'deferred' | 'needs_review'; reason?: string };
 export type Quote = { text: string; source?: string; turnId?: string | null; taskId?: string | null; questionId?: string | null; conceptId?: string | null; scrollY?: number };
 
 /** An exercise is solved when every part is correct (live row version of format.solved). */
@@ -235,6 +238,11 @@ class Learning {
   #questions = new SvelteMap<string, Question>();
   /** Each section's key points, loaded with it. */
   keyPoints = new SvelteMap<string, KeyPoint[]>();
+  /** Earlier unfinished attempts of regenerated turns, by turn id. */
+  attempts = new SvelteMap<string, TurnAttempt[]>();
+  /** Each loaded section's linked sources and set-aside coverage entries (About this section). */
+  sectionSources = new SvelteMap<string, SectionSource[]>();
+  sectionSetAside = new SvelteMap<string, SetAsideSource[]>();
 
   // ---- the side panel's Questions and Notes (today's store) ----
   quote = $state<Quote | null>(null);
@@ -270,6 +278,10 @@ class Learning {
       this.tasks.clear();
       this.#questions.clear();
       this.keyPoints.clear();
+      this.attempts.clear();
+      this.sectionSources.clear();
+      this.sectionSetAside.clear();
+      this.courseExercises.clear();
       this.reviewOpen = false;
       this.drillOpen = null;
       this.sheetOpen = null;
@@ -299,15 +311,43 @@ class Learning {
       } else if (table === 'key_points') {
         const section = (row as unknown as KeyPointsRow).section_id;
         if (course.overviews.has(section) || course.viewingId === section || course.viewingChapter !== null || this.reviewOpen) void course.reloadSection(section);
+      } else if (table === 'turns') {
+        const turn = row as unknown as Turn;
+        if (turn.attempt > 1 && (this.attempts.get(turn.id)?.length ?? 0) < turn.attempt - 1) void this.#fetchTurnAttempts(turn.id);
       }
     });
+  }
+
+  async #fetchTurnAttempts(turnId: string) {
+    const key = live.key;
+    if (!key) return;
+    try {
+      const body = await api.get<{ attempts?: TurnAttempt[] }>(`/api/courses/${encodeURIComponent(key)}/turns/${encodeURIComponent(turnId)}`);
+      if (live.key === key && body.attempts) this.attempts.set(turnId, body.attempts);
+    } catch {
+      // Turn may not be stored yet.
+    }
   }
 
   /** Each loaded section's course exercises as the plan lists them (a homework part's question and other parts). */
   courseExercises = new SvelteMap<string, { question?: string; part_of?: string; other_parts?: { question: string; concept_id?: string }[] }[]>();
 
-  #body(sectionId: string, body: { tasks?: Task[]; questions?: Question[]; key_points?: KeyPoint[] | null; exercises?: { question?: string; part_of?: string }[] }) {
+  #body(
+    sectionId: string,
+    body: {
+      tasks?: Task[];
+      questions?: Question[];
+      key_points?: KeyPoint[] | null;
+      exercises?: { question?: string; part_of?: string }[];
+      attempts?: Record<string, TurnAttempt[]>;
+      links?: SectionSource[];
+      set_aside?: SetAsideSource[];
+    },
+  ) {
     this.courseExercises.set(sectionId, body.exercises ?? []);
+    this.sectionSources.set(sectionId, body.links ?? []);
+    this.sectionSetAside.set(sectionId, body.set_aside ?? []);
+    for (const [turnId, list] of Object.entries(body.attempts ?? {})) this.attempts.set(turnId, list);
     for (const task of body.tasks ?? []) this.tasks.set(task.id, task);
     for (const question of body.questions ?? []) this.#questions.set(question.id, question);
     if (body.key_points) this.keyPoints.set(sectionId, body.key_points);
@@ -339,6 +379,11 @@ class Learning {
   /** Every turn that answers a side question: the answer, a foundation supplement and follow-up replies. */
   questionTurnIds(question: Question) {
     return [question.turn_id, question.supplement_turn_id, ...(question.replies ?? []).map((r) => r.turn_id)].filter((id): id is string => !!id);
+  }
+
+  /** Every deferred explanation saved for a later section (`deferred_explanations` rows). */
+  get deferredExplanations(): DeferredExplanation[] {
+    return rows<DeferredExplanation>('deferred_explanations');
   }
 
   /** A deferred explanation saved for a later section (`deferred_explanations` row). */
@@ -525,10 +570,6 @@ class Learning {
       for (let fold = lesson?.closest('details'); fold; fold = fold.parentElement?.closest('details')) fold.open = true;
       // A passage may be in the lesson's text or in the check question that ends it.
       const blocks = lesson ? [...lesson.querySelectorAll<HTMLElement>('.lesson-body, [data-check]')] : [];
-      if (lesson && passage && !blocks.length && attempt < 30) {
-        requestAnimationFrame(() => run(attempt + 1));
-        return;
-      }
       let range: Range | null = null;
       for (const block of passage ? blocks : []) {
         range =
@@ -536,6 +577,11 @@ class Learning {
             ? (occurrences(block, passage!)[options.occurrence] ?? locate(block, passage!))
             : locate(block, passage!, options.near);
         if (range) break;
+      }
+      if (lesson && passage && !range && !lesson.querySelector('.lesson-body') && attempt < 60) {
+        if (attempt === 0) scrollStage(Math.max(0, stageOffset(lesson.getBoundingClientRect().top) - 24));
+        requestAnimationFrame(() => run(attempt + 1));
+        return;
       }
       let top: number | null = null;
       if (range) top = stageOffset(range.getBoundingClientRect().top) - stageHeight() / 3;
@@ -552,7 +598,7 @@ class Learning {
     const run = (attempt = 0) => {
       const exercise = document.getElementById(`exercise-${taskId}`);
       if (!exercise) {
-        if (attempt < 30) requestAnimationFrame(() => run(attempt + 1));
+        if (attempt < 60) requestAnimationFrame(() => run(attempt + 1));
         return;
       }
       const range = passage
@@ -908,22 +954,52 @@ class Learning {
   nextSection(conceptId: string) {
     return this.#act('/sections/next', { concept_id: conceptId, request_id: newId() });
   }
-  regenerate(turnId: string) {
-    return this.#act(`/turns/${encodeURIComponent(turnId)}/resume`, { request_id: newId() });
+  async regenerate(turnId: string) {
+    const result = await this.#act(`/turns/${encodeURIComponent(turnId)}/resume`, { request_id: newId() });
+    if (result) void this.#fetchTurnAttempts(turnId);
+    return result;
   }
   retryPreparation() {
     return this.#act('/preparation/retry', {});
   }
 
-  /** Brings the reading column back to the passage a question was about, and marks it (today's store `returnTo`). */
-  async returnTo(question: Question) {
-    const turn = course.turn(question.selected_turn_id ?? question.main_turn_id);
-    const section = turn?.section_id ?? course.currentId;
+  /**
+   * Brings the reading column back to the passage a question was about, on the page that shows it (its section, a
+   * chapter page or the review page), and marks it; without one, back to where the learner was reading.
+   */
+  returnTo(question: Question) {
+    const taskRow = question.selected_task_id ? this.exercise(question.selected_task_id) : undefined;
+    const taskBody = question.selected_task_id ? this.tasks.get(question.selected_task_id) : undefined;
+    if ((taskRow || taskBody) && question.selection) {
+      const id = question.selected_task_id!;
+      const origin = taskRow?.origin ?? taskBody?.origin;
+      const chapterId = taskRow?.chapter_id ?? taskBody?.chapter_id;
+      const sectionId = taskRow?.section_id ?? taskBody?.concept_id;
+      if (origin === 'review') this.showReviewTask(id);
+      else {
+        this.reviewOpen = false;
+        if (chapterId) course.viewChapter(chapterId);
+        else if (sectionId) course.view(sectionId);
+      }
+      return this.#scrollToTask(id, question.selection, { flash: true });
+    }
+    const turnId = question.selected_turn_id ?? question.main_turn_id;
+    const turn = course.turn(turnId);
+    const marked = !!question.selected_turn_id;
     this.reviewOpen = false;
+    if (turn?.chapter_id) {
+      course.viewChapter(turn.chapter_id);
+      return this.#scrollToLesson(turnId, question.selection, { flash: marked });
+    }
+    // A passage from a section the learner was previewing is in that section's lesson, not the current one.
+    const section = turn?.section_id ?? course.currentId;
     if (section) course.view(section);
-    await tick();
-    const element = turn ? document.getElementById(`turn-${turn.id}`) : null;
-    element?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const sameSection = question.anchor?.concept_id === section && question.anchor.scroll_y != null;
+    return this.#scrollToLesson(turnId, question.selection, {
+      near: sameSection ? question.anchor.scroll_y! + stageHeight() / 2 : undefined,
+      fallback: sameSection ? question.anchor.scroll_y! : undefined,
+      flash: marked,
+    });
   }
 }
 

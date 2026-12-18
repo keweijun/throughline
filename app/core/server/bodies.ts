@@ -12,10 +12,13 @@ export function shown(text: string): string {
   return text.replace(STEP_BLOCK, '').replace(/\s*<(course-memory|course-change|key-points|teaching-decision)>[\s\S]*?(<\/\1>|$)/g, '');
 }
 
-export function turnBody(r: Records, id: string): { id: string; text: string; source_refs: unknown[] } {
+export function turnBody(r: Records, id: string): { id: string; text: string; source_refs: unknown[]; attempts: { attempt: number | null; status: string | null; text: string }[] } {
   const row = r.db.get<{ text: string; source_refs: string | null }>('SELECT text, source_refs FROM turn_texts WHERE turn_id = ?', id);
   if (!row) throw new OperationError('unknown_turn', id);
-  return { id, text: shown(row.text), source_refs: row.source_refs ? JSON.parse(row.source_refs) : [] };
+  const attempts = r.db
+    .all<{ attempt: number | null; status: string | null; text: string | null }>('SELECT attempt, status, text FROM turn_attempts WHERE turn_id = ? ORDER BY position', id)
+    .map((a) => ({ attempt: a.attempt, status: a.status, text: a.text ? shown(a.text) : '' }));
+  return { id, text: shown(row.text), source_refs: row.source_refs ? JSON.parse(row.source_refs) : [], attempts };
 }
 
 const OVERVIEW_FALLBACK = {
@@ -69,6 +72,8 @@ function overview(r: Records, plan: Plan, ctx: Doc): Doc {
   };
 }
 
+const matchingRef = (a: Doc, b: Doc) => a.source_id === b.source_id && a.revision === b.revision && a.unit_id === b.unit_id;
+
 export function sectionBodies(r: Records, plan: Plan, sectionId: string): Doc {
   if (!plan.concepts.some((c) => c.id === sectionId)) throw new OperationError('unknown_concept', sectionId);
   const turns: Record<string, string> = {};
@@ -81,6 +86,13 @@ export function sectionBodies(r: Records, plan: Plan, sectionId: string): Doc {
     turns[row.id] = shown(row.text);
     if (row.source_refs) refs[row.id] = JSON.parse(row.source_refs);
   }
+  const attempts: Record<string, { attempt: number | null; status: string | null; text: string }[]> = {};
+  for (const row of r.db.all<{ turn_id: string; attempt: number | null; status: string | null; text: string | null }>(
+    "SELECT a.turn_id, a.attempt, a.status, a.text FROM turn_attempts a JOIN turns t ON t.id = a.turn_id WHERE t.section_id = ? AND t.channel = 'mainline' ORDER BY a.turn_id, a.position",
+    sectionId,
+  )) {
+    (attempts[row.turn_id] ??= []).push({ attempt: row.attempt, status: row.status, text: row.text ? shown(row.text) : '' });
+  }
   const checks: Record<string, unknown> = {};
   for (const row of r.db.all<{ lesson_id: string; position: number; check_q: string }>(
     'SELECT c.lesson_id, c.position, c.check_q FROM lesson_step_checks c JOIN lessons l ON l.id = c.lesson_id WHERE l.section_id = ?',
@@ -88,9 +100,29 @@ export function sectionBodies(r: Records, plan: Plan, sectionId: string): Doc {
   ))
     checks[`${row.lesson_id}/${row.position}`] = JSON.parse(row.check_q);
   const ctx = context(r, plan, sectionId);
+  const concept = ctx.concept as Doc;
   // The section's course exercises as the plan lists them (a homework part names its question and other parts).
-  const exercises = ((ctx.concept as Doc).exercises as Doc[] | undefined) ?? [];
-  return { section_id: sectionId, turns, refs, checks, overview: overview(r, plan, ctx), exercises, ...learningBodies(r, sectionId, turns) };
+  const exercises = (concept.exercises as Doc[] | undefined) ?? [];
+  const links = ((concept.links as Doc[] | undefined) ?? []).map((ref) => {
+    const mapping = plan.coverage.find((m) => matchingRef(m, ref));
+    return {
+      source_id: ref.source_id,
+      revision: ref.revision,
+      unit_id: ref.unit_id,
+      ...(typeof ref.detail === 'string' && ref.detail ? { detail: ref.detail } : {}),
+      verification: (mapping?.verification as string | undefined) ?? 'pending',
+    };
+  });
+  const set_aside = plan.coverage
+    .filter((m) => (m.disposition === 'deferred' || m.disposition === 'needs_review') && ((m.concept_ids as string[] | undefined) ?? []).includes(sectionId))
+    .map((m) => ({
+      source_id: m.source_id,
+      revision: m.revision,
+      unit_id: m.unit_id,
+      disposition: m.disposition,
+      reason: (m.reason as string | undefined) ?? '',
+    }));
+  return { section_id: sectionId, turns, refs, attempts, checks, overview: overview(r, plan, ctx), exercises, links, set_aside, ...learningBodies(r, sectionId, turns) };
 }
 
 /** What the section's learning views read beyond its lessons (lane A): its exercises as the practice view shows them

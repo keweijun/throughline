@@ -16,6 +16,7 @@
   import TurnControls from './TurnControls.svelte';
   import CheckQuestion from './CheckQuestion.svelte';
   import SuggestedChange from './SuggestedChange.svelte';
+  import SuggestedMemory from './SuggestedMemory.svelte';
   import Hint from './Hint.svelte';
   import { host } from '../lib/host.svelte';
 
@@ -165,7 +166,7 @@
       {#if !unplanned}<span class="step-title">{step.lesson.steps[step.number - 1].title}</span>{/if}
       {#if step.lesson.steps[step.number - 1].added}<span class="chip chip-accent">{t("Added step")}</span>{/if}
     {/if}
-    <TurnControls {turn} controls={here || turn.status === 'running'} />
+    <TurnControls {turn} controls={here || turn.status === 'running'} regenerateLabel={step ? t("Regenerate step") : t("Regenerate lesson")} />
   </div>
 
   {#if turn.error && turn.status !== 'completed'}
@@ -227,6 +228,7 @@
     <p class="waiting opening-line" aria-busy="true" style:min-height={reserved}></p>
   {/if}
 
+  <SuggestedMemory entries={learning.suggestedBy([turn.id])} />
   {#if host.offer.learn && host.offer.studio !== false}<SuggestedChange turnId={turn.id} />{/if}
   {#if turn.status === 'completed' && text}
     <Hint id="select-passage">{t('Select any passage in the lesson to ask about it, highlight it or add a note.')}</Hint>
@@ -253,6 +255,15 @@
         {#if app.runningLesson}<span class="hint">{t("Another lesson is being written. Stop it first.")}</span>{/if}
       </div>
     </div>
+  {/if}
+
+  {#if (learning.attempts.get(turn.id) ?? []).length}
+    <details class="attempts">
+      <summary>{t('Earlier unfinished attempts')}</summary>
+      {#each learning.attempts.get(turn.id) ?? [] as attempt}
+        <div class="prose attempt" use:markdown={{ passage: false, language: locale.language, text: attempt.text || t("(No text was received.)") }}></div>
+      {/each}
+    </details>
   {/if}
 </section>
 
@@ -488,4 +499,21 @@
     contain-intrinsic-size: auto 3lh;
   }
 
+  .attempts {
+    margin-top: 1.5rem;
+    font-size: var(--step-0);
+    color: var(--pencil);
+  }
+
+  .attempts summary {
+    cursor: pointer;
+  }
+
+  .attempt {
+    margin-top: 0.75rem;
+    padding-left: 1rem;
+    border-left: 2px solid var(--rule);
+    font-size: var(--step-0);
+    color: var(--ink-soft);
+  }
 </style>

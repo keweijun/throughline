@@ -1,21 +1,13 @@
 <script lang="ts">
   import { t } from '../lib/i18n.svelte';
-  import { course as app, type Turn, type TurnStatus } from '../lib/course.svelte';
-  import type { MessageKey } from '../lib/i18n.svelte';
+  import { course as app, type Turn } from '../lib/course.svelte';
+  import { learning } from '../lib/learning.svelte';
+  import { lessonStatus } from '../lib/format';
   import { host } from '../lib/host.svelte';
-
-  const lessonStatus: Record<TurnStatus, { label: MessageKey; tone: string }> = {
-    running: { label: 'Writing', tone: 'accent' },
-    completed: { label: 'Saved', tone: 'plain' },
-    paused: { label: 'Stopped · unfinished', tone: 'caution' },
-    interrupted: { label: 'Interrupted · unfinished', tone: 'caution' },
-    failed: { label: 'Failed · unfinished', tone: 'danger' },
-  };
 
   /**
    * Where a turn stands, the same everywhere the teacher writes: while it runs, a pulsing chip saying what is being
    * written and a quiet Stop (the text so far is kept, but nothing continues from it); once it stops unfinished, its state and a button to write it again.
-   * Regenerate comes with its lane: an unfinished turn shows its state only.
    * `controls` hides the buttons where the turn cannot be acted on; `chip: false` hides the state where a heading
    * already shows it, as a question's does; `onstop` replaces pausing the turn, as an
    * exercise's request is withdrawn instead.
@@ -24,6 +16,7 @@
     turn,
     label,
     stopLabel,
+    regenerateLabel,
     controls = true,
     chip = true,
     onstop,
@@ -31,6 +24,7 @@
     turn: Turn;
     label?: string;
     stopLabel?: string;
+    regenerateLabel?: string;
     controls?: boolean;
     chip?: boolean;
     onstop?: () => Promise<unknown>;
@@ -58,6 +52,9 @@
       {/if}
     {:else}
       {#if chip}<span class="chip chip-{status.tone}">{t(status.label)}</span>{/if}
+      {#if controls && host.offer.learn}
+        <button class="btn btn-small" aria-busy={busy} disabled={busy} onclick={() => run(() => learning.regenerate(turn.id))}>{regenerateLabel ?? t('Regenerate')}</button>
+      {/if}
     {/if}
   </span>
 {/if}

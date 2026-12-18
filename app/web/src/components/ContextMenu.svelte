@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { placeInWindow } from '../lib/floating';
   import { itemsOf, menu, type MenuItem } from '../lib/menu.svelte';
   import { pop } from '../lib/motion';
   import Icon from './Icon.svelte';
@@ -23,11 +24,7 @@
   $effect(() => {
     if (!open || !list) return;
     const { width, height } = list.getBoundingClientRect();
-    const x = open.align === 'end' ? open.x - width : open.x;
-    let y = open.y;
-    if (y + height > window.innerHeight - 8) y = (open.above ?? open.y) - height;
-    left = Math.max(8, Math.min(x, window.innerWidth - width - 8));
-    top = Math.max(8, Math.min(y, window.innerHeight - height - 8));
+    ({ left, top } = placeInWindow({ x: open.align === 'end' ? open.x - width : open.x, y: open.y, above: open.above }, { width, height }));
     // From the keyboard the first item has focus; from the pointer the menu does, so the arrow keys still work.
     (open.keyboard ? items()[0] : list)?.focus({ preventScroll: true });
   });

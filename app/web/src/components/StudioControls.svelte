@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dismissOn } from '../lib/floating';
   import { t, type MessageKey } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
   import { studio } from '../lib/studio.svelte';
@@ -82,29 +83,15 @@
     if (full !== studio.access?.full_access) void save(() => studio.setFullAccess(full));
   }
 
-  // A menu closes on a click outside it or on Escape, as menus do.
-  $effect(() => {
-    if (!open) return;
-    const away = (event: Event) => root && !root.contains(event.target as Node) && (open = null);
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      open = null;
-    };
-    document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', escape, true);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      document.removeEventListener('keydown', escape, true);
-    };
-  });
+  // A menu closes on a click or focus outside it, or on Escape, as menus do.
+  $effect(() => (open ? dismissOn(() => root, () => (open = null)) : undefined));
 </script>
 
 <span class="controls" class:by-send={part === 'model'} bind:this={root}>
   {#if part !== 'access'}
   <button
     type="button"
-    class="chip"
+    class="picker"
     id="studio-model"
     aria-haspopup="true"
     aria-expanded={open === 'model'}
@@ -115,7 +102,7 @@
   {#if part !== 'model'}
   <button
     type="button"
-    class="chip"
+    class="picker"
     id="studio-access"
     class:full={studio.access?.full_access}
     class:shared={studio.access?.full_access && shared}
@@ -201,7 +188,7 @@
     min-width: 0;
   }
 
-  .chip {
+  .picker {
     flex: 0 1 auto;
     min-width: 3rem;
     max-width: 16rem;
@@ -215,18 +202,18 @@
     cursor: pointer;
   }
 
-  .chip:hover,
-  .chip[aria-expanded='true'] {
+  .picker:hover,
+  .picker[aria-expanded='true'] {
     border-color: var(--pencil);
     color: var(--ink-soft);
   }
 
-  .chip.full {
+  .picker.full {
     border-color: var(--caution);
     color: var(--caution);
   }
 
-  .chip.shared {
+  .picker.shared {
     background: var(--caution-wash);
   }
 

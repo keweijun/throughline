@@ -85,7 +85,7 @@
     onpointerdown={startResize}
     onkeydown={resizeByKey}
   ></div>
-  <button id="close-aux" class="btn btn-quiet btn-round close" onclick={() => (app.panelOpen = false)} aria-label={t("Close panel")} title={t("Close panel")}>
+  <button id="close-aux" class="btn btn-quiet btn-round dialog-close close" onclick={() => (app.panelOpen = false)} aria-label={t("Close panel")} title={t("Close panel")}>
     <Icon icon={X} size={16} />
   </button>
   <div class="body" class:fill={app.panelTab === 'source'} bind:this={body}>
@@ -149,12 +149,8 @@
 
   /* The close button floats in the corner, level with the heading each view opens with. */
   .close {
-    position: absolute;
     top: 0.7rem;
     right: 0.6rem;
-    z-index: 2;
-    background: var(--sheet);
-    color: var(--pencil);
   }
 
   /* A view that comes into view fades in rather than replacing the last one in a blink. */

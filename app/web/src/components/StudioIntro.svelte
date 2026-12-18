@@ -52,7 +52,7 @@
   <aside class="intro card card-accent" aria-labelledby="studio-intro-title">
     <header>
       <h2 class="title-card" id="studio-intro-title">{t("Codex works on this course with you")}</h2>
-      <button class="btn btn-quiet btn-small btn-round close" onclick={() => seen.mark(KEY)} aria-label={t("Close")} title={t("Close")}>
+      <button class="btn btn-quiet btn-small btn-round btn-close close" onclick={() => seen.mark(KEY)} aria-label={t("Close")} title={t("Close")}>
         <Icon icon={X} size={16} />
       </button>
     </header>
@@ -89,7 +89,6 @@
 
   .close {
     margin: -0.3rem -0.4rem -0.3rem 0;
-    color: var(--pencil);
   }
 
 

@@ -313,8 +313,6 @@
 
   .count {
     font-size: var(--step--2);
-    font-weight: 400;
-    color: var(--pencil);
   }
 
   .field {

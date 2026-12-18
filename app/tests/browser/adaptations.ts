@@ -42,6 +42,12 @@ export const SKIPS: SpecSkip[] = [
 /** Narrow replacements for specs that assume the earlier navigation, a Python-only endpoint, error name, or binary. */
 export const REWRITES: SpecRewrite[] = [
   {
+    spec: 'studio.spec.ts',
+    reason: 'A skill named in a message is a .token; .chip is kept for status pills.',
+    find: "  await expect(panel.locator('.user .chip')).toHaveText('$throughline');",
+    replace: "  await expect(panel.locator('.user .token')).toHaveText('$throughline');",
+  },
+  {
     spec: 'latex-input.spec.ts',
     reason: 'Enter sends the answer; the live copy shows the teacher working at once, so keys typed straight after land nowhere (today they land in the box before the state reload hides it). The test clears the box instead.',
     find: "  await page.keyboard.press('Enter');\n  await page.keyboard.type('$$\\\\begin{pmat');",

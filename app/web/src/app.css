@@ -400,6 +400,14 @@ a {
   font-weight: 600;
 }
 
+/* A number beside a label (a tab, a scope, a heading): lighter than the label in its own colour, so it follows a
+   selected tab's colour, and with even-width digits so counts do not jiggle as they change. */
+.count {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.72;
+}
+
 /* Links that leave the app for Codex say so with an arrow. */
 .codex-link:not(.btn) {
   color: var(--accent);
@@ -909,11 +917,27 @@ dialog::backdrop {
   background: var(--scrim);
 }
 
+/* A close (×) button. Every one is a quiet icon button in pencil grey that turns accent on hover; `btn-close` sizes it
+   for a card or a row (small), and `dialog-close` puts a full-size one in the top-right corner of a dialog or panel,
+   over whatever scrolls beneath it. */
+.btn-close {
+  color: var(--pencil);
+}
+
+.btn-close:hover {
+  color: var(--accent);
+}
+
 .dialog-close {
   position: absolute;
   top: 0.75rem;
   right: 0.75rem;
-  z-index: 1;
+  z-index: 2;
+  color: var(--pencil);
+}
+
+.dialog-close:hover {
+  color: var(--accent);
 }
 
 .dialog-close:not(:hover) {
@@ -1511,6 +1535,12 @@ textarea {
   animation: enter-fade var(--settle) var(--ease-out);
 }
 
+/* Two ways to say something is under way, each for one kind of wait:
+   - `.opening-line`, a pulsing line on the edge of what is coming: the page is loading content to show here (a
+     course list, a source, a section's overview); it waits a moment before showing, so a quick load shows nothing;
+   - `.live-dot`, beside words that say what is happening: work that takes a while somewhere else (Codex working, a
+     chapter being built, a lesson being written), shown at once and for as long as it runs.
+   A quick save says so in plain words ("Saving…", "Saved"), with neither. */
 /* An indeterminate line on the edge of content that is being loaded. */
 .opening-line::before {
   content: '';

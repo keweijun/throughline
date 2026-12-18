@@ -773,6 +773,16 @@ summary:focus-visible {
   inset-inline: auto calc(100% + 1rem);
 }
 
+/* In the library the rail is two icons in the top-right corner: tips open below them, and the bar's notices keep clear. */
+#panel-rail.corner .rail-tool::after {
+  inset: calc(100% + 0.5rem) 0 auto auto;
+  translate: none;
+}
+
+body:has(#panel-rail.corner) .topbar .actions {
+  margin-inline-end: calc(2 * var(--tool-size) + 1rem);
+}
+
 /* Cards share a frame with menus and dialogs. Elevation distinguishes floating surfaces. */
 .card,
 .empty-state,

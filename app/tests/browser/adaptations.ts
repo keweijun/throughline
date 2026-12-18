@@ -138,6 +138,24 @@ export const REWRITES: SpecRewrite[] = [
   const dialog = page.getByRole('dialog', { name: 'Settings' });`,
   },
   {
+    spec: 'reader.spec.ts',
+    reason: 'Help no longer adds "Only you see them" to Notes (the owner found it odd).',
+    find: "filter({ hasText: 'Only you see them' })",
+    replace: "filter({ hasText: 'Select text and choose Highlight or Note.' })",
+  },
+  {
+    spec: 'chapters.spec.ts',
+    reason: 'The course list names itself; the bar carries no All courses label there.',
+    find: "  await expect(page.locator('#open-courses')).toHaveAttribute('aria-current', 'page');",
+    replace: "  await expect(page.locator('#open-courses')).toHaveCount(0);",
+  },
+  {
+    spec: 'library.spec.ts',
+    reason: 'The course list names itself; the bar carries no All courses label there.',
+    find: "  await expect(page.locator('#open-courses')).toHaveAccessibleName('全部课程');",
+    replace: "  await expect(page.locator('#open-courses')).toHaveCount(0);",
+  },
+  {
     spec: 'library.spec.ts',
     reason: 'Name the launch check after the current indicator.',
     find: 'a newer version found at launch marks Settings, and in a course shows a small Update available pill that opens About',
@@ -194,12 +212,12 @@ export const REWRITES: SpecRewrite[] = [
   },
   {
     spec: 'studio.spec.ts',
-    reason: 'All courses is marked current on the library page, which has no switcher.',
+    reason: 'The library page names itself: no All courses label and no switcher in the bar.',
     find: `  // The open course is marked only after leaving the library.
   await page.locator('#toggle-sidebar').click();
   await expect(page.locator('.course-list')).toBeVisible();
   await expect(page.locator('.course-list [aria-current="page"]')).toHaveCount(0);`,
-    replace: `  await expect(page.locator('.topbar #open-courses')).toHaveAttribute('aria-current', 'page');
+    replace: `  await expect(page.locator('.topbar #open-courses')).toHaveCount(0);
   await expect(page.locator('#switch-course')).toHaveCount(0);`,
   },
   {

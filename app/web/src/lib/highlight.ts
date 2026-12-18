@@ -13,7 +13,7 @@ type Layer = keyof typeof layers;
 
 /** A passage to paint: which of its repeats in the text (the first by default), and the annotation it belongs to. */
 export type Passage = string | { text: string; occurrence?: number; id?: string };
-/** The annotation each painted range belongs to, so a click on a highlight can find it. */
+/** The annotation or question each painted range belongs to, so a click or hover on it can find it. */
 const owner = new WeakMap<Range, string>();
 
 export const annotationPassage = (a: Annotation): Passage => ({ text: a.passage, occurrence: a.occurrence ?? 0, id: a.id });
@@ -178,14 +178,35 @@ export function clear(layer: Layer, key: string) {
 
 /** The learner's highlight under a viewport point: its annotation and the line box hit. */
 export function highlightAt(x: number, y: number): { id: string; rect: DOMRect } | null {
-  for (const range of [...layers.mine.values()].flat()) {
+  const hit = passagesAt('mine', x, y);
+  return hit && { id: hit.ids[0], rect: hit.rect };
+}
+
+/**
+ * The marked passages of one layer under a viewport point: the annotations or questions they belong to (several when
+ * the same passage was asked about twice), the line box hit, and the ranges, to paint them as hovered.
+ */
+export function passagesAt(layer: Layer, x: number, y: number): { ids: string[]; rect: DOMRect; ranges: Range[] } | null {
+  let hit: { ids: string[]; rect: DOMRect; ranges: Range[] } | null = null;
+  for (const range of [...layers[layer].values()].flat()) {
     const id = owner.get(range);
     if (!id) continue;
     for (const rect of range.getClientRects()) {
-      if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return { id, rect };
+      if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) continue;
+      if (!hit) hit = { ids: [], rect, ranges: [] };
+      hit.ids.push(id);
+      hit.ranges.push(range);
+      break;
     }
   }
-  return null;
+  return hit;
+}
+
+/** Paints the passage under the pointer a little stronger, so a marked passage shows it can be clicked. */
+export function hover(layer: Layer | null, ranges: Range[] = []) {
+  if (!('highlights' in CSS)) return;
+  for (const name of ['hover-asked', 'hover-mine']) CSS.highlights.delete(name);
+  if (layer && ranges.length) CSS.highlights.set(`hover-${layer}`, new Highlight(...ranges.flatMap((r) => split(r).pieces)));
 }
 
 let nextKey = 0;

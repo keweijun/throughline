@@ -346,7 +346,7 @@
       </div>
       {#if library?.root && !starting}
         <div class="header-actions">
-          <button class="btn btn-small" onclick={() => picker?.click()}>{t('Import a course')}</button>
+          <button class="btn" onclick={() => picker?.click()}>{t('Import a course')}</button>
         </div>
       {/if}
     {:else}
@@ -354,15 +354,15 @@
       <div class="header-actions">
         <!-- The open course leads the list with Continue; when it does not (it is archived, say), the way back is here. -->
         {#if live.loaded && lead?.path !== library?.active}
-          <button class="btn btn-quiet btn-small" onclick={() => (app.libraryOpen = false)}>{t('Back to {course}', { course: app.title })}</button>
+          <button class="btn btn-quiet" onclick={() => (app.libraryOpen = false)}>{t('Back to {course}', { course: app.title })}</button>
         {/if}
         {#if library?.root}
-          <button class="btn btn-quiet btn-small" onclick={() => picker?.click()}>{t('Import a course')}</button>
+          <button class="btn btn-quiet" onclick={() => picker?.click()}>{t('Import a course')}</button>
         {/if}
         {#if studioHere}
-          <button class="btn btn-primary btn-small" onclick={() => startCourse()}>{t('New course')}</button>
+          <button class="btn btn-primary" onclick={() => startCourse()}>{t('New course')}</button>
         {:else}
-          <CodexLink class="btn btn-primary btn-small" prompt={newCourse}>{t('New course in Codex')}</CodexLink>
+          <CodexLink class="btn btn-primary" prompt={newCourse}>{t('New course in Codex')}</CodexLink>
         {/if}
       </div>
     {/if}

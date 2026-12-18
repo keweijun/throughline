@@ -123,7 +123,7 @@
       if (!row) found.push((row = { top, questions: [], notes: [] }));
       add(row);
     };
-    mark('asked', turn.id, body, asked.map((q) => q.selection)).forEach((range, i) => place(range, (row) => row.questions.push(asked[i].id)));
+    mark('asked', turn.id, body, asked.map((q) => ({ text: q.selection, id: q.id }))).forEach((range, i) => place(range, (row) => row.questions.push(asked[i].id)));
     mark('mine', turn.id, body, mine.map(annotationPassage)).forEach((range, i) => {
       if (mine[i].note) place(range, (row) => row.notes.push(mine[i].id));
     });

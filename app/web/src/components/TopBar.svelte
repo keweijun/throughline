@@ -32,9 +32,9 @@
     {#if host.slots.barStart}<host.slots.barStart />{/if}
     {#if studying && host.offer.library}
       <CourseSwitcher />
-    {:else if local && (app.libraryOpen || app.openError)}
+    {:else if local && (app.libraryOpen ? app.libraryView === 'new' : app.openError)}
+      <!-- The way back to the list from New course or a course that could not open; the list names itself. -->
       <button id="open-courses" class="btn btn-quiet library" aria-label={t('All courses')}
-        aria-current={app.libraryOpen && app.libraryView === 'list' ? 'page' : undefined}
         onclick={() => app.showLibrary()}>
         <Icon icon={BookOpen} />{t('All courses')}
       </button>

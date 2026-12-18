@@ -119,10 +119,17 @@
     border-color: transparent;
   }
 
+  /* Help and Settings stay in the window's top-right corner, level with the top bar, in a course and in the library
+     alike, as most apps keep them; the rail below holds only what opens beside the reading. */
   .utilities {
-    display: grid;
-    gap: inherit;
-    margin-top: auto;
+    position: fixed;
+    top: 0;
+    right: 0;
+    height: var(--topbar);
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0 0.75rem;
   }
 
   .dot, .warning {

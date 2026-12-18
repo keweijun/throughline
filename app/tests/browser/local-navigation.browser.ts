@@ -45,7 +45,7 @@ test('a compact Review shows the sheet scope and folds the list after navigation
   await expect(ways).toBeFocused();
 });
 
-test('the right rail keeps Help and Settings at the bottom when leaving a course', async ({ page, course }) => {
+test('Help and Settings stay in the top-right corner in a course and in the library', async ({ page, course }) => {
   await course('navigation_browser_fixture');
   const gear = page.locator('#open-settings');
   const help = page.locator('#open-help');
@@ -53,9 +53,10 @@ test('the right rail keeps Help and Settings at the bottom when leaving a course
   await expect(rail.getByRole('button')).toHaveCount(6);
   const size = await page.locator('#open-study').evaluate((el) => getComputedStyle(el).fontSize);
   await expect(page.locator('#switch-course')).toHaveCSS('font-size', size);
-  const bottom = await gear.boundingBox();
-  expect(bottom!.y).toBeGreaterThan(page.viewportSize()!.height - 80);
-  expect((await help.boundingBox())!.y).toBeLessThan(bottom!.y);
+  const inCourse = (await gear.boundingBox())!;
+  expect(inCourse.y).toBeLessThan(56);
+  expect(inCourse.x + inCourse.width).toBeGreaterThan(page.viewportSize()!.width - 24);
+  expect((await help.boundingBox())!.x).toBeLessThan(inCourse.x);
   for (const tool of await rail.getByRole('button').all()) {
     await expect(tool).toHaveCSS('width', '44px');
     await expect(tool).toHaveCSS('height', '44px');
@@ -65,7 +66,7 @@ test('the right rail keeps Help and Settings at the bottom when leaving a course
   await page.locator('#open-courses').click();
   await expect(rail.getByRole('button')).toHaveCount(2);
   await expect(help).toBeVisible();
-  expect(await gear.boundingBox()).toEqual(bottom);
+  expect(await gear.boundingBox()).toEqual(inCourse);
 });
 
 test('a failed install takes precedence over an available update on the Settings gear', async ({ page, course }) => {

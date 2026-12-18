@@ -18,6 +18,8 @@
   // Which controls are on screen is read when Help opens; the page behind it does not change while it is open.
   let visible = $state<Record<string, boolean>>({});
 
+  const searchKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl+K';
+
   const levels = $derived<Level[]>([
     {
       title: 'Throughline',
@@ -35,7 +37,7 @@
               { title: 'Route', text: 'Chapters and sections in teaching order, with where you are. Select one to look at it without moving.', target: '#route' },
               { title: 'Studio', text: 'Codex itself, working on your course. If you can describe a change, it can probably make it: new sections or exercises, added files, a different way of teaching. Beside it, your chats with it and how you are taught. Studio, Learn and Review are the course\'s three places.', target: '#open-course', key: 'd', open: () => showStudio({ focus: true }) },
               { title: 'Review', text: 'Questions to answer from memory on what you have studied, whenever you ask for them.', target: '#open-review' },
-              { title: 'Search', text: 'Find any section, lesson passage, question, exercise, note or source page in this course.', target: '#open-search', key: 'Shift Shift' },
+              { title: 'Search', text: 'Find any section, lesson passage, question, exercise, note or source page in this course.', target: '#open-search', key: searchKey },
               { title: 'Right-click', text: 'Right-click a section or chapter in the route, an exercise, a note, a Studio chat or selected text for what you can do with it, such as bookmarking a section or drilling it.' },
             ] as Item[],
           },
@@ -43,9 +45,9 @@
             title: 'The section you are reading' as MessageKey,
             items: [
               { title: 'Lesson and practice', text: 'The lesson comes in steps; Continue moves on. Exercises follow, checked part by part.', target: '#main', key: 'c' },
-              { title: 'Questions', text: 'Select a passage and choose Ask about this passage. The lesson keeps going while you ask.', target: '#toggle-questions', key: '/' },
+              { title: 'Questions', text: 'Select a passage and choose Ask about this passage.', target: '#toggle-questions', key: '/' },
               { title: 'Source', text: 'Click a citation to open the page it cites beside the lesson.', target: '#toggle-source', key: 's' },
-              { title: 'Notes', text: 'Select text and choose Highlight or Note. Only you see them.', target: '#toggle-notes', key: 'n' },
+              { title: 'Notes', text: 'Select text and choose Highlight or Note.', target: '#toggle-notes', key: 'n' },
             ] as Item[],
           },
         ]
@@ -53,8 +55,8 @@
   ]);
 
   const keys: [string, MessageKey][] = [
+    [searchKey, 'Search this course'],
     ['Shift Shift', 'Search this course'],
-    [/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl+K', 'Search this course'],
     ['c', 'Continue the lesson'],
     ['/', 'Ask a side question'],
     ['[', 'Previous section'],

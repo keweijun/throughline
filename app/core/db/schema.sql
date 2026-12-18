@@ -256,6 +256,7 @@ CREATE TABLE exercises (                 -- live (practice_tasks)
   chapter_id    TEXT,
   part_count    INTEGER NOT NULL DEFAULT 1,   -- derived: practice.part_count (core/course/exercises.ts)
   attempt_count INTEGER NOT NULL DEFAULT 0,   -- derived: the task's assessments
+  history_count INTEGER NOT NULL DEFAULT 0,   -- derived: every entry of its history, so an ask or help changes the row the page watches
   part_statuses TEXT CHECK (json_valid(part_statuses)),  -- derived: practice.part_statuses
   outcome       TEXT,                          -- derived: review.outcome (right, missed, partly, unanswered)
   created_at    REAL,
@@ -334,6 +335,7 @@ CREATE TABLE side_questions (            -- live (web_branches)
   selected_task_id TEXT,
   created_at       REAL,
   anchor           TEXT CHECK (json_valid(anchor)),
+  restore_point    TEXT CHECK (json_valid(restore_point)),
   decision         TEXT CHECK (json_valid(decision)),
   choice           TEXT,
   supplement_turn_id TEXT,

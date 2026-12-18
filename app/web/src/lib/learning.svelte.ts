@@ -9,9 +9,10 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { tick } from 'svelte';
 import { live, Edit, type Row } from './live.svelte';
-import { course, sectionHooks, type CheckChoice } from './course.svelte';
+import { course, sectionHooks, type CheckChoice, type Turn } from './course.svelte';
 import { reader } from './reader.svelte';
 import { api } from './api';
+import { host } from './host.svelte';
 import { t } from './i18n.svelte';
 import { drafts } from './drafts.svelte';
 import { scrollStage, stageHeight, stageOffset, stageScroll } from './stage';
@@ -77,6 +78,7 @@ export type Task = {
   correct?: number;
   answer?: { choice: CheckChoice; correct: boolean; at: number };
   chapter_id?: string;
+  quiz_id?: string;
   from_task_id?: string;
   exercise?: string;
   variant_of?: string;
@@ -106,6 +108,7 @@ export type ExerciseRow = {
 };
 export type PracticeJobRow = { id: string; action: string; section_id: string | null; exercise_id: string | null; purpose: string | null; set_id: string | null; processed: number | null; error: string | null; withdrawn_at: number | null; answer: string | null; question: string | null; images: string[] | null; variant_of: string | null; note: string | null; replaces: string[] | null };
 export type KeyPoint = { statement: string; holds_when?: string; common_mistake?: string; turn_id?: string; source_refs: Ref[] };
+export type SectionKeyPoints = { concept_id: string; points: KeyPoint[] };
 export type KeyPointsRow = { section_id: string; origin: string; turn_id: string | null; point_count: number; written_at: number; requests: { text: string; at: number }[] | null };
 export type ChapterSheetRow = { chapter_id: string; connection: string; basis: Record<string, number>; turn_id: string | null; written_at: number };
 export type AnnotationSource = Ref & { label?: string; page?: number };
@@ -141,9 +144,89 @@ export type MemoryRequestRow = { id: string; text: string; section_id: string; t
 export type DrillSessionRow = { id: string; kind: string; way: string | null; section_id: string | null; chapter_id: string | null; created_at: number; updated_at: number | null };
 export type SheetRow = { id: string; title: string; scope: { chapter_ids?: string[]; concept_ids?: string[] } | null; created_at: number; updated_at: number | null };
 export type ReviewSetRow = { id: string; kind: string; section_id: string | null; chapter_id: string | null; prepared: number | null; closed_at: number | null; created_at: number };
+export type DrillWay = 'questions' | 'walkthrough' | 'explain' | 'oral' | 'confusable';
+export type DrillStart = { kind?: DrillSession['kind']; way?: DrillWay; scope?: { chapter_ids?: string[]; concept_ids?: string[] }; chapter_id?: string; concept_id?: string; message?: string };
+export type DrillSession = {
+  id: string;
+  kind: 'drill' | 'chapter' | 'warm_up';
+  scope?: { chapter_ids?: string[]; concept_ids?: string[] };
+  chapter_id?: string;
+  concept_id?: string;
+  created_at: number;
+  updated_at?: number;
+  turn_ids: string[];
+  messages?: Record<string, string>;
+  way?: DrillWay;
+  origin?: 'studio';
+  title?: string;
+  note?: string;
+  exam?: boolean;
+  handoffs?: Record<string, { label: string; request: string }>;
+  sections: string[];
+  task_ids: string[];
+};
+export type ReviewSet = {
+  id: string;
+  kind: 'for_me' | 'request' | 'warm_up' | 'chapter_quiz';
+  request?: string;
+  scope?: { chapter_ids?: string[]; concept_ids?: string[] };
+  concept_id?: string;
+  chapter_id?: string;
+  note?: string;
+  created_at: number;
+  closed_at?: number;
+  task_ids: string[];
+  answered: number;
+  right: number;
+  open: boolean;
+};
+export type ReviewState = {
+  sets: ReviewSet[];
+  reviewable: number;
+  sections: string[];
+  warm_ups: Record<string, string[]>;
+  tasks: Task[];
+  jobs: Record<string, unknown>[];
+};
+export type Mistake = {
+  id: string;
+  kind: 'exercise' | 'quiz' | 'review' | 'check';
+  concept_id: string;
+  concept_ids: string[];
+  task_id?: string;
+  chapter_id?: string;
+  turn_id?: string;
+  question: string;
+  part?: string;
+  answer?: string;
+  feedback?: string;
+  idea?: string;
+  chosen?: string | null;
+  correct_answer?: string;
+  why?: string;
+  missed_at: number | null;
+  last_missed_at: number | null;
+  right_at: number | null;
+};
+export type Sheet = {
+  id: string;
+  title: string;
+  markdown: string;
+  scope: { chapter_ids?: string[]; concept_ids?: string[] };
+  created_at: number;
+  updated_at: number;
+};
+export const REVIEW_TABS = ['home', 'points', 'mistakes', 'sheets', 'sets'] as const;
+export type ReviewTab = (typeof REVIEW_TABS)[number];
+const REVIEW_TABLES = new Set(['exercises', 'review_sets', 'drill_sessions', 'drill_turns', 'sheets', 'practice_jobs', 'lesson_steps', 'review_warm_ups']);
 export type PreparationJobRow = { id: string; section_id: string; status: string; reason: string | null; language: string | null; used_by: string | null; created_at: number };
 export type DeferredExplanation = { id: string; interaction_id: string | null; target_section_id: string | null; status: 'pending' | 'resolved'; provisional_answer_interaction_id: string | null; answer_interaction_id: string | null };
 export type Quote = { text: string; source?: string; turnId?: string | null; taskId?: string | null; questionId?: string | null; conceptId?: string | null; scrollY?: number };
+
+/** An exercise is solved when every part is correct (live row version of format.solved). */
+export const exerciseSolved = (e: ExerciseRow) => (e.part_statuses?.length ? e.part_statuses.every((s) => s === 'correct') : e.outcome === 'right');
+/** Open until solved; a skipped exercise is closed without an outcome (live row version of format.open). */
+export const exerciseOpen = (e: ExerciseRow) => e.status !== 'skipped' && !exerciseSolved(e);
 
 class Learning {
   /** Exercises as the practice view shows them (practice.list's tasks), by id: loaded with their section. */
@@ -162,6 +245,24 @@ class Learning {
   editAnnotation = $state(false);
   /** A pause request for the next question asked. */
   pause = $state(false);
+  /** Section whose menu asked for a New lesson (ADR 0031); LessonRequest consumes it. */
+  lessonRequest = $state<string | null>(null);
+
+  // ---- the Review place (today's store) ----
+  reviewOpen = $state(false);
+  drillOpen = $state<string | null>(null);
+  reviewTab = $state<ReviewTab>('home');
+  sheetOpen = $state<string | null>(null);
+  reviewFor = $state<string | null>(null);
+  review = $state<ReviewState | null>(null);
+  mistakes = $state<Mistake[]>([]);
+  drillSessions = $state<DrillSession[]>([]);
+  sheetList = $state<Sheet[]>([]);
+  #reviewLoading = false;
+  #reviewQueued = false;
+  #reviewScheduled = false;
+  #reviewLoadedFor: string | null = null;
+  #fetchingTurnTexts = new Set<string>();
 
   constructor() {
     sectionHooks.body.push((id, body) => this.#body(id, body as never));
@@ -169,24 +270,44 @@ class Learning {
       this.tasks.clear();
       this.#questions.clear();
       this.keyPoints.clear();
+      this.reviewOpen = false;
+      this.drillOpen = null;
+      this.sheetOpen = null;
+      this.reviewTab = 'home';
+      this.reviewFor = null;
+      this.review = null;
+      this.mistakes = [];
+      this.drillSessions = [];
+      this.sheetList = [];
+      this.#reviewLoadedFor = null;
     });
     reader.tabs = ['questions', 'source', 'notes'];
     reader.bookmarks = { find: (section, ref) => this.bookmark(section, ref), toggle: (section, ref) => void this.toggleBookmark(section, ref) };
     // A changed exercise or side question reloads its section's bodies (history and replies are bodies).
     live.onRow((table, row) => {
+      if (REVIEW_TABLES.has(table) || (table === 'turns' && row?.channel === 'drill')) {
+        if (this.reviewOpen || (live.key && this.#reviewLoadedFor === live.key)) this.#scheduleReview();
+      }
       if (!row) return;
       if (table === 'exercises') {
-        const section = (row as unknown as ExerciseRow).section_id;
-        if (this.tasks.has(row.id as string) || course.overviews.has(section)) void course.reloadSection(section);
+        const ex = row as unknown as ExerciseRow;
+        if (ex.origin !== 'review' && (this.tasks.has(ex.id) || course.overviews.has(ex.section_id))) void course.reloadSection(ex.section_id);
       } else if (table === 'side_questions' || table === 'side_question_replies') {
         const id = (table === 'side_questions' ? row.id : row.question_id) as string;
         const section = (live.get('side_questions', id)?.section_id as string | undefined) ?? null;
         if (section && this.#questions.has(id)) void course.reloadSection(section);
+      } else if (table === 'key_points') {
+        const section = (row as unknown as KeyPointsRow).section_id;
+        if (course.overviews.has(section) || course.viewingId === section || course.viewingChapter !== null || this.reviewOpen) void course.reloadSection(section);
       }
     });
   }
 
-  #body(sectionId: string, body: { tasks?: Task[]; questions?: Question[]; key_points?: KeyPoint[] | null }) {
+  /** Each loaded section's course exercises as the plan lists them (a homework part's question and other parts). */
+  courseExercises = new SvelteMap<string, { question?: string; part_of?: string; other_parts?: { question: string; concept_id?: string }[] }[]>();
+
+  #body(sectionId: string, body: { tasks?: Task[]; questions?: Question[]; key_points?: KeyPoint[] | null; exercises?: { question?: string; part_of?: string }[] }) {
+    this.courseExercises.set(sectionId, body.exercises ?? []);
     for (const task of body.tasks ?? []) this.tasks.set(task.id, task);
     for (const question of body.questions ?? []) this.#questions.set(question.id, question);
     if (body.key_points) this.keyPoints.set(sectionId, body.key_points);
@@ -206,7 +327,7 @@ class Learning {
     return rows<Question & { section_id: string | null }>('side_questions')
       .map((row) => {
         const stored = this.#questions.get(row.id);
-        return { ...row, ...stored, restore_point: stored?.restore_point ?? { concept_id: row.section_id ?? undefined }, replies: stored?.replies ?? replies.get(row.id) ?? [] } as Question;
+        return { ...row, ...stored, restore_point: stored?.restore_point ?? row.restore_point ?? {}, replies: stored?.replies ?? replies.get(row.id) ?? [] } as Question;
       })
       .sort((a, b) => (a.created_at ?? course.turn(a.turn_id)?.started_at ?? 0) - (b.created_at ?? course.turn(b.turn_id)?.started_at ?? 0));
   }
@@ -356,11 +477,16 @@ class Learning {
     }
     const scrollOptions = { occurrence: annotation.occurrence ?? 0, flash: marked };
     if (annotation.sheet_id) {
+      this.showReview();
+      this.showReviewView('sheets', annotation.sheet_id);
       await this.#scrollToPassage(`[data-sheet="${CSS.escape(annotation.sheet_id)}"] .body`, annotation.passage, scrollOptions);
       return;
     }
     const turn = course.turn(annotation.turn_id);
     if (turn?.channel === 'drill') {
+      const session = this.drillSessions.find((s) => s.turn_ids.includes(turn.id));
+      if (session) this.drillOpen = session.id;
+      this.showReview();
       await this.#scrollToPassage(`[data-turn-id="${CSS.escape(turn.id)}"]`, annotation.passage, scrollOptions);
       return;
     }
@@ -372,6 +498,7 @@ class Learning {
       }
       return;
     }
+    this.reviewOpen = false;
     const chapter = this.ownerChapter(annotation);
     if (chapter) course.viewChapter(chapter);
     else course.view(annotation.section_id);
@@ -480,6 +607,11 @@ class Learning {
 
   #exercises = $derived(rows<ExerciseRow>('exercises'));
 
+  /** A section's own exercises from the live copy (same filter as sectionTasks, without waiting for bodies). */
+  sectionExercises(sectionId: string | null): ExerciseRow[] {
+    return this.#exercises.filter((e) => e.section_id === sectionId && !e.chapter_id && !['replaced', 'retired'].includes(e.status) && e.origin !== 'review');
+  }
+
   /** A section's own exercises, oldest first, each variant right after the one it was written like; hidden ones left
    * out. Bodies come with the section; until then the list is empty. */
   sectionTasks(sectionId: string | null): Task[] {
@@ -555,6 +687,8 @@ class Learning {
   async practice(taskId: string, action: string, body: Record<string, unknown> = {}) {
     const result = await this.#act<Record<string, unknown>>(`/practice/tasks/${encodeURIComponent(taskId)}/${action}`, body);
     if (result?.task && typeof result.task === 'object') this.tasks.set(taskId, result.task as Task);
+    // A host hears what learners ask of an exercise (help, answers, skips), as it hears hand-offs (lib/host).
+    if (result) host.events.track?.('practice', { action, task: taskId });
     return result;
   }
   stopPractice(jobId: string) {
@@ -571,14 +705,160 @@ class Learning {
 
   // ---- key points ----
 
+  sectionKeyPoints(sectionId: string | null | undefined): SectionKeyPoints | undefined {
+    if (!sectionId) return undefined;
+    const points = this.keyPoints.get(sectionId);
+    return points ? { concept_id: sectionId, points } : undefined;
+  }
   keyPointsRow(sectionId: string | null | undefined): KeyPointsRow | undefined {
     return sectionId ? (live.get('key_points', sectionId) as KeyPointsRow | undefined) : undefined;
   }
   chapterSheet(chapterId: string | null | undefined): ChapterSheetRow | undefined {
     return chapterId ? (live.get('chapter_sheets', chapterId) as ChapterSheetRow | undefined) : undefined;
   }
+  /** Chapter recaps from before key points replaced them (ADR 0024); they stay readable on the chapter page. */
+  recaps(chapterId: string | null | undefined): Turn[] {
+    return rows<Turn>('turns')
+      .filter((t) => t.channel === 'mainline' && !!chapterId && t.chapter_id === chapterId)
+      .sort((a, b) => a.started_at - b.started_at);
+  }
+  /** Opens the section a lesson belongs to and scrolls to it, as a key point's link back to where it was taught. */
+  showLesson(turnId: string) {
+    const turn = course.turn(turnId);
+    if (!turn) return;
+    if (course.viewingChapter || this.reviewOpen || course.courseOpen || course.viewingId !== turn.section_id) {
+      this.reviewOpen = false;
+      course.view(turn.section_id);
+    }
+    void this.#scrollToLesson(turnId, null);
+  }
+
+  /** The chapter's quiz questions, oldest quiz first. */
+  quizTasks(chapterId: string | null | undefined): Task[] {
+    if (!chapterId) return [];
+    const ids = new Set(this.#exercises.filter((e) => e.chapter_id === chapterId && !['replaced', 'retired'].includes(e.status)).map((e) => e.id));
+    return [...this.tasks.values()]
+      .filter((t) => ids.has(t.id) || (t.chapter_id === chapterId && t.origin === 'chapter_quiz'))
+      .sort((a, b) => (a.created_at ?? 0) - (b.created_at ?? 0));
+  }
+
+  /** Opens the page an exercise or quiz question is on and scrolls to it, as a mistake's link back to it. */
+  showTask(taskId: string) {
+    const row = this.exercise(taskId);
+    const task = this.tasks.get(taskId);
+    const chapterId = row?.chapter_id ?? task?.chapter_id;
+    const sectionId = row?.section_id ?? task?.concept_id;
+    if (!sectionId && !chapterId) return;
+    this.reviewOpen = false;
+    if (chapterId) course.viewChapter(chapterId);
+    else if (sectionId) course.view(sectionId);
+    void this.#scrollToTask(taskId, null);
+  }
 
   // ---- review, drills, sheets ----
+
+  #scheduleReview() {
+    if (this.#reviewScheduled) return;
+    this.#reviewScheduled = true;
+    queueMicrotask(() => {
+      this.#reviewScheduled = false;
+      void this.loadReview();
+    });
+  }
+
+  /** Loads Review state, mistakes, drill sessions and sheets from the server, coalescing concurrent reloads. */
+  async loadReview() {
+    const key = live.key;
+    if (!key) return;
+    if (this.#reviewLoading) {
+      this.#reviewQueued = true;
+      return;
+    }
+    this.#reviewLoading = true;
+    const base = `/api/courses/${encodeURIComponent(key)}`;
+    try {
+      const [review, mistakes, drills, sheets] = await Promise.all([
+        api.get<ReviewState>(`${base}/review`),
+        api.get<{ entries: Mistake[] }>(`${base}/mistakes`),
+        api.get<{ sessions: DrillSession[] }>(`${base}/drills`),
+        api.get<{ sheets: Sheet[] }>(`${base}/sheets`),
+      ]);
+      if (live.key !== key) return;
+      this.review = review;
+      this.mistakes = mistakes.entries ?? [];
+      this.drillSessions = drills.sessions ?? [];
+      this.sheetList = sheets.sheets ?? [];
+      this.#reviewLoadedFor = key;
+      for (const task of review.tasks ?? []) this.tasks.set(task.id, task);
+    } catch (e) {
+      if (live.key === key) course.error = (e as Error).message;
+    } finally {
+      this.#reviewLoading = false;
+      if (this.#reviewQueued) {
+        this.#reviewQueued = false;
+        void this.loadReview();
+      }
+    }
+  }
+
+  /** Makes sure a drill turn's text is loaded, fetching its stored text once complete even if section loading or an early fetch raced with completion. */
+  async ensureTurnText(turnId: string) {
+    const turn = course.turn(turnId);
+    if (!turn || course.texts.get(turnId)) return;
+    if (turn.status !== 'completed') {
+      course.ensureText(turnId);
+      return;
+    }
+    const key = live.key;
+    if (!key || this.#fetchingTurnTexts.has(turnId)) return;
+    this.#fetchingTurnTexts.add(turnId);
+    try {
+      const body = await api.get<{ text: string; source_refs?: Ref[] }>(`/api/courses/${encodeURIComponent(key)}/turns/${encodeURIComponent(turnId)}`);
+      if (live.key === key) {
+        course.texts.set(turnId, body.text);
+        if (body.source_refs) course.refs.set(turnId, body.source_refs);
+      }
+    } catch {
+      // Turn text may not be stored yet.
+    } finally {
+      this.#fetchingTurnTexts.delete(turnId);
+    }
+  }
+
+  /** Opens the Review place on what was open there last in this course: its home the first time. */
+  showReview() {
+    this.reviewFor = course.id || null;
+    this.reviewOpen = true;
+    course.courseOpen = false;
+    course.libraryOpen = false;
+    course.routeOpen = false;
+    scrollStage(0);
+    void this.loadReview();
+  }
+
+  /** Shows one of the Review place's views, closing the session that was open. */
+  showReviewView(tab: ReviewTab, sheet: string | null = null) {
+    this.drillOpen = null;
+    this.reviewTab = tab;
+    this.sheetOpen = sheet;
+    scrollStage(0);
+  }
+
+  /** Opens a review question where it was asked: its drill session, or the review sets from before. */
+  showReviewTask(taskId: string) {
+    const task = this.review?.tasks.find((t) => t.id === taskId) ?? this.tasks.get(taskId);
+    this.drillOpen = task?.session_id ?? this.exercise(taskId)?.session_id ?? null;
+    if (!this.drillOpen) this.reviewTab = 'sets';
+    this.showReview();
+  }
+
+  /** Restores the Review sub-view saved in this browser (lib/screen.ts). */
+  restoreReview(courseId: string, saved: { tab: string; drill: string | null; sheet: string | null }) {
+    this.reviewTab = (REVIEW_TABS as readonly string[]).includes(saved.tab) ? (saved.tab as ReviewTab) : 'home';
+    this.drillOpen = saved.drill ?? null;
+    this.sheetOpen = saved.sheet ?? null;
+    this.reviewFor = courseId;
+  }
 
   get drills(): DrillSessionRow[] {
     return rows<DrillSessionRow>('drill_sessions').sort((a, b) => b.created_at - a.created_at);
@@ -589,11 +869,26 @@ class Learning {
   get reviewSets(): ReviewSetRow[] {
     return rows<ReviewSetRow>('review_sets').filter((s) => !s.prepared).sort((a, b) => b.created_at - a.created_at);
   }
-  startDrill(body: Record<string, unknown> = {}) {
-    return this.#act<{ session: { id: string } }>('/drills', body);
+  async startDrill(body: DrillStart = {}, inline = false) {
+    const id = `drill-${newId()}`;
+    const result = await this.#act<{ session?: DrillSession }>('/drills', { id, turn_id: `drill-turn-${newId()}`, ...body });
+    if (result) {
+      if (result.session) this.drillSessions = [result.session, ...this.drillSessions.filter((s) => s.id !== result.session!.id)];
+      if (!inline) {
+        this.drillOpen = result.session?.id ?? id;
+        this.showReview();
+      }
+      void this.loadReview();
+    }
+    return result;
   }
-  sendDrill(sessionId: string, message = '') {
-    return this.#act(`/drills/${encodeURIComponent(sessionId)}/messages`, { message, turn_id: 'drill-turn-' + newId() });
+  async sendDrill(sessionId: string, message = '') {
+    const result = await this.#act<{ session?: DrillSession }>(`/drills/${encodeURIComponent(sessionId)}/messages`, { message, turn_id: `drill-turn-${newId()}` });
+    if (result?.session) {
+      this.drillSessions = [result.session, ...this.drillSessions.filter((s) => s.id !== result.session!.id)];
+      void this.loadReview();
+    }
+    return result;
   }
   answerRecall(taskId: string, choice: CheckChoice) {
     return this.#act(`/review/tasks/${encodeURIComponent(taskId)}/answer`, { choice });
@@ -624,6 +919,7 @@ class Learning {
   async returnTo(question: Question) {
     const turn = course.turn(question.selected_turn_id ?? question.main_turn_id);
     const section = turn?.section_id ?? course.currentId;
+    this.reviewOpen = false;
     if (section) course.view(section);
     await tick();
     const element = turn ? document.getElementById(`turn-${turn.id}`) : null;

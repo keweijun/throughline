@@ -62,6 +62,28 @@ export function learningRoutes<E extends { Variables: { open: Open } }>(app: Hon
   app.post(`${base}/practice/jobs/:id/stop`, (c) => act(c, ({ teacher }) => teacher.learning.stopPractice(param(c, 'id'))));
 
   // Drills, review, sheets
+  app.get(`${base}/review`, async (c) => {
+    const { course } = c.get('open');
+    const practice = (await executeOn(course, { op: 'practice.list' })) as { tasks: Doc[]; jobs: Doc[] };
+    const listed = ((await executeOn(course, { op: 'review.sets' })) as { sets: Doc[] }).sets;
+    const hidden = new Set(listed.filter((s) => s.prepared).map((s) => s.id as string));
+    const offers = (await executeOn(course, { op: 'review.warm_ups', now: Date.now() / 1000 })) as {
+      reviewable: number;
+      sections: string[];
+      warm_ups: Record<string, string[]>;
+    };
+    return c.json({
+      sets: listed.filter((s) => !hidden.has(s.id as string)),
+      tasks: practice.tasks.filter((t) => t.origin === 'review' && !hidden.has(t.set_id as string)),
+      jobs: practice.jobs.filter((j) => j.purpose === 'review' && !hidden.has(j.set_id as string)),
+      reviewable: offers.reviewable,
+      sections: offers.sections,
+      warm_ups: offers.warm_ups,
+    });
+  });
+  app.get(`${base}/mistakes`, async (c) => c.json(await executeOn(c.get('open').course, { op: 'mistakes.list' })));
+  app.get(`${base}/drills`, async (c) => c.json(await executeOn(c.get('open').course, { op: 'drill.list' })));
+  app.get(`${base}/sheets`, async (c) => c.json(await executeOn(c.get('open').course, { op: 'sheet.list' })));
   app.post(`${base}/drills`, (c) =>
     act(c, ({ teacher }, body) => {
       const request: Doc = Object.fromEntries(Object.entries(body).filter(([, v]) => v !== null && v !== undefined));

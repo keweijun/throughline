@@ -7,6 +7,8 @@ import { join, pyDumps, type Doc } from '../db/record';
 import { readPlan } from '../convert/mappings';
 import { Records, OperationError } from './records';
 import { pyShuffle } from './pyrandom';
+import { fromCheck, ideaKey, memoryEntries, memoryForPrompt, memoryNote } from './memory';
+export { fromCheck, ideaKey, memoryEntries, memoryForPrompt, memoryNote };
 
 export const LANGUAGES: Record<string, string> = { en: 'English', 'zh-CN': 'Simplified Chinese' };
 export const PREPARED_STEP = 'prepared_step';
@@ -196,119 +198,7 @@ export function recordInteraction(r: Records, plan: Plan, request: Doc): Doc {
 }
 
 // ---- course memory ------------------------------------------------------------------------------------------------
-
-const LIVE_MEMORY = ['active', 'suggested', 'confirmed', 'cleared'];
-const IN_EFFECT = ['active', 'suggested', 'confirmed'];
-
-export function memoryEntries(r: Records): Doc[] {
-  return r.list<Doc>('memory').sort((a, b) => (a.created_at as number) - (b.created_at as number));
-}
-
-export function memoryForPrompt(r: Records): Doc {
-  const entries = memoryEntries(r).filter((e) => LIVE_MEMORY.includes(e.status as string));
-  const memory: Doc = {
-    preferences: entries.filter((e) => e.kind === 'preference' && e.status === 'confirmed').map((e) => e.text),
-    taught_terms: entries.filter((e) => e.kind === 'taught_term').map((e) => ({ term: e.text, concept_id: e.concept_id })),
-    difficulties: entries.filter((e) => e.kind === 'difficulty' && e.status === 'active').map((e) => ({ id: e.id, idea: e.text })),
-  };
-  return Object.fromEntries(Object.entries(memory).filter(([, v]) => (v as unknown[]).length));
-}
-
-export function ideaKey(text: string): string {
-  return text
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .split(' ')
-    .filter(Boolean)
-    .join(' ');
-}
-
-function memoryText(value: unknown): string {
-  if (typeof value !== 'string' || !value.trim()) throw new OperationError('invalid_request', 'A memory entry needs text');
-  const text = value.split(/\s+/).filter(Boolean).join(' ');
-  if (text.length > 300) throw new OperationError('invalid_request', 'A memory entry is at most 300 characters');
-  return text;
-}
-
-function createMemory(r: Records, id: string, kind: string, text: string, conceptId: string, interactionIds: string[], teacher = false): [Doc, boolean] {
-  const key = text.toLowerCase();
-  for (const entry of memoryEntries(r)) {
-    if (entry.kind !== kind) continue;
-    const ids = entry.interaction_ids as string[];
-    if (entry.status === 'deleted' && (ids.some((i) => interactionIds.includes(i)) || (teacher && (entry.text as string).toLowerCase() === key))) return [entry, false];
-    if (IN_EFFECT.includes(entry.status as string) && (entry.text as string).toLowerCase() === key) {
-      const merged = [...new Set([...ids, ...interactionIds])];
-      if (merged.length !== ids.length) r.put('memory', entry.id as string, { ...entry, interaction_ids: merged, updated_at: now() });
-      return [entry, false];
-    }
-  }
-  const t = now();
-  const entry = { id, kind, text, status: kind === 'preference' ? 'suggested' : 'active', concept_id: conceptId, interaction_ids: interactionIds, created_at: t, updated_at: t };
-  r.put('memory', id, entry);
-  return [entry, true];
-}
-
-/** memory.from_check: difficulties follow the check answers on one idea. */
-export function fromCheck(r: Records, conceptId: string, idea: string): void {
-  const key = ideaKey(idea);
-  const answers = r
-    .lessons()
-    .flatMap((l) => l.steps as Doc[])
-    .filter((s) => isDoc(s.answer) && isDoc(s.check) && ideaKey((s.check as Doc).idea as string) === key)
-    .map((s) => s.answer as Doc)
-    .sort((a, b) => (a.answered_at as number) - (b.answered_at as number));
-  const latest = answers[answers.length - 1];
-  const onIdea = new Set(answers.map((a) => a.interaction_id as string));
-  const difficulties = memoryEntries(r).filter((e) => e.kind === 'difficulty');
-  const current = difficulties.filter((e) => e.status === 'active' && (ideaKey(e.text as string) === key || (e.interaction_ids as string[]).some((i) => onIdea.has(i))));
-  const t = now();
-  if (latest.correct) {
-    for (const entry of current) r.put('memory', entry.id as string, { ...entry, status: 'cleared', cleared_by: [latest.interaction_id], updated_at: t });
-    return;
-  }
-  if (current.length) {
-    const entry = current[0];
-    const ids = entry.interaction_ids as string[];
-    if (!ids.includes(latest.interaction_id as string)) r.put('memory', entry.id as string, { ...entry, interaction_ids: [...ids, latest.interaction_id], updated_at: t });
-    return;
-  }
-  const cited = new Set(difficulties.flatMap((e) => e.interaction_ids as string[]));
-  const misses: string[] = [];
-  for (const answer of [...answers].reverse()) {
-    if (answer.correct) break;
-    if (!cited.has(answer.interaction_id as string)) misses.unshift(answer.interaction_id as string);
-  }
-  if (misses.length >= 2) createMemory(r, 'check:' + latest.interaction_id, 'difficulty', memoryText(idea), conceptId, misses);
-}
-
-/** memory.note: what a teaching turn's reply recorded. */
-export function memoryNote(r: Records, plan: Plan, turnId: string, conceptId: string, interactionIds: string[], note: unknown): void {
-  validateConcept(plan, conceptId);
-  if (!isDoc(note) || !Array.isArray(note.entries ?? []) || !Array.isArray(note.cleared ?? []))
-    throw new OperationError('invalid_request', 'A memory note is an object with entries and cleared lists');
-  if (r.record('memory_notes', turnId)) return;
-  const known = (ids: unknown) => {
-    if (!Array.isArray(ids)) throw new OperationError('invalid_request', 'interaction_ids must be a list');
-    return [...new Set(ids)].filter((i): i is string => typeof i === 'string' && !!r.interaction(i));
-  };
-  const own = known(interactionIds);
-  const items = ((note.entries as unknown[]) ?? []).map((item, index) => {
-    if (!isDoc(item)) throw new OperationError('invalid_request', 'Each memory entry is an object');
-    return { index, item, text: memoryText(item.text), cited: known(item.interaction_ids ?? []) };
-  });
-  const recorded: string[] = [];
-  for (const { index, item, text, cited } of items) {
-    if (!['preference', 'taught_term', 'difficulty'].includes(item.kind as string)) continue;
-    const [entry, created] = createMemory(r, `${turnId}:${index}`, item.kind as string, text, conceptId, [...new Set([...cited, ...own])], true);
-    if (created) recorded.push(entry.id as string);
-  }
-  for (const id of (note.cleared as unknown[]) ?? []) {
-    const entry = typeof id === 'string' ? (r.all('memory').get(id) as Doc | undefined) : undefined;
-    if (entry && entry.kind === 'difficulty' && entry.status === 'active') r.put('memory', id as string, { ...entry, status: 'cleared', cleared_by: own, updated_at: now() });
-  }
-  r.putRecord('memory_notes', turnId, { turn_id: turnId, recorded });
-}
+// Moved to core/course/memory.ts and re-exported above so existing imports keep working.
 
 // ---- preferences, widgets -------------------------------------------------------------------------------------------
 

@@ -348,8 +348,11 @@ test('key points can be highlighted, noted and asked about like a lesson', async
   await expect(statement).toContainText('A state assigns an amplitude');
 
   expect((await dragSelect(page, statement, 160)).trim().length).toBeGreaterThan(5);
+  // Highlights paint optimistically. Wait for the write before checking the host's copy.
+  const save = page.waitForResponse('**/api/annotations');
   await page.getByRole('button', { name: 'Highlight', exact: true }).click();
   await expect.poll(() => page.evaluate(() => CSS.highlights.get('mine')?.size)).toBe(1);
+  expect((await save).ok()).toBe(true);
   const saved = (await (await page.request.get(base + '/api/state')).json()).annotations;
   expect(saved.map((a: { kind: string; concept_id: string; key_points?: boolean; turn_id: string | null }) => [a.kind, a.concept_id, a.key_points, a.turn_id]))
     .toEqual([['highlight', 'state', true, null]]);
@@ -382,8 +385,10 @@ test('a drill reply takes highlights, and Go to opens its session in Review', as
   const reply = page.getByRole('region', { name: 'Drill session' }).locator('.reply').first();
   await expect(reply).toContainText('Two quick ones.');
   expect((await dragSelect(page, reply, 400)).trim()).toContain('quick');
+  const save = page.waitForResponse('**/api/annotations');
   await page.getByRole('button', { name: 'Highlight', exact: true }).click();
   await expect.poll(() => page.evaluate(() => CSS.highlights.get('mine')?.size)).toBe(1);
+  expect((await save).ok()).toBe(true);
   const [saved] = (await (await page.request.get(base + '/api/state')).json()).annotations;
   expect(saved.turn_id).toBeTruthy();
 
@@ -410,8 +415,10 @@ test('a sheet in Review takes highlights and notes, filed under the section it c
   await page.getByRole('button', { name: 'Note', exact: true }).click();
   const box = page.getByRole('textbox', { name: 'Note on this passage' });
   await box.fill('On the exam sheet');
+  const save = page.waitForResponse('**/api/annotations');
   await box.press('Control+Enter');
   await expect.poll(() => page.evaluate(() => CSS.highlights.get('mine')?.size)).toBe(1);
+  expect((await save).ok()).toBe(true);
   const [saved] = (await (await page.request.get(base + '/api/state')).json()).annotations;
   // A sheet on a chapter files its highlights under the chapter's first section.
   expect([saved.sheet_id, saved.concept_id]).toEqual(['formulas-states', 'state']);

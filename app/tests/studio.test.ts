@@ -1,7 +1,7 @@
 // Studio over a scripted App Server (tests/fake-studio.ts), ported from tests/test_studio.py: the same requests through
 // the HTTP routes, the same messages Codex receives.
 import { afterEach, describe, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { convert } from '../core/convert/convert';
 import { CourseServer } from '../core/server/server';
@@ -27,12 +27,12 @@ class Harness {
   key = '';
   offers!: Offers;
 
-  async open(mode: string[] = [], windows = false) {
+  async open(mode: string[] = [], windows = false, command?: string[] | (() => string[])) {
     if (!existsSync(this.course)) {
       fixtureCourse(7, this.course);
       convert(this.course);
     }
-    this.studio = localStudio(this.library, new CodexAgent(['bun', FAKE, this.log, ...mode]), this.config);
+    this.studio = localStudio(this.library, new CodexAgent(command ?? ['bun', FAKE, this.log, ...mode]), this.config);
     if (windows) (this.studio as unknown as { host: { windows: boolean } }).host.windows = true;
     // Its own Offers, so a test that narrows what this harness offers leaves every other server as it was.
     this.courses = new FolderCourses([], this.library);
@@ -104,6 +104,7 @@ afterEach(async () => {
   await open?.close();
   open = null;
   TIMEOUTS.stop = 10;
+  TIMEOUTS.idle = 600;
 });
 const harness = async (mode: string[] = [], windows = false) => (open = await new Harness().open(mode, windows));
 
@@ -205,6 +206,51 @@ describe('Studio', () => {
       const fresh = (await h.send('carry on')).thread;
       expect(replies(await h.history(fresh, (x) => replies(x).length > 0))).toEqual(['done']);
     }
+  }, 20000);
+
+  test('a Codex that updated itself since Studio started it is started again from its new copy (#270)', async () => {
+    // The Codex desktop app puts each version in its own folder and deletes the old one on update; a session started
+    // from it still answers chat but cannot run commands. A script in its own folder stands in for that executable.
+    const h = new Harness();
+    const script = (folder: string) => {
+      mkdirSync(folder, { recursive: true });
+      const exe = join(folder, 'codex');
+      writeFileSync(exe, `#!/bin/sh\nexec bun ${JSON.stringify(FAKE)} ${JSON.stringify(h.log)} "$@"\n`, { mode: 0o755 });
+      return exe;
+    };
+    const old = join(h.root, 'Codex_1');
+    let installed = script(old);
+    open = await h.open([], false, () => [installed]);
+    const { thread } = await h.send('hello');
+    await h.history(thread, (x) => replies(x).length > 0);
+    expect(h.received('initialize').length).toBe(1);
+    // A message while the old copy is still there keeps the session.
+    await h.history((await h.send('again', { thread_id: thread })).thread, (x) => replies(x).length > 1);
+    expect(h.received('initialize').length).toBe(1);
+    // The update: the old version's folder is gone. The next message starts Codex again, and the chat carries on.
+    installed = script(join(h.root, 'Codex_2'));
+    rmSync(old, { recursive: true, force: true });
+    const next = await h.send('carry on', { thread_id: thread });
+    expect(next.thread).toBe(thread);
+    expect(h.received('initialize').length).toBe(2);
+    expect(h.received('thread/resume').at(-1)!.threadId).toBe(thread);
+    expect(replies(await h.history(thread, (x) => replies(x).length > 0))).toEqual(['done']);
+  }, 20000);
+
+  test('an idle Codex is closed quietly and started again by the next message', async () => {
+    const h = await harness();
+    TIMEOUTS.idle = 0.3;
+    const events: Doc[] = [];
+    h.studio.subscribe((e) => events.push(e));
+    const { thread } = await h.send('hello');
+    await h.history(thread, (x) => replies(x).length > 0);
+    for (let i = 0; i < 40 && !events.some((e) => e.method === 'studio/closed'); i++) await Bun.sleep(50);
+    expect(events.filter((e) => e.method === 'studio/closed').map((e) => e.params)).toEqual([{ restarted: false, idle: true }]);
+    TIMEOUTS.idle = 600;
+    const again = await h.send('carry on', { thread_id: thread });
+    expect(again.thread).toBe(thread);
+    expect(h.received('initialize').length).toBe(2);
+    expect(replies(await h.history(thread, (x) => replies(x).length > 0))).toEqual(['done']);
   }, 20000);
 
   test('a new chat is titled from its first message on a side thread never saved', async () => {

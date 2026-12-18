@@ -543,8 +543,23 @@ practice, drills, review answers and warm-ups, sheets, preferences, `sections/ne
 `Date.now()`, records written within one millisecond tied on `created_at`, and lists Python sorts by time came out in
 another order (seen as a flaky annotations comparison).
 
-**The page**: lessons are typeset only near the view (`web/src/lib/inview.ts`; see Measurements). `lib/panel.ts`,
-`PanelScope` and `PanelGroups` are today's list helpers for the Questions and Notes tabs.
+**The page**: lessons are typeset only near the view (`web/src/lib/inview.ts`; see Measurements). The learning views
+read `web/src/lib/learning.svelte.ts`: live rows (side questions with their routing columns, annotations, memory,
+exercises with `part_statuses`/`outcome`/`history_count`, practice jobs with the request as sent, key points rows,
+review sets, drills, sheets, preparation jobs) and per-section bodies (`GET /sections/:id` also returns the section's
+tasks with their history, its side questions as stored, its key points and its course exercises; `sectionHooks` in
+`course.svelte.ts` hands them over). A changed exercise or side question reloads its section's bodies. Ported so far
+(today's markup and CSS): Questions, QuestionThread, Notes, SelectionAsk (with lib/passage, selection, notes),
+Practice, Exercise, RememberPrompt, SuggestedMemory, AttachedImages, KeyPoints, ChapterSheet, NextSection,
+Preparation, Hint, menu items, margin markers. Practice actions call `host.events.track('practice', …)`.
+
+**Browser specs in lane A's area** (`bun scripts/browser-tests.ts <spec>`), with the hosts ported: lists 2/2,
+hints 2/2, steps 6/9, practice 13/19, questions 9/14, parts 2/3, language 3/4, annotations 4/14, recovery 1/2.
+Being finished when this was written: the Review place (ReviewPage, DrillSession, MistakesBook, SheetView, ReviewSet,
+ChapterDrill, ReviewScope, a `/review` route, `review` in the saved screen), Regenerate and earlier attempts, the
+move confirmation, route badges and bookmark star, `returnTo` with flashing, suggested memory under lessons, linked
+sources in About this section, and the lesson widgets (code highlighting, Mermaid, python cells). The reports of each
+batch are in the pull requests that merge them.
 
 ## Measurements (18 December 2026, the owner's largest course)
 

@@ -110,6 +110,8 @@ try {
         throw
     }
     try { Remove-Item -Path $OldExe -Force -ErrorAction SilentlyContinue } catch { }
+    # The command's name before 0.66, kept through 1.x (docs/stability.md): a small launcher script beside it.
+    Set-Content -Path (Join-Path $Bin 'guided-learning.cmd') -Value "@set THROUGHLINE_CALLED_AS=guided-learning& `"%~dp0throughline.exe`" %*" -Encoding ASCII -ErrorAction SilentlyContinue
 } finally {
     $ProgressPreference = $PrevProgressPreference
     if ($StagedExe -and (Test-Path $StagedExe)) {

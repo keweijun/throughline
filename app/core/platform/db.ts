@@ -8,7 +8,19 @@ export class Db {
   readonly raw: Database;
 
   constructor(path: string, options: { readonly?: boolean; create?: boolean } = {}) {
-    this.raw = new Database(path, options.readonly ? { readonly: true } : { create: options.create ?? false, readwrite: true });
+    if (options.readonly) {
+      // On macOS, Apple's libsqlite3 refuses SQLITE_OPEN_READONLY on a cleanly-closed WAL-mode database whose -shm
+      // file does not exist (SQLITE_CANTOPEN). Opening readwrite with PRAGMA query_only = ON prevents all writes while
+      // letting SQLite open WAL databases; fall back to readonly for read-only files/directories.
+      try {
+        this.raw = new Database(path, { create: false, readwrite: true });
+        this.raw.run('PRAGMA query_only = ON');
+      } catch {
+        this.raw = new Database(path, { readonly: true });
+      }
+    } else {
+      this.raw = new Database(path, { create: options.create ?? false, readwrite: true });
+    }
     this.raw.run('PRAGMA busy_timeout = 30000');
     if (!options.readonly) {
       this.raw.run('PRAGMA synchronous = NORMAL');

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { host } from '../lib/host.svelte';
   import Icon from './Icon.svelte';
   import { X } from 'lucide';
   import { t } from '../lib/i18n.svelte';
@@ -34,7 +35,7 @@
   let switching = $state(false);
 
   $effect(() => {
-    if (shown && studio.access === null) void studio.loadAccess();
+    if (shown && studio.access === null && !host.studio.hosted) void studio.loadAccess();
   });
 
   async function fullAccess() {
@@ -62,7 +63,7 @@
       {/each}
     </ul>
     <!-- Asked once: the first-run series asks it too (ADR 0017), and then it is not asked again here. -->
-    {#if studio.access && !studio.access.full_access && !seen.list?.includes('studio-access')}
+    {#if !host.studio.hosted && studio.access && !studio.access.full_access && !seen.list?.includes('studio-access')}
       <div class="access">
         <p>{t("Studio asks before each request. With full access it simply starts, and Codex can change files in this course's folder without asking.")}</p>
         <button class="btn btn-small" aria-busy={switching} disabled={switching} onclick={fullAccess}>{t("Use full access")}</button>

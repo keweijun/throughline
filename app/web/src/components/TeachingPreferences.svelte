@@ -29,7 +29,7 @@
 <section class="preferences" id="course-preferences" aria-labelledby="preferences-title">
   <!-- While the list is empty the explanation is the content; once there are preferences it waits behind a ?. -->
   <div class="title-row">
-    <h2 id="preferences-title">{t("How you're taught")}</h2>
+    <h2 class="title-group" id="preferences-title">{t("How you're taught")}</h2>
     {#if preferences.length}
       <button class="why btn btn-quiet btn-round btn-mini" aria-expanded={explaining} aria-controls="preferences-about" aria-label={t('About how you are taught')} title={t('About how you are taught')} onclick={() => (explaining = !explaining)}><Icon icon={CircleHelp} size={16} /></button>
     {/if}
@@ -73,12 +73,6 @@
   }
 
   /* A label for the list, not a heading that competes with the course's title. */
-  h2 {
-    font-size: var(--step--1);
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    color: var(--pencil);
-  }
 
   .intro {
     font-size: var(--step--1);

@@ -366,19 +366,6 @@
     color: var(--pencil);
   }
 
-  .link {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .link:hover {
-    text-decoration: underline;
-  }
-
   .preview {
     animation: enter-fade var(--quick) var(--ease-out);
     margin: 0 0.8rem;

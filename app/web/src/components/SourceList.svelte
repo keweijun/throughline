@@ -90,7 +90,7 @@
     { title: here.length || inChapter.length ? t("Other sources") : '', items: others },
   ] as group}
     {#if group.items.length}
-      {#if group.title}<h3>{group.title}</h3>{/if}
+      {#if group.title}<h3 class="title-group">{group.title}</h3>{/if}
       <ul>
         {#each group.items as entry (entry.id)}
           <li>
@@ -135,9 +135,6 @@
 
   h3 {
     margin-top: 0.6rem;
-    font-size: var(--step--1);
-    font-weight: 600;
-    color: var(--pencil);
   }
 
   .back {

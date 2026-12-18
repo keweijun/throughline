@@ -197,6 +197,36 @@ a {
   color: var(--accent);
 }
 
+/* The app's headings, by what they head, so the same kind looks the same everywhere:
+   - `title-dialog`: a dialog's or a full page panel's title (Help, Settings, a sheet);
+   - `title-card`: a card's or a section's heading inside a page (Key points, Mistakes, Sources);
+   - `title-group`: a small label over a group of rows (in panels, menus and lists);
+   - `label-field`: a small label naming a control or a part of an answer.
+   Components keep only their layout (margins, flex) beside these. */
+.title-dialog {
+  font: 600 var(--step-2) / 1.2 var(--serif);
+  color: var(--ink);
+}
+
+.title-card {
+  font-size: var(--step-0);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.title-group {
+  font-size: var(--step--1);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--pencil);
+}
+
+.label-field {
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -344,6 +374,30 @@ a {
   background: var(--rule);
   border-color: var(--rule);
   color: var(--pencil);
+}
+
+/* A button that reads as a link in running text: the accent colour, no frame, underlined on hover, in the size and
+   weight of the text around it. `link-small` is the small type of meta lines; `link-strong` stands out a little. */
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.link-small {
+  font-size: var(--step--1);
+}
+
+.link-strong {
+  font-weight: 600;
 }
 
 /* Links that leave the app for Codex say so with an arrow. */
@@ -834,6 +888,12 @@ button.card:enabled:hover {
 .empty-state h2 {
   font: 600 var(--step-2)/1.25 var(--serif);
   color: var(--ink);
+}
+
+/* An empty state that is the whole page (no course yet, nothing to review): at reading width, in the middle. */
+.empty-state.centered {
+  max-width: var(--measure);
+  margin-inline: auto;
 }
 
 dialog,

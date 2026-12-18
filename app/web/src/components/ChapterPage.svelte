@@ -130,7 +130,7 @@
       </section>
     {:else}
       <section aria-labelledby="sections-title">
-        <h2 id="sections-title">{t("Sections")}</h2>
+        <h2 class="title-card" id="sections-title">{t("Sections")}</h2>
         <ol class="sections">
           {#each rows as row (row.id)}
             <li>
@@ -150,7 +150,7 @@
 
       {#if openTasks.length}
         <section class="open-tasks" aria-labelledby="open-tasks-title">
-          <h2 id="open-tasks-title">{t("Open exercises")} <span>({openTasks.length})</span></h2>
+          <h2 class="title-card" id="open-tasks-title">{t("Open exercises")} <span>({openTasks.length})</span></h2>
           {#each openTasks as task (task.id)}
             <Exercise {task} showSection />
           {/each}
@@ -159,7 +159,7 @@
 
       {#if coverage}
         <section class="coverage" aria-labelledby="coverage-title">
-          <h2 id="coverage-title">{t("Source coverage")}</h2>
+          <h2 class="title-card" id="coverage-title">{t("Source coverage")}</h2>
           <p>
             {t("{verified} of {linked} linked source locations checked against the original.", coverage)}
             {#if coverage.deferred}{t("Set aside for later: {count}.", { count: coverage.deferred })}{/if}
@@ -236,8 +236,6 @@
   }
 
   h2 {
-    font-size: var(--step-0);
-    font-weight: 600;
     margin-bottom: 0.6rem;
   }
 

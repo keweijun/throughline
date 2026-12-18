@@ -223,7 +223,7 @@
     <!-- The course's places already say Review; the heading names the place for assistive technology. -->
     <h1 id="review-title" class="visually-hidden">{t("Review")}</h1>
     {#if nothing}
-      <section class="empty empty-state">
+      <section class="empty empty-state centered">
         <h2>{t("Nothing to review yet")}</h2>
         <p>{t("Once you have studied a section, you can review it here.")}</p>
       </section>
@@ -306,7 +306,7 @@
             <div class="ways-head">
               <h3 id="home-sessions">{t("Sessions")}</h3>
               {#if sessions.length > 3}
-                <button class="link" onclick={() => (allSessions = !allSessions)}>{allSessions ? t("Fewer") : t("All {count}", { count: sessions.length })}</button>
+                <button class="link link-small" onclick={() => (allSessions = !allSessions)}>{allSessions ? t("Fewer") : t("All {count}", { count: sessions.length })}</button>
               {/if}
             </div>
             <ul class="rows card">
@@ -755,19 +755,6 @@
     justify-content: space-between;
   }
 
-  .link {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    font-size: var(--step--1);
-    cursor: pointer;
-  }
-
-  .link:hover {
-    text-decoration: underline;
-  }
 
   /* As many to a row as fit, up to three, sharing the width: two are halves, not two thirds and a gap. */
   .tiles {
@@ -888,10 +875,6 @@
     color: var(--pencil);
   }
 
-  .empty {
-    max-width: var(--measure);
-    margin-inline: auto;
-  }
 
   /* No room for the column beside the page (a side panel open on a narrow window): keep Review home and an expandable
      Ways to review toggle above the page so the active review stays above the fold. */

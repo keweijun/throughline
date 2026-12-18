@@ -72,7 +72,7 @@
             {t("All sources ({count})", { count: reader.sources.length })}
           </button>
         {/if}
-        <h2 title={s.title}>{s.title}</h2>
+        <h2 class="title-card" title={s.title}>{s.title}</h2>
         <!-- A PDF's toolbar says which page is open, and the cited page is marked on it. -->
         {#if !(s.pdf_url && page)}<span class="where">{where}</span>{/if}
         {#if s.verification !== 'verified'}
@@ -277,11 +277,6 @@
     align-self: flex-start;
   }
 
-  h2 {
-    font-size: var(--step-0);
-    font-weight: 600;
-    color: var(--ink);
-  }
 
   /* The side panel's own close button sits at the end of this line. */
   .headline.in-panel {

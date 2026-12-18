@@ -209,7 +209,7 @@
   <div class="results" id="search-results" role="listbox" aria-label={t('Search results')}>
     {#each groups as group (group.group)}
       <div class="group" role="group" aria-label={t(NAMES[group.group])}>
-        {#if category === 'all'}<h3>{t(NAMES[group.group])}</h3>{/if}
+        {#if category === 'all'}<h3 class="title-group">{t(NAMES[group.group])}</h3>{/if}
         {#each group.rows as row (row.id)}
           {@const at = position(row)}
           <!-- svelte-ignore a11y_click_events_have_key_events (the input moves through the rows and opens them) -->
@@ -237,15 +237,15 @@
           </div>
         {/each}
         {#if group.group === 'sources' && sources?.more && sources.query === words && sources.key === live.key}
-          <p class="note">{t('More source pages match. Add a word to narrow the search.')}</p>
+          <p class="note panel-empty">{t('More source pages match. Add a word to narrow the search.')}</p>
         {/if}
       </div>
     {/each}
 
     {#if !words}
-      <p class="note">{t('Section and chapter titles, lessons, your questions and their answers, exercises with your answers, notes and sources.')}</p>
+      <p class="note panel-empty">{t('Section and chapter titles, lessons, your questions and their answers, exercises with your answers, notes and sources.')}</p>
     {:else if !rows.length && !searching}
-      <p class="note">
+      <p class="note panel-empty">
         {category === 'all' ? t('Nothing in this course matches “{query}”.', { query: words }) : t('Nothing in {category} matches “{query}”.', { category: t(NAMES[category]), query: words })}
       </p>
     {/if}
@@ -346,10 +346,6 @@
 
   h3 {
     margin: 0.6rem 1.1rem 0.2rem;
-    font-size: var(--step--1);
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    color: var(--pencil);
   }
 
   .row {
@@ -414,8 +410,6 @@
 
   .note {
     margin: 0.6rem 1.1rem 0;
-    font-size: var(--step--1);
-    color: var(--pencil);
   }
 
   footer {

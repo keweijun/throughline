@@ -14,22 +14,11 @@ import { buildPrompt, missedCheck, preparationUsed, sectionGoal, sendsImages, so
 import { executeOn } from '../ops/registry';
 import '../ops/modules';
 import * as W from './wording';
+import { STEP_REPLY, taggedObject } from './reply';
+import { resolveDeferred } from '../ops/teaching';
+import { streamResume } from '../ops/streaming';
+import { Learning } from './learning';
 
-const STEP_REPLY = /<lesson-step>\s*(\{[\s\S]*?\})\s*<\/lesson-step>/;
-const MEMORY_NOTE = /<course-memory>\s*(\{[\s\S]*?\})\s*<\/course-memory>/;
-const COURSE_CHANGE = /<course-change>\s*(\{[\s\S]*?\})\s*<\/course-change>/;
-
-/** The JSON object a reply carries in a tagged block, or null when it is missing or invalid. */
-export function taggedJson(pattern: RegExp, text: unknown): Doc | null {
-  const match = pattern.exec(typeof text === 'string' ? text : '');
-  if (!match) return null;
-  try {
-    const value = JSON.parse(match[1]);
-    return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : null;
-  } catch {
-    return null;
-  }
-}
 
 type Worker = { controller: AbortController; done: Promise<void>; channel: string };
 type Pending = { events: Doc[] };
@@ -44,8 +33,23 @@ export type ChannelHandler = {
 export class Teacher {
   persistInterval = 250;
   private channels = new Map<string, ChannelHandler>();
-  /** Called after any turn ends (completed, failed or paused): background loops start their next piece of work. */
+  /** Called after any turn ends (completed, failed or paused): background loops start their next piece of work. A
+   * single slot kept for lane B's build loop; other listeners use `whenIdle`. */
   onIdle: (() => void) | null = null;
+  private idleListeners = new Set<() => void>();
+  /** Runs `listener` after any turn ends (host._wake_background). */
+  whenIdle(listener: () => void): () => void {
+    this.idleListeners.add(listener);
+    return () => this.idleListeners.delete(listener);
+  }
+  /** Hooks a completed turn runs after the ones here (lane A's features); see core/teach/learning.ts. */
+  afterComplete: ((turn: Doc) => void) | null = null;
+  /** Hooks a turn about to start runs (host features' before_start). */
+  beforeStart: ((request: Doc) => void) | null = null;
+  /** The images a turn sends beyond source images (side questions, practice answers). */
+  extraImages: ((turn: Doc) => string[]) | null = null;
+  /** Whether a turn runs on the small, fast model (a drill and its assessments). */
+  fast: ((turn: Doc) => boolean) | null = null;
 
   channel(name: string, handler: ChannelHandler): void {
     this.channels.set(name, handler);
@@ -74,7 +78,13 @@ export class Teacher {
   ) {
     course.write((r) => ops.streamRecover(r));
     this.recoverReplies();
+    // The host's other features (side questions, practice, memory, key points, drills, preparation, course changes),
+    // with their recovery after a crash. Their background loop starts with `learning.start()`.
+    this.learning = new Learning(this);
   }
+
+  /** Lane A's features over this turn engine (core/teach/learning.ts). */
+  readonly learning: Learning;
 
   // ---- reading a turn (the page's on-demand text) ----
 
@@ -188,14 +198,17 @@ export class Teacher {
   /** Practice.enter: study any section now. Moving stops a lesson step still being written where the learner was, and
    * writes ahead the next step of an unfinished lesson where they arrive. (The memory consolidation of the section
    * left behind is lane A's.) */
-  enterSection(conceptId: string, requestId: string): Doc {
+  enterSection(conceptId: string, requestId: string, moving = false): Doc {
     const result = this.course.write((r, plan) => {
       const position = r.setting<Doc>('position') ?? {};
       const active = r.setting<string>('teaching/active_branch');
       if ((active && r.record('sidequestions', active)) || r.list<Doc>('web_branches').some((b) => b.choice === 'accept' && !b.returned))
         throw new OperationError('active_branch', 'Return to the teaching mainline first');
-      if (!plan.route.includes(conceptId)) throw new OperationError('unknown_concept', 'That section is not on the route');
-      if (conceptId === position.concept_id) return { position, replayed: true };
+      // Practice.enter checks the route and a retried move; next section and skip chapter (`moving`) go straight on.
+      if (!moving) {
+        if (!plan.route.includes(conceptId)) throw new OperationError('unknown_concept', 'That section is not on the route');
+        if (conceptId === position.concept_id) return { position, replayed: true };
+      }
       this.dropPrepared();
       for (const turn of r.briefTurns()) if (turn.channel === 'mainline' && turn.status === 'running') this.stopWorker(turn.id, ops.streamPause(r, turn.id));
       const ctx = ops.context(r, plan, conceptId);
@@ -299,8 +312,10 @@ export class Teacher {
     const r = this.course.records;
     const plan = this.course.plan();
     if ((request.channel ?? 'mainline') === 'mainline') this.ensureSingleMainline(request.id as string, 'Pause the current lesson before starting another');
-    // before_start: a mainline request drops prepared steps first.
+    // before_start, in the host's feature order: a mainline request drops prepared steps first (navigation); a
+    // learner's request pauses background work and reconciles preparation (key points, preparation).
     if ((request.channel ?? 'mainline') === 'mainline') this.dropPrepared();
+    this.beforeStart?.(request);
     const result = ops.streamStart(r, plan, request);
     if (result.created) {
       const used = preparationUsed(r, result.turn);
@@ -310,6 +325,47 @@ export class Teacher {
       }
     }
     return { result, launch: result.created ? result.turn : null };
+  }
+
+  /** host.pause_turn inside the caller's write: the turn is paused there and its worker told to stop. A paused lesson
+   * drops its prepared steps. */
+  pauseWithin(id: string): Doc {
+    const turn = ops.streamPause(this.course.records, id);
+    this.stopWorker(id, turn);
+    if (turn.channel === 'mainline') this.dropPrepared();
+    return turn;
+  }
+
+  /** host.resume_turn: regenerate an incomplete turn as a new attempt. */
+  resume(id: string, requestId: string): Doc {
+    if (this.closing) throw new OperationError('host_closing', 'Learning server is closing');
+    const created = this.course.write((r, plan) => {
+      const previous = r.turnWithSnapshots(id);
+      if (!previous) throw new OperationError('unknown_turn', id);
+      if (previous.channel === ops.PREPARED_STEP) throw new OperationError('invalid_transition', 'A prepared step that stopped is discarded, not regenerated');
+      if (previous.channel === 'mainline' && previous.chapter_id)
+        throw new OperationError('recap_retired', 'Chapter recaps are kept to read; the chapter page shows its key points instead');
+      if (previous.channel === 'mainline') {
+        // A section's lesson is taught at the position, like Continue.
+        const position = r.setting<Doc>('position') ?? {};
+        if (previous.concept_id !== position.concept_id) throw new OperationError('stale_position', 'This lesson belongs to another section; refresh the page');
+        if (stepOf(r, id)[0]?.replaced_by) throw new OperationError('lesson_replaced', 'A new lesson replaced this one; refresh the page');
+        this.ensureSingleMainline(id, 'Pause the current lesson before resuming another');
+      }
+      if (this.workers.has(`${id}\n${previous.attempt}`)) throw new OperationError('stopping', 'The model is still stopping; try again in a moment');
+      if (previous.channel === 'mainline') this.dropPrepared();
+      this.beforeStart?.(previous);
+      void plan;
+      return streamResume(r, { id, request_id: requestId });
+    });
+    if (created.created) this.launch(created.turn);
+    return created;
+  }
+
+  /** host._wake_background: background loops look for their next piece of work. */
+  wakeBackground(): void {
+    this.onIdle?.();
+    for (const listener of this.idleListeners) listener();
   }
 
   private stopWorker(id: string, turn: Doc) {
@@ -362,9 +418,10 @@ export class Teacher {
       try {
         const full = this.course.read((r) => r.turnWithSnapshots(id))!;
         const handler = this.channels.get(turn.channel as string);
-        const prompt = handler ? handler.prompt(full) : this.course.read((r) => buildPrompt(r, full));
-        const images = await this.images(full);
-        const runner = this.models.runner({ small: ops.SMALL_MODEL.includes(turn.channel as string), channel: turn.channel as string });
+        const prompt = handler ? handler.prompt(full) : this.course.read((r) => buildPrompt(r, full, this.course.folder));
+        const images = [...(await this.images(full)), ...(this.extraImages?.(full) ?? [])];
+        const fast = this.fast?.(full) ?? false;
+        const runner = this.models.runner({ small: ops.SMALL_MODEL.includes(turn.channel as string) || fast, fast, channel: turn.channel as string });
         await runner.run(prompt, { cwd: this.course.folder, emit, signal: controller.signal, ...(images.length ? { images } : {}) });
         if (!controller.signal.aborted) fail('Model ended without a completed reply');
       } catch (error) {
@@ -376,7 +433,7 @@ export class Teacher {
       } finally {
         this.workers.delete(key);
         this.persist(key);
-        this.onIdle?.();
+        this.wakeBackground();
       }
     })();
   }
@@ -421,46 +478,55 @@ export class Teacher {
     }
   }
 
-  /** Every completion hook a lesson turn has (Host.completed with the ported features). */
+  /** Host.completed: every feature's hook for a turn stored as completed, in the host's feature order. Navigation's is
+   * here (a step's plan and check, the next step written ahead, pending explanations given); the rest are lane A's
+   * features (core/teach/learning.ts), run through `afterComplete`. A hook that fails is logged and the others run. */
   private completed(id: string): void {
-    const handled = this.course.records.turn(id);
-    const handler = handled && this.channels.get(handled.channel as string);
+    const turn = this.course.read((r) => r.turnWithSnapshots(id));
+    if (!turn || turn.status !== 'completed') return;
+    const handler = this.channels.get(turn.channel as string);
     if (handler) {
-      handler.completed?.(handled);
-      return;
+      try {
+        handler.completed?.(turn);
+      } catch (error) {
+        console.error(`Could not finish turn ${id}`, error);
+      }
     }
-    const turn = handled;
-    if (!turn || turn.status !== 'completed' || turn.channel !== 'mainline' || (id as string).startsWith('recap:')) return;
-    // The hooks run in the Python host's feature order. Navigation first: record the step's plan and check, then start
-    // writing the next step ahead, whose snapshot is frozen now, before the memory note below is recorded.
+    try {
+      this.navigationCompleted(turn);
+    } catch (error) {
+      console.error(`Navigation could not finish turn ${id}`, error);
+    }
+    this.afterComplete?.(turn);
+  }
+
+  /** Navigation.on_complete */
+  private navigationCompleted(turn: Doc): void {
+    const id = turn.id as string;
+    if (turn.channel !== 'mainline' || id.startsWith('recap:')) return;
     const [lesson, number] = this.course.read((r) => stepOf(r, id));
     if (lesson) {
       this.recordStep(lesson.id as string, turn);
       const after = this.course.records.lesson(lesson.id as string)!;
-      if (number! < (after.steps as Doc[]).length) this.prepare(lesson.id as string);
+      if (number! < (after.steps as Doc[]).length) {
+        this.prepare(lesson.id as string);
+        return; // pending explanations are given within the lesson, by its last step at the latest
+      }
     }
-    // CourseChanges.on_complete, then Memory.on_complete (key points are lane A's: recorded from the last step's block).
-    this.course.write((r, plan) => {
-      const change = taggedJson(COURSE_CHANGE, turn.final_text);
-      if (change && typeof change.request === 'string' && change.request.trim() && change.request.trim().length <= 300 && !r.all('course_change').has(id)) {
-        const t = ops.now();
-        for (const [cid, c] of r.all('course_change')) if ((c as Doc).status === 'suggested') r.put('course_change', cid, { ...(c as Doc), status: 'superseded', updated_at: t });
-        r.put('course_change', id, { id, concept_id: turn.concept_id, request: change.request.trim(), status: 'suggested', created_at: t, updated_at: t });
+    const due = new Set(((((turn.prompt_snapshot as Doc | undefined) ?? {}).session as Doc | undefined)?.due_explanations as Doc[] | undefined ?? []).map((i) => i.id));
+    for (const item of ops.deferredList(this.course.records)) {
+      if (!due.has(item.id) || item.status !== 'pending') continue;
+      try {
+        this.course.write((r) => resolveDeferred(r, { id: item.id, answer_interaction_id: 'stream:' + id }));
+      } catch (error) {
+        if (!(error instanceof OperationError)) throw error;
       }
-      const note = taggedJson(MEMORY_NOTE, turn.final_text);
-      if (note) {
-        try {
-          ops.memoryNote(r, plan, id, turn.concept_id as string, ['stream-user:' + id, 'stream:' + id], note);
-        } catch (error) {
-          if (!(error instanceof OperationError)) throw error;
-        }
-      }
-    });
+    }
   }
 
   /** Navigation._record_step: an invalid plan or check is dropped without losing the other. */
   private recordStep(lessonId: string, turn: Doc): void {
-    const reply = taggedJson(STEP_REPLY, turn.final_text);
+    const reply = taggedObject(STEP_REPLY, turn.final_text);
     let fields: Doc = reply ? Object.fromEntries(['title', 'remaining', 'check'].filter((k) => k in reply).map((k) => [k, reply[k]])) : {};
     for (;;) {
       try {
@@ -504,6 +570,7 @@ export class Teacher {
 
   async close(): Promise<void> {
     this.closing = true;
+    this.learning.stop();
     const workers = [...this.workers.entries()];
     for (const [key, worker] of workers) {
       const id = key.split('\n')[0];

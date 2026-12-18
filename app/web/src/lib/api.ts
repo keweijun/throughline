@@ -9,6 +9,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Called when the host refuses a browser without its key (a tab opened some other way than the launcher). */
+export const signIn = { refused: () => {} };
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
@@ -24,6 +27,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     const error = data.error;
     const message = typeof error === 'string' ? error : error?.message;
     const code = typeof error === 'string' ? data.code : error?.code;
+    if (response.status === 401 && code === 'not_signed_in') signIn.refused();
     throw new ApiError(message ?? `Request failed (${response.status})`, code, response.status);
   }
   return data as T;

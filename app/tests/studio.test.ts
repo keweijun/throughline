@@ -168,7 +168,7 @@ describe('Studio', () => {
     expect(request.params.questions[0].question).toBe('What for?');
     await h.post(`/api/studio/requests/${request.id}`, { answers: { goal: ['Exam'] } });
     const history = await h.history(thread, (x) => replies(x).some((r: string) => r.startsWith('answer:')));
-    expect(replies(history)).toContain('answer: {"goal":{"answers":["Exam"]}}');
+    expect(replies(history)).toContain('answer: {"goal": {"answers": ["Exam"]}}');
   }, 20000);
 
   test('a message while Codex works steers the running turn, and Stop interrupts', async () => {

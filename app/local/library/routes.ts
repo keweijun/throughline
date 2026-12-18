@@ -17,6 +17,7 @@ import { basename, join, resolve } from 'node:path';
 import type { Hono } from 'hono';
 import type { CourseEntry, Courses, Identity } from '../../core/server/seams';
 import type { CourseServer } from '../../core/server/server';
+import type { Studio } from '../../core/studio/studio';
 import { OperationError } from '../../core/course/records';
 import { convert, needsConversion } from '../../core/convert/convert';
 import { execute } from '../../core/ops/registry';
@@ -32,6 +33,7 @@ export type Conversion = { phase: 'converting' | 'failed'; step: string; error?:
  * converts; `find` (which every course request goes through) converts an old-format course first. */
 export class LibraryCourses implements Courses {
   readonly root: string | null;
+  readonly initial: string | null;
   private extra: string[];
   /** Conversions running or failed, by folder. */
   readonly conversions = new Map<string, Conversion>();
@@ -41,6 +43,7 @@ export class LibraryCourses implements Courses {
   constructor(folders: string[] = [], root?: string | null) {
     this.root = root ? resolve(root) : null;
     this.extra = folders.map((f) => resolve(f));
+    this.initial = this.extra[0] ?? null;
   }
 
   folders(): string[] {
@@ -104,7 +107,12 @@ export class LibraryCourses implements Courses {
 }
 
 /** Mounts the library routes. `server` lets go of a course before it moves to the trash. */
-export function libraryRoutes(app: Hono<any>, courses: LibraryCourses, server: CourseServer, options: { open?: (path: string) => unknown } = {}) {
+export function libraryRoutes(
+  app: Hono<any>,
+  courses: LibraryCourses,
+  server: CourseServer,
+  options: { open?: (path: string) => unknown; studio?: Studio | null } = {},
+) {
   const open = options.open ?? openPath;
   const root = () => {
     if (!courses.root) throw new OperationError('no_library', 'This host was started for a single course');
@@ -115,7 +123,7 @@ export function libraryRoutes(app: Hono<any>, courses: LibraryCourses, server: C
     if (!isCourse(path)) throw new OperationError('unknown_course', `No course named ${name} in ${root()}`);
     return path;
   };
-  let active: string | null = null;
+  let active: string | null = courses.initial;
 
   app.get('/api/library', async (c) => {
     const listed: Summary[] = courses.root ? await listCourses(courses.root) : [];
@@ -124,6 +132,10 @@ export function libraryRoutes(app: Hono<any>, courses: LibraryCourses, server: C
       course.key = courseKey(course.path);
       const conversion = courses.conversions.get(course.path);
       if (conversion) course.convert = conversion;
+      if (options.studio) {
+        const activity = options.studio.activity(course.path);
+        course.studio = activity.waiting.length ? 'waiting' : activity.running.length ? 'working' : null;
+      }
     }
     return c.json({
       root: courses.root,
@@ -163,15 +175,21 @@ export function libraryRoutes(app: Hono<any>, courses: LibraryCourses, server: C
     const name = c.req.param('name');
     const path = named(name);
     const key = courseKey(path);
+    // Studio working in the course (a turn, or a question waiting for the learner): refused, as Courses.delete did.
+    const studio = options.studio?.activity(path);
+    if (studio && (studio.running.length || studio.waiting.length))
+      throw new OperationError('course_busy', 'Studio is working in this course. Wait for it to finish, or stop it, then delete the course.');
     if (server.writing(key)) throw new OperationError('course_busy', 'Something is being written in this course. Wait for it to finish, then delete the course.');
     await server.release(key);
     if (active === path) active = null;
     const entry = await trash(root(), name);
+    options.studio?.move(path, entry.path); // the course's chats go with it to the trash
     return c.json({ id: entry.id, name: entry.name, title: entry.title, deleted: entry.deleted });
   });
 
   app.post('/api/library/trash/:entry/restore', (c) => {
     const restored = restore(root(), c.req.param('entry'));
+    options.studio?.move(restored.trash_path, restored.path);
     return c.json({ name: restored.name, title: restored.title });
   });
 

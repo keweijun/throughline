@@ -101,6 +101,17 @@ export class Live {
     clearTimeout(this.#retry);
   }
 
+  /** Drops the open course completely (used when the open course is deleted from the library). */
+  reset() {
+    this.close();
+    this.key = null;
+    this.seq = 0;
+    this.loaded = false;
+    this.connection = 'connecting';
+    this.error = null;
+    for (const rows of this.#tables.values()) rows.clear();
+  }
+
   /** Resolves once the copy holds the change at `seq` (an action's answer names it). */
   waitFor(seq: number, timeout = 15000): Promise<void> {
     if (this.seq >= seq) return Promise.resolve();

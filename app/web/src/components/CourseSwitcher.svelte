@@ -4,8 +4,8 @@
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
   import { courseColour } from '../lib/courseColour';
+  import { courseList } from '../lib/courseList';
   import { course as app } from '../lib/course.svelte';
-  import { live } from '../lib/live.svelte';
   import { host } from '../lib/host.svelte';
 
   let open = $state(false);
@@ -13,10 +13,9 @@
   let root: HTMLElement;
   let button: HTMLButtonElement;
   let search = $state<HTMLInputElement>();
-  // Today's course picker over the session's courses; All courses comes with the library lane.
   const title = $derived(app.title);
-  const matches = $derived(app.courses.filter((c) => c.title.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase())));
-  const openCourse = (key: string) => (host.openCourse ? host.openCourse(key) : (location.search = `?course=${encodeURIComponent(key)}`));
+  const matches = $derived(courseList(app.library, filter));
+  const choose = (name: string, key?: string) => (host.openCourse && key ? host.openCourse(key) : void app.openCourse(name));
 
   $effect(() => {
     if (!open) return;
@@ -50,7 +49,7 @@
       close();
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      const items = [...root.querySelectorAll<HTMLElement>('input, .choice')];
+      const items = [...root.querySelectorAll<HTMLElement>('input, .choice, .all')];
       const at = items.indexOf(event.target as HTMLElement);
       items[(at + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
     } else if (event.key === 'Enter' && event.target === search) {
@@ -69,22 +68,23 @@
     <nav id="course-picker" aria-label={t('Switch course')}>
       <input type="search" bind:this={search} bind:value={filter} placeholder={t('Find a course')} aria-label={t('Find a course')} />
       <div class="course-list">
-        {#each matches as c (c.key)}
-          {@const current = c.key === live.key}
-          <button class="choice" style:--course-ink={courseColour(c.title)} aria-label={c.title}
-            aria-current={current ? 'page' : undefined} onclick={() => { close(); if (!current) openCourse(c.key); }}>
-            <span>{c.title}</span>
+        {#each matches as c (c.path)}
+          {@const current = c.path === app.library?.active}
+          <button class="choice" style:--course-ink={courseColour(c.title ?? c.name)} aria-label={c.title ?? c.name}
+            aria-current={current ? 'page' : undefined} onclick={() => { close(); if (!current) choose(c.name, c.key); }}>
+            <span>{c.title ?? c.name}{#if c.current}<small>{c.current}</small>{/if}</span>
             {#if current}<Icon icon={Check} size={16} />{/if}
           </button>
         {:else}<p>{t('No matching courses')}</p>{/each}
       </div>
+      <button class="all" onclick={() => { close(); app.showLibrary(); }}>{t('All courses')}</button>
     </nav>
   {/if}
 </div>
 
 <style>
   .picker { position: relative; min-width: 0; }
-  .switch, .choice {
+  .switch, .choice, .all {
     border: 0;
     background: transparent;
     display: flex;
@@ -100,7 +100,7 @@
   }
   .switch { max-width: 100%; letter-spacing: -.02em; }
   .switch span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .switch :global(svg), p { color: var(--pencil); }
+  .switch :global(svg), small, p { color: var(--pencil); }
   .picker :global(svg) { flex: none; }
   .switch::before, .choice::before {
     content: '';
@@ -126,7 +126,9 @@
   .course-list { display: grid; gap: .125rem; margin: .5rem 0; max-height: 50vh; overflow: auto; }
   .choice { width: 100%; outline-offset: -2px; min-height: var(--tool-size); }
   .choice span { flex: 1; overflow-wrap: anywhere; }
+  small { display: block; font-size: var(--step--1); font-weight: 450; }
   p { margin: .625rem; }
-  .switch:hover, [aria-expanded=true], .choice:hover, [aria-current] { background: var(--accent-wash); color: var(--accent); }
+  .all { width: 100%; color: var(--accent); }
+  .switch:hover, [aria-expanded=true], .choice:hover, [aria-current], .all:hover { background: var(--accent-wash); color: var(--accent); }
   @container course-bar (max-width: 30rem) { .switch { padding-inline: .25rem; gap: .2rem; } }
 </style>

@@ -22,9 +22,13 @@ const STAGE = join(REPO, '.browser-tests');
 const HOSTS = join(APP, 'tests/browser/hosts');
 
 const argv = process.argv.slice(2);
-const split = argv.indexOf('--');
+// Everything after `--` is Playwright's. Bun drops a leading `--` (`browser-tests.ts -- --grep x` arrives as
+// `--grep x`), so the first flag that is not one of ours also starts Playwright's part.
+const OURS = new Set(['--list', '--all']);
+let split = argv.indexOf('--');
+if (split < 0) split = argv.findIndex((a) => a.startsWith('-') && !OURS.has(a));
 const ours = split < 0 ? argv : argv.slice(0, split);
-const passed = split < 0 ? [] : argv.slice(split + 1);
+const passed = split < 0 ? [] : argv.slice(argv[split] === '--' ? split + 1 : split);
 
 /** The fixture hosts a spec starts: every course('<module>') it calls. */
 function hostsOf(spec: string): string[] {

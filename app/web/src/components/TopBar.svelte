@@ -1,6 +1,6 @@
 <script lang="ts">
   import CourseSwitcher from './CourseSwitcher.svelte';
-  import { BookOpen, Menu, Sparkles } from 'lucide';
+  import { ArrowUp, BookOpen, Menu, Sparkles } from 'lucide';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
@@ -9,9 +9,7 @@
   import { showStudio, studioShown } from '../lib/places.svelte';
   import { host } from '../lib/host.svelte';
 
-  // Today's top bar: the course switcher, the course's places (Studio and Learn; Review comes with its lane), the
-  // connection notice and what Codex is doing in Studio.
-  const studying = $derived(live.loaded);
+  const studying = $derived(live.loaded && !app.libraryOpen);
   // Whether Codex is already busy in this course's Studio, say in a chat left running before a reload; asking does not
   // start Codex. Events keep it current from then on.
   let activityAsked = false;
@@ -69,7 +67,7 @@
 
   <div class="actions">
     {#if host.slots.barEnd}<host.slots.barEnd />{/if}
-    {#if live.connection !== 'live'}
+    {#if live.key && live.connection !== 'live' && !(app.updating && !app.updating.failed)}
       <span class="chip chip-caution" role="status">
         {live.connection === 'connecting' ? t("Connecting…") : t("Reconnecting · your work is saved")}
       </span>
@@ -85,6 +83,34 @@
       >
         <span class="live-dot" aria-hidden="true"></span>
         <span class="notice-label">{studio.waiting.length ? t("Studio needs you") : t("Studio working…")}</span>
+      </button>
+    {/if}
+    {#if app.updating && !app.updating.failed}
+      <!-- The host is expected to go away while Codex installs; this replaces the reconnecting notice. -->
+      <button
+        class="btn btn-small update"
+        aria-label={t("Updating · {percent}%", { percent: Math.round(app.updating.progress) })}
+        onclick={() => {
+          app.settingsPane = 'about';
+          app.settingsOpen = true;
+        }}
+        title={t("Codex is installing version {version}. Throughline comes back by itself.", { version: app.updating.to })}
+      >
+        <span class="live-dot" aria-hidden="true"></span>
+        <span class="update-label">{t("Updating · {percent}%", { percent: Math.round(app.updating.progress) })}</span>
+      </button>
+    {:else if app.update?.available && studying}
+      <button
+        class="btn btn-small update"
+        onclick={() => {
+          app.settingsPane = 'about';
+          app.settingsOpen = true;
+        }}
+        title={t("Version {latest} is available. Open About to update.", { latest: app.update.latest })}
+        aria-label={t("Update available")}
+      >
+        <Icon icon={ArrowUp} size={16} />
+        <span class="wide-only update-label">{t("Update available")}</span>
       </button>
     {/if}
   </div>
@@ -200,14 +226,29 @@
       font-size: var(--step--2);
     }
 
-    .topbar.studying .studio-status {
+    .topbar.studying :is(.update, .studio-status) {
       width: var(--control-small);
       padding: 0;
     }
 
+    .topbar.studying .update-label,
     .topbar.studying .notice-label {
       display: none;
     }
+  }
+
+  .update {
+    animation: enter-fade var(--settle) var(--ease-out);
+    gap: 0.3rem;
+    border-color: transparent;
+    background: var(--accent-wash);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .update:hover {
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
   .studio-status {

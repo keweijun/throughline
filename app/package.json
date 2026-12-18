@@ -7,6 +7,7 @@
     "check": "tsc --noEmit -p tsconfig.json && svelte-check --tsconfig ./web/tsconfig.json --threshold error",
     "test": "bun test",
     "build:web": "vite build --config web/vite.config.ts",
+    "build": "bun scripts/build.ts",
     "serve": "bun local/main.ts serve",
     "start": "bun run build:web && bun local/main.ts serve",
     "convert": "bun local/main.ts convert"

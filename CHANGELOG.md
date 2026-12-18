@@ -2,6 +2,18 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.0.0
+
+- **Faster everywhere, especially on large courses.** Opening a course, moving between sections, starting a lesson, answering checks and switching views now respond right away, even in courses with hundreds of lessons. Courses convert to a faster format the first time you open them, with a full backup of the earlier file kept in `backups/` first; listing your library no longer converts courses ahead of time.
+- **One-file install, with no Python or `uv`.** Throughline now installs as a single program on macOS, Linux and Windows (~50–62 MB download), with no Python, `uv` or Node.js required. Running the install script over an earlier 0.x install replaces it and keeps all your courses and settings.
+- **Updates without Codex.** **Settings → About → Update** now downloads, verifies and installs the new release itself in a few seconds and restarts on the same page, even when Codex is busy or signed out.
+- **Keep several courses open at once.** Different courses can stay open in separate browser tabs without one tab switching the course under another.
+- **Cleaner layout and more room to read.** The course title at the top left switches between courses, while Help and Settings sit at the bottom of the right rail (with a dot or badge on the Settings gear when an update is ready or needs attention), leaving more space for lessons, Studio and Review.
+- **Fewer lost teacher replies with formulas.** Lesson steps, checks, exercises and memory notes that contain LaTeX formulas are no longer dropped when the teacher leaves a backslash unescaped.
+- **Built-in PDF reading on every platform.** PDF viewing and page rendering are built into the app everywhere without extra packages.
+- **What is gone.** Starting new review sets, chapter recaps and chapter quizzes has been removed — Review now uses **Go over it** and **Test me**, while any review sets, recaps and quizzes already in your courses stay readable. The old `throughline-web` command has been removed (use `throughline` or `throughline open`).
+- **Upgrading from 0.x.** Existing courses stay untouched until you open them, when they convert automatically with a backup kept in `backups/`. Older 0.x versions cannot open a course once it has converted.
+
 ## 0.76.1
 
 - **Large courses respond quickly again.** In a course with hundreds of lessons, buttons such as Continue, Start lesson and the bookmark used to pause for a second or two before anything happened, and the page could stall while a lesson was written. The app now rebuilds only what changed and looks things up without scanning the whole course, so these respond right away.

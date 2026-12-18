@@ -12,16 +12,17 @@
 // Status persists across the restart in `<stateDir>/update.json` and `<stateDir>/update-result.json`, as before.
 
 import { createHash } from 'node:crypto';
-import { appendFileSync, chmodSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Hono } from 'hono';
 import { OperationError } from '../core/course/records';
 import { stateDir } from './host';
 import { VERSION } from './version';
+import { spawnDetachedWindows } from './win-spawn';
 
 /** Default URL announcing the latest release's version (the `stable` branch, moved forward on each release). */
-export const LATEST_URL = 'https://raw.githubusercontent.com/keweijun/throughline/stable/package.json';
+export const LATEST_URL = 'https://raw.githubusercontent.com/keweijun/throughline/stable/app/package.json';
 /** Default base URL serving `throughline-<os>-<arch>[.exe]` and `SHA256SUMS`. */
 export const DEFAULT_DOWNLOAD_URL = 'https://github.com/keweijun/throughline/releases/latest/download';
 
@@ -293,6 +294,10 @@ export interface InstallOptions {
 
 function defaultSpawnRestart(exe: string, args: string[], logFile: string): void {
   mkdirSync(dirname(logFile), { recursive: true });
+  if (process.platform === 'win32') {
+    spawnDetachedWindows([exe, ...args]).close();
+    return;
+  }
   const fd = openSync(logFile, 'a');
   const child = Bun.spawn([exe, ...args], {
     stdin: 'ignore',
@@ -301,6 +306,7 @@ function defaultSpawnRestart(exe: string, args: string[], logFile: string): void
     windowsHide: true,
     detached: true,
   });
+  closeSync(fd);
   child.unref();
 }
 

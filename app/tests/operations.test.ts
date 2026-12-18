@@ -128,17 +128,17 @@ describe('the operation entry point', () => {
 
 describe('the registered operations', () => {
   test('every stable and frozen operation is registered or waits for its lane', () => {
-    // tests/test_stable_operations.py: the 45 operations the skill names and the 5 frozen chat-teaching ones.
+    // tests/test_stable_operations.py: the 47 operations the skill names and the 5 frozen chat-teaching ones.
     const source = readFileSync(join(REPO, 'tests/test_stable_operations.py'), 'utf8');
     const set = (name: string) => [...new RegExp(`${name} = \\{([^}]*)\\}`).exec(source)![1].matchAll(/'([a-z_.]+)'/g)].map((m) => m[1]);
     const promised = [...set('STABLE'), ...set('FROZEN')];
-    expect(promised.length).toBe(50);
+    expect(promised.length).toBe(52);
     const have = new Set(registered());
     // Until lanes A and B land their modules, this lists what is still missing; it only checks the list is current.
     const missing = promised.filter((op) => !have.has(op)).sort();
     for (const op of ['course.init', 'course.status', 'course.rename', 'course.profile.save', 'position.save', 'mainline.enter', 'session.resume', 'interaction.record'])
       expect(have.has(op)).toBe(true);
-    expect(missing.length).toBeLessThan(50);
+    expect(missing.length).toBeLessThan(52);
   });
 
   test('stand-ins are only for operations no lane has ported, and a real registration replaces one', () => {

@@ -240,6 +240,16 @@
 </article>
 
 <style>
+  /* A plain arrow, as the panel's close button is plain: it says whether the question is open, with no wash. */
+  .toggle.toggle {
+    background: transparent;
+    color: var(--pencil);
+  }
+
+  .toggle.toggle:hover {
+    color: var(--ink);
+  }
+
   .head {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);

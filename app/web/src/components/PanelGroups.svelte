@@ -50,6 +50,6 @@
 
   .items {
     display: grid;
-    gap: 0.75rem;
+    gap: var(--panel-item-gap, 0.75rem);
   }
 </style>

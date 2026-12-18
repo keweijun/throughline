@@ -242,13 +242,20 @@ export async function chooseLanguage(page: Page, language: 'en' | 'zh-CN') {
   await page.getByRole('button', { name: /^(Close|关闭)$/ }).click();
 }
 
-/** Navigates to All courses from a course (opening #course-picker if closed), an open picker, or the library. */
+/**
+ * Navigates to All courses from a course (opening #course-picker if closed), an open picker, New course, or the list
+ * itself (which has no All courses button: the page names itself).
+ */
 export async function openAllCourses(page: Page) {
   const allCourses = page.locator('#open-courses');
   const switcher = page.locator('#switch-course');
-  await expect(allCourses.or(switcher).first()).toBeVisible();
-  if (!(await allCourses.isVisible())) await switcher.click();
-  await allCourses.click();
+  const list = page.getByRole('heading', { level: 1, name: /^(All courses|全部课程)$/ });
+  await expect(allCourses.or(switcher).or(list).first()).toBeVisible();
+  if (await allCourses.isVisible()) return allCourses.click();
+  if (await switcher.isVisible()) {
+    await switcher.click();
+    return allCourses.click();
+  }
 }
 
 /**

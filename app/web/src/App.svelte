@@ -14,6 +14,7 @@
   import ContextMenu from './components/ContextMenu.svelte';
   import SettingsDialog from './components/SettingsDialog.svelte';
   import Help from './components/Help.svelte';
+  import Search from './components/Search.svelte';
   import Library from './components/Library.svelte';
   import Welcome from './components/Welcome.svelte';
   import { drafts } from './lib/drafts.svelte';
@@ -29,6 +30,7 @@
   import { reader, type PanelTab } from './lib/reader.svelte';
   import { panelCoversLesson } from './lib/media';
   import { readScreen, saveScreen, scrollToSpot, spotOf, type ScrollSpot, type Screen } from './lib/screen';
+  import { drawEverything } from './lib/inview';
 
   import { host } from './lib/host.svelte';
 
@@ -39,9 +41,10 @@
   // A course action in the library asks this course's Studio: fill it in once the course has loaded.
   async function handOver() {
     if (!live.loaded || !host.offer.library) return;
-    if (!app.library) await app.loadLibrary(true);
+    if (!app.library || !app.libraryCourse) await app.loadLibrary(true);
     const handed = app.takeStudioHandoff();
     if (!handed) return;
+    studio.setScope('course');
     if (handed.thread) return showStudio({ thread: handed.thread, focus: true });
     drafts.set('studio:new', studio.handoff(handed.prompt));
     showStudio({ focus: true });
@@ -230,6 +233,7 @@
     cancelSettle?.();
     settling = true;
     spot = target;
+    drawEverything(true);
     const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
     const apply = () => (untrack(() => place) === target.view ? scrollToSpot(node, target) : stop());
     const observer = new ResizeObserver(apply);
@@ -238,6 +242,7 @@
       if (!settling) return;
       settling = false;
       cancelSettle = null;
+      drawEverything(false);
       observer.disconnect();
       clearTimeout(timer);
       for (const input of inputs) removeEventListener(input, stop, true);
@@ -312,7 +317,28 @@
     }
   }
 
+  // Search opens with Shift pressed twice on its own, as in JetBrains IDEs, or with Ctrl+K (⌘K on a Mac).
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  let shiftAlone = false;
+  let shiftAt = 0;
+  const searchable = () => live.loaded && !app.libraryOpen && !app.searchOpen;
+
+  function onKeyUp(event: KeyboardEvent) {
+    if (event.key !== 'Shift' || !shiftAlone) return;
+    shiftAlone = false;
+    if (event.timeStamp - shiftAt < 400 && searchable()) {
+      shiftAt = 0;
+      app.searchOpen = true;
+    } else shiftAt = event.timeStamp;
+  }
+
   function onKey(event: KeyboardEvent) {
+    shiftAlone = event.key === 'Shift' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (event.key.toLowerCase() === 'k' && (mac ? event.metaKey : event.ctrlKey) && !event.altKey && !event.shiftKey && searchable()) {
+      event.preventDefault();
+      app.searchOpen = true;
+      return;
+    }
     if (event.key === 'Escape') {
       if (app.routeOpen) app.routeOpen = false;
       else if (expanded && sidebar && (event.target as HTMLElement).closest('#app-sidebar')) sidebar?.close();
@@ -338,7 +364,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} onkeyup={onKeyUp} onpointerdown={() => (shiftAlone = false)} />
 
 <div class="shell">
 {#if withSidebar}<AppSidebar bind:this={sidebar} bind:expanded />{/if}
@@ -401,6 +427,7 @@
 <CitationPeek />
 <Help />
 {#if host.offer.library}<Welcome />{/if}
+<Search />
 <ErrorToast />
 <ContextMenu />
 

@@ -110,6 +110,7 @@
     if (app.askCourseStudio(name, prompt)) {
       const handed = app.takeStudioHandoff();
       if (handed) {
+        studio.setScope('course');
         drafts.set('studio:new', studio.handoff(handed.prompt));
         showStudio({ focus: true });
       }

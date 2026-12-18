@@ -1066,6 +1066,22 @@ const messages = {
   "Warm-up": "热身",
   "You asked these earlier and got a short answer. The full explanation is part of this section's lesson.": "这些是你之前提出、当时只得到简短回答的问题，完整解释会在本节讲解中给出。",
   "Open exercises": "未完成的练习",
+  "Chapter recap": "本章回顾",
+  "Exercises": "练习",
+  "Lessons": "讲解",
+  "More source pages match. Add a word to narrow the search.": "还有更多来源页面匹配。再加一个词可缩小范围。",
+  "Nothing in this course matches “{query}”.": "本课程中没有与“{query}”匹配的内容。",
+  "Nothing in {category} matches “{query}”.": "{category}中没有与“{query}”匹配的内容。",
+  "Search in": "搜索范围",
+  "Search results": "搜索结果",
+  "Search this course (Shift Shift)": "搜索本课程（连按两次 Shift）",
+  "Searching sources…": "正在搜索来源…",
+  "Section and chapter titles, lessons, your questions and their answers, exercises with your answers, notes and sources.": "章和小节的标题、讲解、你的提问及回答、练习及你的作答、笔记和来源。",
+  "Show {count} more": "再显示 {count} 条",
+  "to close": "关闭",
+  "to move": "选择",
+  "to open": "打开",
+  "to switch category": "切换类别",
 } as const;
 export type MessageKey
  = keyof typeof messages;

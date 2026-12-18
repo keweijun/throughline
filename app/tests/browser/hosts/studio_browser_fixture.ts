@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { CodexAgent } from '../../../core/studio/codex-agent';
 import { TIMEOUTS } from '../../../core/studio/studio';
+import { Launcher } from '../../../local/launcher';
 import { localStudio } from '../../../local/seams';
 import { execute, fakeModel, reply, scratch, serve } from '../host';
 
@@ -30,14 +31,14 @@ for (const name of ['xdg-open', 'open']) {
   chmodSync(join(bin, name), 0o755);
 }
 process.env.PATH = `${bin}:${process.env.PATH}`;
-// (Python also passed a launcher outside this computer so its once-only dialog never shows; the new app has no such dialog.)
-
 /** Lessons suggest a change to the course, which opens in Studio (ADR 0016). */
 serve({
   // serve(course, library_root=library): the course is open first.
   folders: [course],
   library,
   settings: join(root, 'config', 'settings.json'),
+  // Not this computer's launcher, so its once-only dialog never covers the library in these tests.
+  launcher: new Launcher({ path: join(root, 'no-launcher', 'throughline.desktop'), kind: 'linux' }),
   studio: localStudio(library, new CodexAgent(process.env.STUDIO_REAL ? undefined : fake), join(root, 'config', 'studio.json')),
   models: fakeModel((prompt, turn) => {
     let text = 'A wave.';

@@ -66,7 +66,7 @@
         id="open-course"
         class="place" aria-label={t("Studio")}
         aria-current={place === 'studio' ? 'page' : undefined}
-        title={t("Codex working on this course: changes, files, sheets and mock exams (d)")}
+        title={t("Codex working on this course: changes, files, sheets and mock exams")}
         onclick={() => showStudio()}
       >
         <span class="narrow-only"><Icon icon={Sparkles} size={16} /></span><span class="wide-only">{t("Studio")}</span>{#if suggested}<span class="dot" aria-label={t("A preference to confirm")}></span>{/if}

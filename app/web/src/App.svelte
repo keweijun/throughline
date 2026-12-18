@@ -77,6 +77,7 @@
         reader.sourceList = !!panel.list;
         if (panel.source) void reader.openSource(panel.source, { restoring: true });
       }
+      learning.openQuestion = saved.question ?? null;
       restoredScroll = saved.scroll ?? null;
     }
     screenRestored = true;
@@ -187,6 +188,8 @@
           ? { source_id: source.source_id, revision: source.revision, unit_id: reader.sourcePage ? `page-${reader.sourcePage}` : source.unit_id }
           : null,
       },
+      // Only a thread on screen: one that opened by itself in a closed panel, while it was answered, is not kept.
+      question: reader.panelShown && reader.panelTab === 'questions' ? learning.openQuestion : null,
     };
   });
   let spot: ScrollSpot | null = null;
@@ -320,11 +323,16 @@
     if (scrollStageByKey(event)) return;
     const target = event.target as HTMLElement;
     if (app.libraryOpen || event.metaKey || event.ctrlKey || event.altKey || target.closest('input, textarea, select, [contenteditable], dialog')) return;
-    if (event.key === '[') step(-1);
+    if (event.key === '/') {
+      event.preventDefault();
+      reader.openPanel('questions');
+      requestAnimationFrame(() => document.getElementById('question-input')?.focus());
+    } else if (event.key === '[') step(-1);
     else if (event.key === ']') step(1);
     else if (event.key === 'r') app.toggleRoute();
     else if (event.key === 'c') (document.getElementById('continue-step') as HTMLButtonElement | null)?.click();
     else if (event.key === 's') reader.panelShown && reader.panelTab === 'source' ? (reader.panelOpen = false) : reader.openPanel('source');
+    else if (event.key === 'n') reader.panelShown && reader.panelTab === 'notes' ? (reader.panelOpen = false) : reader.openPanel('notes');
     else if (event.key === 'd' && host.offer.studio !== false) studioShown() ? (app.courseOpen = false) : showStudio({ focus: true });
     else if (event.key === '?') app.helpOpen = true;
   }

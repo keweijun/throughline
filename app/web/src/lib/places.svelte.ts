@@ -123,4 +123,6 @@ studio.onNotice = async (kind, thread) => {
 /** Lets the reader's "Check this location in Studio" open a new chat with the request and where it came from. */
 export function connectReader() {
   reader.studio = (request, origin) => void askStudio(origin, request);
+  reader.inStudio = () => app.courseOpen;
+  reader.leaveStudio = () => (app.courseOpen = false);
 }

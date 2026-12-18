@@ -4,6 +4,7 @@
   import { t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
   import { exerciseSolved, learning } from '../lib/learning.svelte';
+  import { open as isOpen } from '../lib/format';
   import { live } from '../lib/live.svelte';
   import { contextMenu } from '../lib/menu.svelte';
   import { sectionMenu } from '../lib/menus';
@@ -11,6 +12,8 @@
   import CodexLink from './CodexLink.svelte';
   import ChapterBuild from './ChapterBuild.svelte';
   import ChapterSheet from './ChapterSheet.svelte';
+  import ChapterDrill from './ChapterDrill.svelte';
+  import Exercise from './Exercise.svelte';
 
   // Today's chapter page over the live copy. Not here yet, since their lane has not ported them: exercise counts and
   // open exercises (lane A's Exercise), and the key points sheet and drill (lane A).
@@ -55,6 +58,9 @@
       };
     }),
   );
+
+  // Unfinished exercises stay with their chapter rather than following the learner into the next one.
+  const openTasks = $derived(ids.flatMap((id) => learning.sectionTasks(id).filter(isOpen)));
 
   // What the course plan links to this chapter: coverage and section links are bodies, fetched per chapter.
   type Coverage = { linked: number; verified: number; deferred: number; review: number };
@@ -142,6 +148,15 @@
         </ol>
       </section>
 
+      {#if openTasks.length}
+        <section class="open-tasks" aria-labelledby="open-tasks-title">
+          <h2 id="open-tasks-title">{t("Open exercises")} <span>({openTasks.length})</span></h2>
+          {#each openTasks as task (task.id)}
+            <Exercise {task} showSection />
+          {/each}
+        </section>
+      {/if}
+
       {#if coverage}
         <section class="coverage" aria-labelledby="coverage-title">
           <h2 id="coverage-title">{t("Source coverage")}</h2>
@@ -161,6 +176,7 @@
 
       {#if app.chapterStudied(chapterId)}
         <ChapterSheet {chapter} />
+        <ChapterDrill {chapter} />
       {:else}
         <p class="note">{t("Key points and a drill on this chapter open once you have studied one of its sections.")}</p>
       {/if}
@@ -264,6 +280,20 @@
 
   .meta .saved {
     color: var(--accent);
+  }
+
+  .open-tasks {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .open-tasks h2 {
+    margin-bottom: 0;
+  }
+
+  .open-tasks h2 span {
+    color: var(--pencil);
+    font-weight: 400;
   }
 
   .coverage p {

@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { Bookmark, BookmarkCheck, ChevronDown } from 'lucide';
+  import { whenNear } from '../lib/inview';
+  let practiceNear = $state(false);
+  const near = (element: Element, onNear: () => void) => ({ destroy: whenNear(element, onNear) });
+  import { Bookmark, BookmarkCheck, ChevronDown, X } from 'lucide';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
@@ -8,11 +11,13 @@
   import LessonRequest from './LessonRequest.svelte';
   import Practice from './Practice.svelte';
   import NextSection from './NextSection.svelte';
+  import DrillSession from './DrillSession.svelte';
   import KeyPoints from './KeyPoints.svelte';
   import StudioIntro from './StudioIntro.svelte';
   import CodexLink from './CodexLink.svelte';
   import InlineConfirm from './InlineConfirm.svelte';
   import { learning } from '../lib/learning.svelte';
+  import { reader } from '../lib/reader.svelte';
   import { host } from '../lib/host.svelte';
 
   // Today's section page (web/src/components/ConceptPage.svelte), drawn at once from the live copy (title, position,
@@ -31,11 +36,16 @@
   // What a New lesson replaced stays to read, folded above the lesson that replaced it (ADR 0023).
   const earlier = $derived(lessons.filter((l) => app.replaced(l)));
   const current = $derived(lessons.filter((l) => !app.replaced(l)));
+  // The warm-up on offer for this section (its stale prerequisites), or the one already taken while it is open.
+  const warmUp = $derived(conceptId ? learning.review?.warm_ups[conceptId] : undefined);
+  // A warm-up is a short drill session (ADR 0025), shown here until the lesson starts.
+  const warmUpSession = $derived(learning.drillSessions.find((s) => s.kind === 'warm_up' && s.concept_id === conceptId));
   const position = $derived(app.position);
   // Key points (ADR 0024) end the lesson at the learner's position and open a finished section they come back to;
   // while a lesson is being taught, the points it will rewrite wait.
   const points = $derived(learning.sectionKeyPoints(conceptId));
   const teaching = $derived(!!app.openLesson(conceptId) || lessons.some((l) => l.status === 'running'));
+  const explanations = $derived(learning.explanationsFor(conceptId));
   const chapter = $derived(app.chapterOf(conceptId));
   const bookmarked = $derived(!!learning.bookmark(conceptId));
   const overview = $derived(conceptId ? app.overviews.get(conceptId) : undefined);
@@ -59,6 +69,14 @@
   $effect(() => {
     if (conceptId) void app.openSection(conceptId);
   });
+  $effect(() => {
+    if (isCurrent && !lessons.length) learning.ensureReview();
+  });
+
+  function openQuestion(id: string) {
+    learning.focusThread = id.replace(/^web:/, '');
+    reader.openPanel('questions');
+  }
 
   // A prerequisite not studied yet is named before the learner moves here, so they choose knowingly; nothing blocks it.
   const missing = $derived((concept?.prerequisites ?? []).filter((id) => !app.studied(id)).map((id) => app.section(id)?.title ?? id));
@@ -118,7 +136,7 @@
       <div class="eyebrow-row">
         {#if chapter && app.chapters.length > 1}
           <p class="eyebrow">
-            <span class="chapter-link">{chapter.title}</span>
+            <button class="chapter-link" onclick={() => app.viewChapter(chapter.id)}>{chapter.title}</button>
             · {t('Section {number} of {total}', { number: chapter.section_ids.indexOf(conceptId) + 1, total: chapter.section_ids.length })}
           </p>
         {:else}
@@ -169,6 +187,32 @@
       <div class="points top"><KeyPoints value={points} /></div>
     {/if}
 
+    {#if explanations.length}
+      <section class="saved card" aria-labelledby="saved-title">
+        <h2 id="saved-title">{t("Saved for this section")}</h2>
+        <p class="note">
+          {#if explanations.some((e) => e.status === 'pending')}
+            {t("You asked these earlier and got a short answer. The full explanation is part of this section's lesson.")}
+          {:else}
+            {t("Questions from earlier sections that this section's lesson explained in full.")}
+          {/if}
+        </p>
+        <ul>
+          {#each explanations as item (item.id)}
+            <li>
+              <span class="chip chip-{item.status === 'pending' ? 'accent' : 'good'}">
+                {item.status === 'pending' ? t("Explanation pending") : t("Explained")}
+              </span>
+              <span class="question">{item.question}</span>
+              {#if item.id.startsWith('web:')}
+                <button class="btn btn-quiet btn-small" onclick={() => openQuestion(item.id)}>{t("Open question")}</button>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+
     {#if lessons.length}
       <div class="lessons">
         {#if earlier.length}
@@ -192,6 +236,11 @@
           {:else if ahead === 1}{t("No lesson yet. It comes right after the section you're on.")}
           {:else}{t("No lesson yet.")}{/if}
         </p>
+        {#if chapter && chapter.id !== app.chapterOf(app.currentId)?.id}
+          <div class="previewing-actions">
+            <button class="btn btn-small" onclick={() => app.viewChapter(chapter.id)}>{t("Open its chapter")}</button>
+          </div>
+        {/if}
       </div>
     {/if}
 
@@ -199,11 +248,40 @@
       <div class="points end"><KeyPoints value={points} /></div>
     {/if}
 
+    <!-- While a stepped lesson has steps left, Continue under its latest step is the way on. -->
+    {#if isCurrent && !lessons.length}
+      <!-- A warm-up on prerequisites studied a while ago, offered once and never in the way of the lesson (ADR 0014). -->
+      {#if warmUpSession}
+        <aside class="warm-up card session" aria-label={t("Warm-up")}>
+          <h2 class="warm-title">{t("Warm-up")}</h2>
+          <DrillSession session={warmUpSession} />
+        </aside>
+      {:else if warmUp && host.offer.learn}
+        <!-- Title and dismissal on top, what it is and the choice to take it on one row below. -->
+        <aside class="warm-up card" aria-label={t("Warm-up")}>
+          <header class="warm-head">
+            <h2 class="warm-title">{t("Warm-up")}</h2>
+            <button class="btn btn-quiet btn-small btn-round dismiss" onclick={() => learning.dismissWarmUp(conceptId)} aria-label={t("No thanks")} title={t("No thanks")}>
+              <Icon icon={X} size={16} />
+            </button>
+          </header>
+          <div class="warm-offer">
+            <p>{t("This section builds on {sections}, which you have not practised for a while.", { sections: warmUp.map((id) => app.section(id)?.title ?? id).join(', ') })}</p>
+            <button class="btn btn-small" onclick={() => learning.startDrill({ kind: 'warm_up', concept_id: conceptId! }, true)}>{t("Warm up on what this builds on")}</button>
+          </div>
+        </aside>
+      {/if}
+    {/if}
+
     {#if isCurrent && host.offer.learn}
       <LessonRequest conceptId={conceptId} hasLesson={app.hasLesson(conceptId)} open={!!app.openLesson(conceptId)} />
     {/if}
 
-    <Practice conceptId={conceptId} {isCurrent} />
+    <!-- Exercises are drawn once they come within a screen of the view, as lessons are typeset (lib/inview): each
+         carries Markdown, formulas and an editor, which would otherwise all be built in the frame after the click. -->
+    <div class="practice-slot" use:near={() => (practiceNear = true)}>
+      {#if practiceNear}<Practice conceptId={conceptId} {isCurrent} />{/if}
+    </div>
 
     {#if isCurrent}
       <NextSection conceptId={conceptId} />
@@ -254,9 +332,18 @@
 
 
 
-  /* A link to the chapter page today; plain until chapter pages come with their lane. */
   .chapter-link {
+    text-align: left;
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--accent);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .chapter-link:hover {
+    text-decoration: underline;
   }
 
   .previewing-actions {
@@ -401,6 +488,43 @@
     margin-top: 2.5rem;
   }
 
+  .saved {
+    margin-bottom: 2rem;
+    padding: 0.85rem 1.1rem;
+    border-left: 3px solid var(--accent);
+  }
+
+  .saved h2 {
+    font-size: var(--step-0);
+    font-weight: 600;
+  }
+
+  .saved .note {
+    margin-top: 0.2rem;
+    font-size: var(--step--1);
+    color: var(--pencil);
+  }
+
+  .saved ul {
+    margin: 0.6rem 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .saved li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+    font-size: var(--step-0);
+  }
+
+  .saved .question {
+    flex: 1 1 14rem;
+  }
+
   .lessons {
     display: grid;
     gap: 2.5rem;
@@ -438,4 +562,50 @@
     font-size: var(--step-0);
   }
 
+  .warm-up {
+    display: grid;
+    gap: 0.6rem;
+    margin: 1.5rem 0 1rem;
+    padding: 1rem 1rem 1.1rem 1.35rem;
+    border-left: 3px solid var(--marker);
+    font-size: var(--step-0);
+    color: var(--ink-soft);
+  }
+
+  /* A warm-up under way holds question cards with accent borders of their own: no second one around them. */
+  .warm-up.session {
+    border-left-width: 1px;
+  }
+
+  .warm-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .warm-title {
+    font-size: var(--step-0);
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .dismiss {
+    margin: -0.3rem -0.3rem -0.3rem 0;
+    padding: 0.25rem;
+    color: var(--pencil);
+  }
+
+  .warm-offer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem 1.25rem;
+  }
+
+  .warm-offer p {
+    flex: 1 1 18rem;
+    margin: 0;
+  }
 </style>

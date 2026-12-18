@@ -8,6 +8,7 @@ import courseOperations from '../../throughline/skill/references/course-operatio
 import practice from '../../throughline/skill/references/practice.md' with { type: 'text' };
 import curriculum from '../../throughline/skill/references/curriculum.md' with { type: 'text' };
 import learningApp from '../../throughline/skill/references/learning-app.md' with { type: 'text' };
+import conceptGraph from '../../throughline/skill/references/concept-graph.md' with { type: 'text' };
 import icns from '../../throughline/icons/throughline.icns' with { type: 'file' };
 import png from '../../throughline/icons/throughline.png' with { type: 'file' };
 import ico from '../../throughline/icons/throughline.ico' with { type: 'file' };
@@ -21,6 +22,7 @@ export const SKILL_FILES: Record<string, string> = {
   'references/practice.md': practice,
   'references/curriculum.md': curriculum,
   'references/learning-app.md': learningApp,
+  'references/concept-graph.md': conceptGraph,
 };
 
 /** Paths to the icons: in a checkout, the files; in a compiled binary, Bun's embedded copies (read with Bun.file). */

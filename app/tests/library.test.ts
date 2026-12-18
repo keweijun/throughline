@@ -139,3 +139,37 @@ describe('throughline courses', () => {
     }
   });
 });
+
+describe('the library and Studio', () => {
+  test("a course's chats go to the trash with it and come back; a delete waits while Studio works in it", async () => {
+    const { root } = library();
+    const { localStudio } = await import('../local/seams');
+    const { CodexAgent } = await import('../core/studio/codex-agent');
+    const config = join(tempDir(), 'studio.json');
+    const optics = join(root, 'optics');
+    writeFileSync(config, JSON.stringify({ courses: { [optics]: ['thread-1'] } }));
+    const studio = localStudio(root, new CodexAgent(['bun', join(import.meta.dir, 'fake-studio.ts'), join(tempDir(), 'log')]), config);
+    const courses = new LibraryCourses([], root);
+    const server = new CourseServer(localSeams(courses, new Scripted(), studio));
+    libraryRoutes(server.app, courses, server, { open: () => ({}), studio });
+    const call = async (path: string, init?: RequestInit) => {
+      const response = await server.app.fetch(new Request('http://127.0.0.1' + path, init));
+      return { status: response.status, body: (await response.json()) as any };
+    };
+    // While a Studio turn runs in the course, it is not deleted.
+    (studio as unknown as { active: Map<string, unknown> }).active.set('thread-1', {});
+    const busy = await call('/api/library/courses/optics', { method: 'DELETE' });
+    expect([busy.status, busy.body.error.code]).toEqual([409, 'course_busy']);
+    (studio as unknown as { active: Map<string, unknown> }).active.delete('thread-1');
+
+    const deleted = await call('/api/library/courses/optics', { method: 'DELETE' });
+    expect(deleted.status).toBe(200);
+    const filed = () => JSON.parse(readFileSync(config, 'utf8')).courses as Record<string, string[]>;
+    const trashed = Object.keys(filed()).find((k) => k.includes('.throughline'))!;
+    expect(filed()[trashed]).toEqual(['thread-1']);
+    expect(filed()[optics]).toBeUndefined();
+    await call(`/api/library/trash/${deleted.body.id}/restore`, { method: 'POST' });
+    expect(filed()[optics]).toEqual(['thread-1']);
+    await studio.close?.();
+  });
+});

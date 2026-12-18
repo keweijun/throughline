@@ -31,3 +31,7 @@ With the 1.0 rewrite in TypeScript on Bun, the entire local application — CLI,
 - **Larger download per update.** Each binary is ~103–129 MB uncompressed (~48–62 MB gzipped), compared to a few hundred KB for a Python wheel diff. Releases should note the size in the changelog.
 - **Unsigned-binary friction before code signing.** On Windows, an unsigned ~129 MB executable can trigger SmartScreen ("Windows protected your PC") or Defender `!ml` heuristics; `app/install/README.md` gives plain guidance, and Windows code signing (e.g. Azure Trusted Signing) should be in place before the first public 1.0 Windows release. On macOS, `curl | sh` avoids the quarantine attribute and Bun writes an ad-hoc `LC_CODE_SIGNATURE`, while manual browser downloads require clearing quarantine or Apple Developer ID notarization.
 - **Rollbacks and migrations.** As in ADR 0021, downgrading cannot open a course whose format was migrated by a newer release (ADR 0007).
+
+**Before cut-over:** `stable` still holds the Python app, which has no top-level `package.json`, so the new app's update
+check finds no version there and reports `update_check_failed` (shown as nothing in the page). Cut-over must put
+`app/package.json`'s version where `LATEST_URL` reads it (or point `LATEST_URL` at the released layout).

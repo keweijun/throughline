@@ -19,7 +19,7 @@ const DECISION = /<teaching-decision>[\s\S]*$|\s*<lesson-step>[\s\S]*$/;
 const MEMORY = /\s*<(course-memory|course-change|key-points|drill-questions|studio-request)>[\s\S]*?(<\/\1>|$)/g;
 // DOMPurify's own rule for link targets, which also lets through the file links Codex writes (`file:` URLs and Windows
 // drive paths); every link but a web link is taken apart after sanitizing, so none stays a link the browser follows.
-const URI = /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|matrix|file):|[a-z]:[\\/]|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i;
+const URI = /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|matrix|file|concept):|[a-z]:[\\/]|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i;
 // A line after a file's path, as Codex writes one: `notes.md:12`, `notes.md:12:3-14` or `notes.md#L12`.
 const FILE_LINE = [/^(.*?):(\d+)(?::\d+)?(?:[-–]\d+(?::\d+)?)?$/, /^(.*?)#L(\d+)(?:C\d+)?(?:-L\d+(?:C\d+)?)?$/];
 
@@ -168,6 +168,17 @@ function parse(text: string, breaks = false): DocumentFragment {
     if (/^https?:\/\//i.test(href)) {
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
+      continue;
+    }
+    // A concept link (`[text](concept:<id>)`) becomes a button the concept's card opens from (ConceptCard).
+    const concept = /^concept:([a-z0-9][a-z0-9-]*)$/.exec(href);
+    if (concept) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'concept-link';
+      button.dataset.concept = concept[1];
+      button.append(...link.childNodes);
+      link.replaceWith(button);
       continue;
     }
     const file = fileLink(href);

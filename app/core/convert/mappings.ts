@@ -855,5 +855,6 @@ export const MAPPINGS: Mapping[] = [
     'memory_consolidations',
     'evidence_deferred',
     'evidence_resolutions',
+    'concept_graph',
   ].map(records),
 ];

@@ -153,6 +153,36 @@ to routes added after it); without `host` (tests, `bun local/main.ts serve`) not
 `.throughline/host.log` (2 MiB × 3) and `host-output.log`. CI builds the page before `bun test`, since the open/stop
 test starts a real host.
 
+## Course packages (lane D)
+
+`local/packages.ts` ports `throughline/packages.py`; the format is today's, unchanged (ADR 0020, docs/stability.md): a
+zip of `manifest.json`, a `course.sqlite3` in the **old** single-table `documents` format at schema 7, `sources/<id>/<sha256>`
+and, in an Everything package, the `answer_images/` the carried records name. Zips are read and written by
+`core/platform/zip.ts` (node:zlib, ZIP64 included; no dependency).
+
+- **Export** (`exportCourse(folder, out, level)`, `throughline export <course> [--out] [--level]`): `course.status`
+  first (which converts an old-format course), then `VACUUM INTO` a snapshot beside writers, and `oldDocuments(db)`
+  rebuilds every old document from it through the converter's mappings: raw namespaces (`stream_snapshots`,
+  `preparation_payloads`) give back their stored text, unknown namespaces come from `legacy_documents` verbatim, and
+  `course/schema` is written as `{"version": 7}`. Parsed documents are written with `pyDumps`, so the packaged values
+  are the bytes the Python app stores. `share()` then keeps what the level carries, as Python's does, line for line;
+  the source and image checks, the manifest and the `_fits` guard follow. `tests/packages.test.ts` exports the fixture
+  course at every level through both apps and compares the export results, the entry list, the manifest (key order
+  included, `throughline` aside) and every packaged document as text.
+- **Import** (`importPackage(file, root, {name, mode})`, `throughline import <package> [--name] [--fresh | --keep-notes]`):
+  the same checks and error codes (`ENTRY`, duplicates, zip bomb, manifest ≤ 1 MiB, `package_too_new`,
+  `course_too_new`, `invalid_package`); staged in `<library>/.throughline/imports/<uuid>/`, the shared records go into an
+  old-format `course.sqlite3` with a fresh `course/metadata.id` and, unless continued, `course/imported`; sources and
+  used images are unpacked and hash-checked; then `convert()` turns it into format 1000 (any schema 1–7) and the
+  folder is renamed to a free name. The routes of today's app (`/api/library/packages`, `/api/library/courses/:name/package[/:level]`)
+  are in `local/library/package-routes.ts`.
+
+Differences from the Python app, on purpose: an imported course of the current old format (7) leaves no
+`backups/course-format-7.sqlite3` (the converter makes one; it is the file the import just wrote, and the Python
+import kept no backup when nothing migrated); a package of an older schema keeps its backup, as Python's migration did.
+A record the converter cannot place refuses the package with `invalid_package` rather than failing as a bug. `pyDumps`
+now writes floats below 1e-4 in Python's exponent form (`9.6e-05`), which the export comparison found (turn metrics).
+
 ## setup, doctor, the launcher and the Codex checks (lane D)
 
 `throughline setup [--no-launcher] [--no-open] [--language en|zh-CN]` (`local/setup.ts`) does what the Python command

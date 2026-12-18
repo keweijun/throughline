@@ -74,6 +74,23 @@ export async function runCommand(argv: string[], io: Output): Promise<number> {
       const { hostCommand } = await import('./open');
       return hostCommand(argv.slice(1), io);
     }
+    case 'export': {
+      const parsed = parseArgs(argv.slice(1), { '--out': 'value', '--level': 'value' });
+      if (parsed.error || parsed.positional.length > 1) return usage(parsed.error ?? `unrecognized arguments: ${parsed.positional.slice(1).join(' ')}`);
+      if (!parsed.positional.length) return usage('the following arguments are required: course');
+      const level = (parsed.values['--level'] as string | undefined) ?? 'everything';
+      if (!['route', 'lessons', 'everything'].includes(level)) return usage(`argument --level: invalid choice: '${level}' (choose from 'route', 'lessons', 'everything')`);
+      const { exportCommand } = await import('./packages');
+      return exportCommand({ course: parsed.positional[0], out: parsed.values['--out'] as string | undefined, level }, defaultRoot(), { out: io.out, json: pyAsciiJson });
+    }
+    case 'import': {
+      const parsed = parseArgs(argv.slice(1), { '--name': 'value', '--fresh': 'switch', '--keep-notes': 'switch' });
+      if (parsed.error || parsed.positional.length > 1) return usage(parsed.error ?? `unrecognized arguments: ${parsed.positional.slice(1).join(' ')}`);
+      if (!parsed.positional.length) return usage('the following arguments are required: package');
+      const { importCommand } = await import('./packages');
+      const { values } = parsed;
+      return importCommand({ package: parsed.positional[0], name: values['--name'] as string | undefined, fresh: !!values['--fresh'], keepNotes: !!values['--keep-notes'] }, defaultRoot(), { out: io.out, json: pyAsciiJson });
+    }
     default:
       io.err(`throughline ${argv[0]}: not ported yet`);
       return 2;

@@ -6,12 +6,12 @@
   import { live } from '../lib/live.svelte';
   import { contextMenu } from '../lib/menu.svelte';
   import { sectionMenu } from '../lib/menus';
+  import { reader } from '../lib/reader.svelte';
+  import CodexLink from './CodexLink.svelte';
   import ChapterBuild from './ChapterBuild.svelte';
 
-  // Today's chapter page over the live copy. Not here yet, since the copy lacks what they need or their lane has not
-  // ported them: exercise counts and open exercises (whether an exercise is solved is in its attempts, a body; Exercise
-  // is lane A's), source coverage and its Check-in-Studio link (coverage and section links are bodies), and the key
-  // points sheet and drill (lane A).
+  // Today's chapter page over the live copy. Not here yet, since their lane has not ported them: exercise counts and
+  // open exercises (lane A's Exercise), and the key points sheet and drill (lane A).
   let { chapterId }: { chapterId: string } = $props();
 
   const chapters = $derived(app.chapters);
@@ -44,6 +44,23 @@
       saved: rowsOf('deferred_explanations').filter((e) => e.target_section_id === id && e.status === 'pending').length,
     })),
   );
+
+  // What the course plan links to this chapter: coverage and section links are bodies, fetched per chapter.
+  type Coverage = { linked: number; verified: number; deferred: number; review: number };
+  let coverage = $state<Coverage | null>(null);
+  let coverageRequest = 0;
+  $effect(() => {
+    const id = chapterId;
+    void reader.planVersion;
+    if (!id || !live.key) return;
+    const mine = ++coverageRequest;
+    fetch(reader.url(`/chapters/${encodeURIComponent(id)}/coverage`))
+      .then((r) => (r.ok ? (r.json() as Promise<Coverage>) : null))
+      .then((data) => {
+        if (mine === coverageRequest && data) coverage = data;
+      })
+      .catch(() => {});
+  });
 
   // Later sections that list a prerequisite in this chapter; skipping leaves them without it.
   const dependents = $derived(
@@ -112,6 +129,23 @@
           {/each}
         </ol>
       </section>
+
+      {#if coverage}
+        <section class="coverage" aria-labelledby="coverage-title">
+          <h2 id="coverage-title">{t("Source coverage")}</h2>
+          <p>
+            {t("{verified} of {linked} linked source locations checked against the original.", coverage)}
+            {#if coverage.deferred}{t("Set aside for later: {count}.", { count: coverage.deferred })}{/if}
+            {#if coverage.review}<strong>{t("Still to check: {count}.", { count: coverage.review })}</strong>{/if}
+          </p>
+          <p class="note">{t("From the course plan. A linked location is not a promise that every formula on it was taught.")}</p>
+          {#if coverage.review && app.title && host.offer.learn && host.offer.studio !== false}
+            <CodexLink prompt={t('$throughline review the pages that still need review in the chapter "{chapter}" of the course {course}', { chapter: chapter.title, course: app.title })} origin={{ label: t('Chapter: {chapter}', { chapter: chapter.title }), text: `chapter "${chapter.title}" (${chapter.id})` }}>
+              {t("Check this chapter's source locations in Studio")}
+            </CodexLink>
+          {/if}
+        </section>
+      {/if}
 
       {#if !app.chapterStudied(chapterId)}
         <p class="note">{t("Key points and a drill on this chapter open once you have studied one of its sections.")}</p>
@@ -216,6 +250,16 @@
 
   .meta .saved {
     color: var(--accent);
+  }
+
+  .coverage p {
+    font-size: var(--step-0);
+  }
+
+  .coverage :global(a) {
+    display: inline-block;
+    margin-top: 0.5rem;
+    font-size: var(--step--1);
   }
 
   .note {

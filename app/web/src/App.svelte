@@ -18,8 +18,10 @@
   import SidePanel from './components/SidePanel.svelte';
   import PanelRail from './components/PanelRail.svelte';
   import CitationPeek from './components/CitationPeek.svelte';
-  import { reader } from './lib/reader.svelte';
+  import { reader, type PanelTab } from './lib/reader.svelte';
+  import { studio } from './lib/studio.svelte';
   import { panelCoversLesson } from './lib/media';
+  import { readScreen, saveScreen, scrollToSpot, spotOf, type ScrollSpot, type Screen } from './lib/screen';
 
   import { host } from './lib/host.svelte';
 
@@ -29,12 +31,54 @@
   // A host names the course it opens (`course`); locally the address does.
   // `sidebar` false when the host draws the app sidebar itself, beside its own pages and the course alike.
   let { course: key, sidebar: withSidebar = true }: { course?: string; sidebar?: boolean } = $props();
+  let screenFor = '';
+  let screenRestored = $state(false);
+  let restoredScroll = $state<ScrollSpot | null>(null);
+
+  /** Comes back to what was on screen when this course was last open in this browser (`lib/screen.ts`). */
+  function restoreScreen() {
+    const id = app.id;
+    if (!id || screenFor === id) return;
+    screenFor = id;
+    const saved = readScreen(id);
+    if (saved && !app.courseOpen) {
+      if (saved.chapter && app.chapters.some((c) => c.id === saved.chapter)) app.viewingChapter = saved.chapter;
+      else if (saved.section && app.route.includes(saved.section)) {
+        app.viewing = saved.section === app.currentId ? null : saved.section;
+      }
+      // Studio comes back only where it is offered (a host may hide it, ADR seam "what the page offers").
+      if (saved.place === 'studio' && host.offer.studio !== false) {
+        app.courseOpen = true;
+        if (saved.thread) studio.prefer(saved.thread);
+      }
+      const panel = saved.panel;
+      if (panel && reader.tabs.includes(panel.tab as PanelTab)) {
+        reader.panelTab = panel.tab as PanelTab;
+        reader.panelOpen = !!panel.open;
+        reader.sourceList = !!panel.list;
+        if (panel.source) void reader.openSource(panel.source, { restoring: true });
+      }
+      restoredScroll = saved.scroll ?? null;
+    }
+    screenRestored = true;
+  }
+
   onMount(() => {
     reader.onError = (message) => (app.error = message);
     connectReader();
     seen.load();
-    void app.open(key);
-    return () => live.close();
+    void app.open(key).then(() => {
+      if (live.loaded) restoreScreen();
+    });
+    const leave = () => {
+      clearTimeout(scrollTimer);
+      takeSpot();
+    };
+    addEventListener('pagehide', leave);
+    return () => {
+      removeEventListener('pagehide', leave);
+      live.close();
+    };
   });
   // The place on screen, for a host that records where the learner is.
   $effect(() => {
@@ -53,7 +97,10 @@
   $effect(() => {
     if (!stage) return;
     const node = stage;
-    const keep = () => (scrolled = { place: untrack(() => place), top: node.scrollTop });
+    const keep = () => {
+      scrolled = { place: untrack(() => place), top: node.scrollTop };
+      noteScroll();
+    };
     node.addEventListener('scroll', keep, { passive: true });
     return () => node.removeEventListener('scroll', keep);
   });
@@ -63,9 +110,90 @@
       const before = shown;
       shown = now;
       if (now === 'studio' && before) left = { place: before, top: scrolled.place === before ? scrolled.top : 0 };
-      else if (before === 'studio' && left?.place === now) stage?.scrollTo({ top: left.top, behavior: 'instant' });
+      else if (before === 'studio' && left?.place === now && stage) {
+        // Lessons paint a frame after mounting, so hold the offset until the column reaches its full height.
+        settle(stage, { view: now, top: left.top });
+      }
     });
   });
+
+  // A reload reopens a course as the learner left it in this browser (lib/screen.ts).
+  // The screen is this browser's convenience (localStorage), never sent to the server, so a read-only viewer keeps one
+  // too. Review and the open question are lane A's places: they add `review` and `question` here when they land.
+  const screen = $derived.by((): Screen | null => {
+    if (!live.loaded || !screenRestored) return null;
+    const source = reader.source;
+    return {
+      place: app.courseOpen ? 'studio' : 'learn',
+      section: app.viewing,
+      chapter: app.viewingChapter,
+      thread: studio.threadId,
+      panel: {
+        open: reader.panelOpen,
+        tab: reader.panelTab,
+        list: reader.sourceList,
+        source: source
+          ? { source_id: source.source_id, revision: source.revision, unit_id: reader.sourcePage ? `page-${reader.sourcePage}` : source.unit_id }
+          : null,
+      },
+    };
+  });
+  let spot: ScrollSpot | null = null;
+  let settling = false;
+  let cancelSettle: (() => void) | null = null;
+  function saveScreenNow() {
+    const id = app.id;
+    const now = untrack(() => screen);
+    if (id && now) saveScreen(id, { ...now, ...(spot ? { scroll: spot } : {}) });
+  }
+  $effect(() => {
+    const node = stage;
+    if (!node || !live.loaded || !screenRestored) return;
+    untrack(() => {
+      const target = restoredScroll;
+      restoredScroll = null;
+      if (target && target.view === place) settle(node, target);
+    });
+  });
+  $effect(() => {
+    if (screen) untrack(saveScreenNow);
+  });
+  let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+  function noteScroll() {
+    if (settling) return;
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(takeSpot, 250);
+  }
+  function takeSpot() {
+    const view = untrack(() => place);
+    if (!stage || settling || !/^(learn|review):/.test(view)) return;
+    spot = spotOf(stage, view);
+    saveScreenNow();
+  }
+  /** Holds a restored scroll offset while the page finishes painting (lessons, figures and fonts), until the learner
+   * moves the page themselves, the view changes, or a few seconds pass. */
+  function settle(node: HTMLElement, target: ScrollSpot) {
+    cancelSettle?.();
+    settling = true;
+    spot = target;
+    const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    const apply = () => (untrack(() => place) === target.view ? scrollToSpot(node, target) : stop());
+    const observer = new ResizeObserver(apply);
+    const timer = setTimeout(stop, 4000);
+    function stop() {
+      if (!settling) return;
+      settling = false;
+      cancelSettle = null;
+      observer.disconnect();
+      clearTimeout(timer);
+      for (const input of inputs) removeEventListener(input, stop, true);
+    }
+    cancelSettle = stop;
+    observer.observe(node.firstElementChild ?? node);
+    for (const input of inputs) addEventListener(input, stop, { capture: true, passive: true });
+    apply();
+    requestAnimationFrame(apply);
+  }
 
   // Measurement hooks: ready once the first load is drawn, and the position the copy holds.
   $effect(() => {
@@ -152,7 +280,7 @@
 <div class="workspace">
 <div id="stage" class="stage" bind:this={stage}>
 <div class="layout" class:folded={app.folded} class:own-width={app.courseOpen}>
-  {#if live.loaded}
+  {#if live.loaded && screenRestored}
     <div class="scrim" class:visible={app.routeOpen} onclick={() => (app.routeOpen = false)} aria-hidden="true"></div>
     <!-- Studio shows the whole route in its chapter strip, so the rail steps aside for it. -->
     {#if !app.courseOpen}<RouteRail />{/if}

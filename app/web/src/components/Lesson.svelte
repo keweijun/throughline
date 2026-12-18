@@ -7,7 +7,7 @@
   import { learning } from '../lib/learning.svelte';
   import { seen } from '../lib/seen.svelte';
   import { whenNear } from '../lib/inview';
-  import { markdown, RENDERED } from '../lib/markdown';
+  import { markdown, RENDERED, questionText as formulas } from '../lib/markdown';
   import { mark, clear, annotationPassage } from '../lib/highlight';
   import { reader } from '../lib/reader.svelte';
   import { fold } from '../lib/motion';
@@ -18,6 +18,7 @@
   import SuggestedChange from './SuggestedChange.svelte';
   import SuggestedMemory from './SuggestedMemory.svelte';
   import Hint from './Hint.svelte';
+  import HoverCard, { HoverTimer } from './HoverCard.svelte';
   import { host } from '../lib/host.svelte';
 
   // Today's lesson turn (web/src/components/Lesson.svelte) over the live copy. Its text is a body: loaded with the
@@ -137,6 +138,14 @@
   const noteText = (id: string) => learning.annotations.find((a) => a.id === id)?.note ?? '';
   const questionText = (id: string) => learning.questions.find((q) => q.id === id)?.question ?? '';
 
+  // A margin marker previews what it opens in a hover card, as a highlighted passage does.
+  let peek = $state<{ kind: 'notes' | 'questions'; ids: string[]; rect: DOMRect } | null>(null);
+  const peekTimer = new HoverTimer(() => (peek = null));
+  function peekAt(event: Event, kind: 'notes' | 'questions', ids: string[]) {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    peekTimer.enter(!!peek, () => (peek = { kind, ids, rect }), event.type === 'focus');
+  }
+
   function openThread(id: string) {
     learning.focusThread = id;
     reader.openPanel('questions');
@@ -179,43 +188,51 @@
 
   {#if text}
     <div class="notes" aria-label={t("Questions and notes on this lesson")}>
-      {#each rows as row, r}
+      {#each rows as row}
         <div class="markers" style:top="{row.top}px">
           {#if row.notes.length}
             <div class="marker">
               <button
                 class="note passage-mark mine"
-                onclick={() => learning.showAnnotation(row.notes[0])}
+                onclick={() => (peekTimer.close(), learning.showAnnotation(row.notes[0]))}
+                onpointerenter={(e) => peekAt(e, 'notes', row.notes)}
+                onpointerleave={() => peekTimer.leave()}
+                onfocus={(e) => peekAt(e, 'notes', row.notes)}
+                onblur={() => peekTimer.close()}
                 aria-label={t("Open your note on this passage")}
-                aria-describedby="peek-notes-{turn.id}-{r}"
               >
                 <Icon icon={Pencil} size={12} />{#if row.notes.length > 1}<sup>{row.notes.length}</sup>{/if}
               </button>
-              <div class="peek popover" role="tooltip" id="peek-notes-{turn.id}-{r}">
-                <p class="peek-title">{row.notes.length > 1 ? t('{count} notes on this passage', { count: row.notes.length }) : t("Your note on this passage")}</p>
-                {#each row.notes as id (id)}<p class="peek-text">{noteText(id)}</p>{/each}
-              </div>
             </div>
           {/if}
           {#if row.questions.length}
             <div class="marker">
               <button
                 class="note passage-mark"
-                onclick={() => openThread(row.questions[0])}
+                onclick={() => (peekTimer.close(), openThread(row.questions[0]))}
+                onpointerenter={(e) => peekAt(e, 'questions', row.questions)}
+                onpointerleave={() => peekTimer.leave()}
+                onfocus={(e) => peekAt(e, 'questions', row.questions)}
+                onblur={() => peekTimer.close()}
                 aria-label={t("Open your question about this passage")}
-                aria-describedby="peek-questions-{turn.id}-{r}"
               >
                 <Icon icon={QuestionMark} size={16} />{#if row.questions.length > 1}<sup>{row.questions.length}</sup>{/if}
               </button>
-              <div class="peek popover" role="tooltip" id="peek-questions-{turn.id}-{r}">
-                <p class="peek-title">{row.questions.length > 1 ? t('{count} questions about this passage', { count: row.questions.length }) : t('Your question about this passage')}</p>
-                {#each row.questions as id (id)}<p class="peek-text">{questionText(id)}</p>{/each}
-              </div>
             </div>
           {/if}
         </div>
       {/each}
     </div>
+    {#if peek}
+      <HoverCard anchor={peek.rect}>
+        <p class="hc-label">
+          {peek.kind === 'notes'
+            ? peek.ids.length > 1 ? t('{count} notes on this passage', { count: peek.ids.length }) : t("Your note on this passage")
+            : peek.ids.length > 1 ? t('{count} questions about this passage', { count: peek.ids.length }) : t('Your question about this passage')}
+        </p>
+        {#each peek.ids as id (id)}<p class="hc-entry" use:formulas={peek.kind === 'notes' ? noteText(id) : questionText(id)}></p>{/each}
+      </HoverCard>
+    {/if}
     <div
       class="prose lesson-body"
       bind:clientWidth={width}
@@ -289,54 +306,6 @@
 
   .marker {
     position: relative;
-  }
-
-  /* Hovering a marker previews what it opens, after a short pause so passing over it stays quiet. */
-  .peek {
-    position: absolute;
-    top: calc(100% + 0.4rem);
-    left: 0;
-    z-index: 20;
-    display: grid;
-    gap: 0.35rem;
-    width: max-content;
-    max-width: 20rem;
-    padding: 0.55rem 0.7rem;
-    font-family: var(--sans);
-    font-size: var(--step--1);
-    text-align: left;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition: opacity var(--quick) var(--ease-out), visibility 0s linear var(--quick);
-  }
-
-  .marker:hover .peek,
-  .marker:has(:focus-visible) .peek {
-    opacity: 1;
-    visibility: visible;
-    transition: opacity var(--quick) var(--ease-out) var(--move), visibility 0s linear var(--move);
-  }
-
-  .peek-title {
-    font-weight: 600;
-    color: var(--pencil);
-  }
-
-  .peek-text {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
-    overflow: hidden;
-    color: var(--ink);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-
-  .peek-text + .peek-text {
-    padding-top: 0.35rem;
-    border-top: 1px solid var(--rule);
   }
 
   .note {

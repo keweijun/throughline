@@ -48,6 +48,7 @@
     if (learning.reviewFor && learning.reviewFor !== id) {
       learning.drillOpen = learning.sheetOpen = null;
       learning.reviewTab = 'home';
+      showWays = false;
     }
     learning.reviewFor = id;
     void learning.loadReview();
@@ -170,7 +171,7 @@
   }
 
   // The home's ways in show a glimpse of what they open: two points from the section whose points are newest, the
-  // latest miss, the top of a sheet.
+  // latest miss, and what a sheet covers.
   const glimpse = $derived.by(() => {
     const newest = sections
       .map((id) => ({ kp: learning.sectionKeyPoints(id), written_at: learning.keyPointsRow(id)?.written_at ?? 0 }))
@@ -181,6 +182,7 @@
   const pointChapters = $derived(chapters.map((c) => c.chapter.title).join(' · '));
   const latestMiss = $derived(mistakes.find((m) => !m.right_at));
   let allSessions = $state(false);
+  let showWays = $state(false);
   // The course's own lines, as on its cover (ADR 0027), behind the home's question.
   const marks = $derived(app.libraryCourse ? coverPattern(app.libraryCourse.cover?.pattern, app.libraryCourse.name) : []);
 
@@ -189,7 +191,17 @@
 
 {#snippet item(current: boolean, onclick: () => void, name: string, aside = '')}
   <li>
-    <button class="item" aria-current={current ? 'page' : undefined} {onclick}>
+    <button
+      class="item"
+      aria-current={current ? 'page' : undefined}
+      onclick={() => {
+        if (showWays) {
+          showWays = false;
+          document.getElementById('review-ways')?.focus({ preventScroll: true });
+        }
+        onclick();
+      }}
+    >
       <span class="name">{name}</span>
       {#if aside}<span class="when">{aside}</span>{/if}
     </button>
@@ -276,11 +288,13 @@
               </button>
             </li>
             {#each sheets as sheet (sheet.id)}
+              {@const topics = [...(sheet.scope?.chapter_ids ?? []).map(chapterTitle), titles(sheet.scope?.concept_ids)].filter(Boolean)}
               <li>
                 <button class="tile card" onclick={() => learning.showReviewView('sheets', sheet.id)}>
                   <span class="tile-name">{sheet.title}</span>
-                  <!-- The top of the sheet, small, as a page seen from a step back. -->
-                  <span class="glimpse page-glimpse" use:markdown={{ passage: false, language: locale.language, text: sheet.markdown }}></span>
+                  <!-- What the sheet covers and when it was updated; keep tables, equations and callouts for the open sheet. -->
+                  <span class="glimpse">{topics.join(' · ') || t("The whole course")}</span>
+                  <span class="tile-foot">{when(sheet.updated_at)}</span>
                 </button>
               </li>
             {/each}
@@ -313,10 +327,27 @@
       </section>
     {:else}
       <div class="place">
-        <nav class="review-aside" aria-label={t("Ways to review")}>
-          <button class="home-link" onclick={() => learning.showReviewView('home')}>
+        <nav class="review-aside" class:showWays aria-label={t("Ways to review")}>
+          <button
+            class="home-link"
+            onclick={() => {
+              showWays = false;
+              learning.showReviewView('home');
+            }}
+          >
             <Icon icon={ChevronLeft} size={16} />
             {t("Review home")}
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-small"
+            id="review-ways"
+            aria-expanded={showWays}
+            onclick={() => (showWays = !showWays)}
+          >
+            {t("Ways to review")}
+            <Icon icon={ChevronLeft} size={16} />
           </button>
 
           <section aria-labelledby="review-read">
@@ -494,6 +525,10 @@
     gap: 0.35rem;
     color: var(--ink);
     font-weight: 600;
+  }
+
+  #review-ways {
+    display: none;
   }
 
   .name {
@@ -744,15 +779,26 @@
     list-style: none;
   }
 
+  .tiles li {
+    display: grid;
+    min-width: 0;
+  }
+
   .tile {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr auto;
     align-content: start;
     gap: 0.4rem;
     width: 100%;
-    height: 10rem;
+    min-height: 10rem;
     padding: 1rem;
     font: inherit;
+  }
+
+  .tiles:not(:has(.tile-foot)) .tile {
+    height: auto;
+    min-height: 5.5rem;
   }
 
   .tile-name {
@@ -788,35 +834,6 @@
 
   .glimpse :global(p + p)::before {
     content: ' ';
-  }
-
-  /* It fills what the card leaves under the name and is cut off there, fading out. */
-  .page-glimpse {
-    display: block;
-    align-self: stretch;
-    min-height: 0;
-    font-size: 0.68rem;
-    line-height: 1.45;
-    color: var(--ink-soft);
-    -webkit-mask-image: linear-gradient(to bottom, black 55%, transparent);
-    mask-image: linear-gradient(to bottom, black 55%, transparent);
-  }
-
-  .page-glimpse :global(p) {
-    display: block;
-  }
-
-  .page-glimpse :global(p + p)::before {
-    content: none;
-  }
-
-  .page-glimpse :global(h2) {
-    margin: 0 0 0.2rem;
-    font-size: 0.85rem;
-  }
-
-  .page-glimpse :global(.katex-display) {
-    margin: 0.2rem 0;
   }
 
   .tile-foot {
@@ -876,31 +893,50 @@
     margin-inline: auto;
   }
 
-  /* No room for the column beside the page (a side panel open on a narrow window): it goes above the page, its lists
-     side by side. */
+  /* No room for the column beside the page (a side panel open on a narrow window): keep Review home and an expandable
+     Ways to review toggle above the page so the active review stays above the fold. */
   @container (max-width: 52rem) {
     .place {
       grid-template-columns: minmax(0, 46rem);
-      row-gap: 1.5rem;
+      row-gap: 1rem;
     }
 
     .review-aside {
       position: static;
-      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: start;
+      gap: 0.65rem;
       max-height: none;
-      padding-bottom: 1.25rem;
+      padding-bottom: 0.75rem;
       border-bottom: 1px solid var(--rule);
     }
 
     .home-link {
-      grid-column: 1 / -1;
+      grid-column: 1;
       justify-self: start;
       width: auto;
     }
 
+    .review-aside:not(.showWays) section {
+      display: none;
+    }
+
+    #review-ways {
+      display: inline-flex;
+      justify-self: end;
+    }
+
+    #review-ways :global(.lucide) {
+      rotate: -90deg;
+      transition: rotate var(--quick) var(--ease-out);
+    }
+
+    #review-ways[aria-expanded='true'] :global(.lucide) {
+      rotate: 90deg;
+    }
+
     .review-aside ul.sessions {
-      max-height: 9rem;
+      max-height: 5.5rem;
       overflow-y: auto;
     }
   }

@@ -1,12 +1,14 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { Check, ChevronsUpDown } from 'lucide';
+  import { BookOpen, Check, ChevronsUpDown, Plus } from 'lucide';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
   import { courseColour } from '../lib/courseColour';
   import { courseList } from '../lib/courseList';
   import { course as app } from '../lib/course.svelte';
   import { host } from '../lib/host.svelte';
+  import { studio } from '../lib/studio.svelte';
+  import { startCourse } from '../lib/places.svelte';
 
   let open = $state(false);
   let filter = $state('');
@@ -77,7 +79,16 @@
           </button>
         {:else}<p>{t('No matching courses')}</p>{/each}
       </div>
-      <button class="all" onclick={() => { close(); app.showLibrary(); }}>{t('All courses')}</button>
+      <div class="actions">
+        <button id="open-courses" class="all" onclick={() => { close(); app.showLibrary(); }}>
+          <Icon icon={BookOpen} size={16} />{t('All courses')}
+        </button>
+        {#if app.library?.root && host.offer.studio !== false && studio.available !== false}
+          <button id="new-course" class="all" onclick={() => { close(); startCourse(); }}>
+            <Icon icon={Plus} size={16} />{t('New course')}
+          </button>
+        {/if}
+      </div>
     </nav>
   {/if}
 </div>
@@ -113,7 +124,7 @@
   nav {
     position: absolute;
     inset: calc(100% + .5rem) auto auto 0;
-    width: min(22rem, 76vw);
+    width: min(23rem, 76vw);
     padding: .5rem;
     border-radius: var(--radius-l);
     border: 1px solid var(--rule);
@@ -128,7 +139,14 @@
   .choice span { flex: 1; overflow-wrap: anywhere; }
   small { display: block; font-size: var(--step--1); font-weight: 450; }
   p { margin: .625rem; }
-  .all { width: 100%; color: var(--accent); }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding-top: .375rem;
+    border-top: 1px solid var(--rule);
+  }
+  .all { color: var(--accent); }
   .switch:hover, [aria-expanded=true], .choice:hover, [aria-current], .all:hover { background: var(--accent-wash); color: var(--accent); }
   @container course-bar (max-width: 30rem) { .switch { padding-inline: .25rem; gap: .2rem; } }
 </style>

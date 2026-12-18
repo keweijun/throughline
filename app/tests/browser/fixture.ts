@@ -242,6 +242,15 @@ export async function chooseLanguage(page: Page, language: 'en' | 'zh-CN') {
   await page.getByRole('button', { name: /^(Close|关闭)$/ }).click();
 }
 
+/** Navigates to All courses from a course (opening #course-picker if closed), an open picker, or the library. */
+export async function openAllCourses(page: Page) {
+  const allCourses = page.locator('#open-courses');
+  const switcher = page.locator('#switch-course');
+  await expect(allCourses.or(switcher).first()).toBeVisible();
+  if (!(await allCourses.isVisible())) await switcher.click();
+  await allCourses.click();
+}
+
 /**
  * The text in a writing box. The composer is a CodeMirror editor, not a text area, so it has no value: its lines are
  * read from the page, leaving out the placeholder shown while it is empty.

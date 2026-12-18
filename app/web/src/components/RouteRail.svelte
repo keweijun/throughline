@@ -235,7 +235,7 @@
 <style>
   .rail {
     --gutter: 1.75rem;
-    --capsule: 2.25rem;
+    --capsule: 2.625rem;
     --marker-ground: var(--sheet);
     --top: 1.7rem;
     position: sticky;

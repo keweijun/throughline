@@ -9,6 +9,7 @@
   import RouteRail from './components/RouteRail.svelte';
   import ConceptPage from './components/ConceptPage.svelte';
   import ChapterPage from './components/ChapterPage.svelte';
+  import ReviewPage from './components/ReviewPage.svelte';
   import StudioPage from './components/StudioPage.svelte';
   import ContextMenu from './components/ContextMenu.svelte';
   import SettingsDialog from './components/SettingsDialog.svelte';
@@ -17,7 +18,8 @@
   import Welcome from './components/Welcome.svelte';
   import { drafts } from './lib/drafts.svelte';
   import { seen } from './lib/seen.svelte';
-  import { connectReader, showStudio, studioShown } from './lib/places.svelte';
+  import { connectReader, reviewShown, showStudio, studioShown } from './lib/places.svelte';
+  import { learning } from './lib/learning.svelte';
   import AppSidebar from './components/AppSidebar.svelte';
   import ErrorToast from './components/ErrorToast.svelte';
   import SidePanel from './components/SidePanel.svelte';
@@ -54,15 +56,19 @@
     if (!id || screenFor === id) return;
     screenFor = id;
     const saved = readScreen(id);
-    if (saved && !app.courseOpen) {
+    if (saved && !app.courseOpen && !reviewShown()) {
       if (saved.chapter && app.chapters.some((c) => c.id === saved.chapter)) app.viewingChapter = saved.chapter;
       else if (saved.section && app.route.includes(saved.section)) {
         app.viewing = saved.section === app.currentId ? null : saved.section;
       }
+      if (saved.review) learning.restoreReview(id, saved.review);
       // Studio comes back only where it is offered (a host may hide it, ADR seam "what the page offers").
       if (saved.place === 'studio' && host.offer.studio !== false) {
         app.courseOpen = true;
         if (saved.thread) studio.prefer(saved.thread);
+      } else if (saved.place === 'review') {
+        learning.reviewFor = id;
+        learning.reviewOpen = true;
       }
       const panel = saved.panel;
       if (panel && reader.tabs.includes(panel.tab as PanelTab)) {
@@ -125,8 +131,16 @@
     if (live.loaded) void untrack(handOver);
   });
 
-  // Going to Studio and back returns Learn to where the learner was on it: the stage is one scroller for every place.
-  const place = $derived(app.libraryOpen ? 'library' : app.courseOpen ? 'studio' : `learn:${app.viewingChapter ?? app.viewing ?? app.currentId}`);
+  // Going to Studio and back returns Learn or Review to where the learner was on it: the stage is one scroller for every place.
+  const place = $derived(
+    app.libraryOpen
+      ? 'library'
+      : app.courseOpen
+        ? 'studio'
+        : learning.reviewOpen
+          ? `review:${learning.drillOpen ?? `${learning.reviewTab}:${learning.sheetOpen ?? ''}`}`
+          : `learn:${app.viewingChapter ?? app.viewing ?? app.currentId}`,
+  );
   let scrolled = { place: '', top: 0 };
   let left: { place: string; top: number } | null = null;
   let shown = '';
@@ -160,9 +174,10 @@
     if (!live.loaded || !screenRestored) return null;
     const source = reader.source;
     return {
-      place: app.courseOpen ? 'studio' : 'learn',
+      place: app.courseOpen ? 'studio' : learning.reviewOpen ? 'review' : 'learn',
       section: app.viewing,
       chapter: app.viewingChapter,
+      review: { tab: learning.reviewTab, drill: learning.drillOpen, sheet: learning.sheetOpen },
       thread: studio.threadId,
       panel: {
         open: reader.panelOpen,
@@ -288,7 +303,10 @@
 
   function step(offset: number) {
     const next = app.route[app.routeIndex(app.viewingId) + offset];
-    if (next) void app.openFromRoute(next);
+    if (next) {
+      learning.reviewOpen = false;
+      void app.openFromRoute(next);
+    }
   }
 
   function onKey(event: KeyboardEvent) {
@@ -322,7 +340,7 @@
 <!-- The stage scrolls on its own. -->
 <div class="workspace">
 <div id="stage" class="stage" bind:this={stage}>
-<div class="layout" class:folded={app.folded && !app.libraryOpen} class:own-width={app.courseOpen || app.libraryOpen}>
+<div class="layout" class:folded={app.folded && !app.libraryOpen} class:own-width={app.courseOpen || app.libraryOpen || learning.reviewOpen}>
   {#if app.signedOut}
     <main id="main" class="loading" role="alert">
       <h1 class="signed-out">{t('Open Throughline from its launcher')}</h1>
@@ -332,12 +350,14 @@
     <Library />
   {:else if live.loaded && screenRestored}
     <div class="scrim" class:visible={app.routeOpen} onclick={() => (app.routeOpen = false)} aria-hidden="true"></div>
-    <!-- Studio shows the whole route in its chapter strip, so the rail steps aside for it. -->
-    {#if !app.courseOpen}<RouteRail />{/if}
+    <!-- Studio shows the whole route in its chapter strip, and Review has its own scope picker, so the rail steps aside for those places. -->
+    {#if !app.courseOpen && !learning.reviewOpen}<RouteRail />{/if}
     <main id="main">
       {#if host.slots.banner && !app.courseOpen}<host.slots.banner />{/if}
       {#if app.courseOpen}
         <StudioPage />
+      {:else if learning.reviewOpen}
+        <ReviewPage />
       {:else if app.viewingChapter}
         {#key app.viewingChapter}
           <ChapterPage chapterId={app.viewingChapter} />

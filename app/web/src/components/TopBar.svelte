@@ -1,12 +1,12 @@
 <script lang="ts">
   import CourseSwitcher from './CourseSwitcher.svelte';
-  import { ArrowUp, BookOpen, Menu, Sparkles } from 'lucide';
+  import { ArrowUp, BookOpen, Menu, RotateCcw, Sparkles } from 'lucide';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
   import { live } from '../lib/live.svelte';
   import { studio } from '../lib/studio.svelte';
-  import { showStudio, studioShown } from '../lib/places.svelte';
+  import { reviewShown, showLearn, showReview, showStudio, studioShown } from '../lib/places.svelte';
   import { host } from '../lib/host.svelte';
 
   const studying = $derived(live.loaded && !app.libraryOpen);
@@ -22,8 +22,8 @@
 
   const suggested = $derived([...live.rows('memory_entries').values()].filter((e) => e.status === 'suggested').length);
 
-  // Studio or Learn: the reading column shows one of them.
-  const place = $derived(app.courseOpen ? 'studio' : 'study');
+  // Studio, Learn or Review: the reading column shows one of them.
+  const place = $derived(app.courseOpen ? 'studio' : reviewShown() ? 'review' : 'study');
 </script>
 
 <header class="topbar" class:studying>
@@ -46,8 +46,14 @@
   </div>
 
   {#if studying}
-    <!-- The places of one course, centred in the bar; the one you are in is always marked, so the way back is always the same. -->
-    <div class="places" class:learn={place === 'study' && host.offer.studio !== false} role="group" aria-label={t("This course")}>
+    <!-- The three places of one course, centred in the bar; the one you are in is always marked, so the way back is always the same. -->
+    <div
+      class="places"
+      class:learn={(place === 'study' && host.offer.studio !== false) || (place === 'review' && host.offer.studio === false)}
+      class:review={place === 'review' && host.offer.studio !== false}
+      role="group"
+      aria-label={t("This course")}
+    >
       {#if host.offer.studio !== false}
       <button
         id="open-course"
@@ -59,8 +65,17 @@
         <span class="narrow-only"><Icon icon={Sparkles} size={16} /></span><span class="wide-only">{t("Studio")}</span>{#if suggested}<span class="dot" aria-label={t("A preference to confirm")}></span>{/if}
       </button>
       {/if}
-      <button id="open-study" class="place" aria-label={t("Learn")} aria-current={place === 'study' ? 'page' : undefined} onclick={() => app.showLearn()}>
+      <button id="open-study" class="place" aria-label={t("Learn")} aria-current={place === 'study' ? 'page' : undefined} onclick={() => showLearn()}>
         <span class="narrow-only"><Icon icon={BookOpen} size={16} /></span><span class="wide-only">{t("Learn")}</span>
+      </button>
+      <button
+        id="open-review"
+        class="place" aria-label={t("Review")}
+        aria-current={place === 'review' ? 'page' : undefined}
+        title={t("Answer questions from memory on what you have studied")}
+        onclick={() => showReview()}
+      >
+        <span class="narrow-only"><Icon icon={RotateCcw} size={16} /></span><span class="wide-only">{t("Review")}</span>
       </button>
     </div>
   {/if}
@@ -171,6 +186,10 @@
 
   .places.learn::before {
     transform: translateX(calc(100% + var(--gap)));
+  }
+
+  .places.review::before {
+    transform: translateX(calc(200% + 2 * var(--gap)));
   }
 
   .place {

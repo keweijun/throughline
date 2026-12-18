@@ -48,6 +48,18 @@ export const REWRITES: SpecRewrite[] = [
     replace: "  await expect(panel.locator('.user .token')).toHaveText('$throughline');",
   },
   {
+    spec: 'annotations.spec.ts',
+    reason: 'The note box no longer adds "· only you see this" to its label (the owner found it odd).',
+    find: ' · only you see this',
+    replace: '',
+  },
+  {
+    spec: 'lists.spec.ts',
+    reason: 'The source list stays mounted behind the reader to keep its filters. Check the visible document heading.',
+    find: "page.locator('.source-view h2')",
+    replace: "page.locator('.source-view h2:visible')",
+  },
+  {
     spec: 'latex-input.spec.ts',
     reason: 'Enter sends the answer; the live copy shows the teacher working at once, so keys typed straight after land nowhere (today they land in the box before the state reload hides it). The test clears the box instead.',
     find: "  await page.keyboard.press('Enter');\n  await page.keyboard.type('$$\\\\begin{pmat');",

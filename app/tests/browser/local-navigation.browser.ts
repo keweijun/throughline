@@ -57,6 +57,8 @@ test('Help and Settings stay in the top-right corner in a course and in the libr
   expect(inCourse.y).toBeLessThan(56);
   expect(inCourse.x + inCourse.width).toBeGreaterThan(page.viewportSize()!.width - 24);
   expect((await help.boundingBox())!.x).toBeLessThan(inCourse.x);
+  // Settings sits right above the rail's icons.
+  expect(inCourse.x).toBe((await page.locator('#open-search').boundingBox())!.x);
   for (const tool of await rail.getByRole('button').all()) {
     await expect(tool).toHaveCSS('width', '44px');
     await expect(tool).toHaveCSS('height', '44px');

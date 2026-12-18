@@ -66,7 +66,8 @@
     closeLabel?: string;
     /** Escape in the text calls this, as when editing something already saved. */
     oncancel?: () => void;
-    quote?: { text: string; source?: string; id?: string } | null;
+    /** The passage the message is about; `mine` draws it in the learner's highlight green (a note), else the asked yellow. */
+    quote?: { text: string; source?: string; id?: string; mine?: boolean } | null;
     onremovequote?: () => void;
     /** The draft key the attached images are kept under (drafts.images); without one the box takes no images. */
     imagesKey?: string;
@@ -208,7 +209,7 @@
   {/if}
   {#if quote}
     <div class="quote">
-      <blockquote id={quote.id} class="prose asked-passage" use:markdown={{ passage: false, language: locale.language, text: quote.text }}></blockquote>
+      <blockquote id={quote.id} class="prose asked-passage" class:mine={quote.mine} use:markdown={{ passage: false, language: locale.language, text: quote.text }}></blockquote>
       <p class="from">
         {#if quote.source}<span>{t("From {source}", { source: quote.source })}</span>{/if}
         <button type="button" class="link" onclick={onremovequote}>{t("Remove quote")}</button>

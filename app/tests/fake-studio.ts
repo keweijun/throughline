@@ -2,11 +2,13 @@
 //
 // It logs every message it receives to <log> as JSON lines. A turn's text picks its script: "approve" asks to run a
 // command and replies with the learner's decision, "ask" asks a question and replies with the answer, "wait" keeps
-// running until it is steered or interrupted, "go silent" starts a turn and then stops answering anything, "ignore stop"
+// running until it is steered or interrupted, "busy" works through a long turn with lots of output until the test ends
+// it, "go silent" starts a turn and then stops answering anything, "ignore stop"
 // keeps running and answers `turn/interrupt` without ever ending the turn, "interview" asks two questions in its answer,
 // "links" answers with links to files; anything else replies "done". A turn with an output schema writes a chat's title
 // from the first words of its prompt. With `old` it lacks `turn/steer`, as an older Codex would.
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 const [logPath, mode = ''] = process.argv.slice(2);
 const old = mode === 'old';
@@ -35,6 +37,73 @@ function message(tid: string, turn: string, text: string, item = 'm') {
   turns[turn].items.push({ ...entry, text });
 }
 
+/** A long turn as Codex works through a big request: commentary, reasoning, reads, searches and commands with long
+ * output, streamed in small pieces; then a command that prints a line every 50 ms until the test creates
+ * `busy.release` beside the log, and the answer. Yields during the wait so `thread/turns/list` and title turns are
+ * answered while it runs, as real Codex does. */
+async function busy(tid: string, turn: string, steps: number) {
+  const item = (entry: Doc, deltas: string[] = [], method = '', key = 'delta') => {
+    note('item/started', { threadId: tid, turnId: turn, item: 'status' in entry ? { ...entry, status: 'inProgress' } : entry });
+    for (const delta of deltas) note(method, { threadId: tid, turnId: turn, itemId: entry.id, [key]: delta });
+    note('item/completed', { threadId: tid, turnId: turn, item: entry });
+    turns[turn].items.push(entry);
+  };
+  for (let n = 0; n < steps; n++) {
+    item({ type: 'agentMessage', id: `${turn}-c${n}`, text: `Looking at part ${n}.`, phase: 'commentary' });
+    item({ type: 'reasoning', id: `${turn}-r${n}`, summary: [`Part ${n} needs a check.`], content: [] });
+    const looks: [string, Doc][] = [
+      ['read', { name: `notes${n}.md`, path: `inputs/notes${n}.md` }],
+      ['search', { query: `term${n}`, path: 'inputs' }],
+    ];
+    looks.forEach(([kind, extra], k) =>
+      item({
+        type: 'commandExecution',
+        id: `${turn}-x${n}-${k}`,
+        command: `/bin/zsh -lc 'look ${n} ${k}'`,
+        cwd: '.',
+        status: 'completed',
+        commandActions: [{ type: kind, command: `look ${n} ${k}`, ...extra }],
+        aggregatedOutput: 'line\n'.repeat(50),
+        exitCode: 0,
+      }),
+    );
+    const output = Array.from({ length: 400 }, (_, i) => `output ${n} line ${i} ` + 'x'.repeat(60) + '\n');
+    const chunks: string[] = [];
+    for (let i = 0; i < output.length; i += 20) chunks.push(output.slice(i, i + 20).join(''));
+    item(
+      {
+        type: 'commandExecution',
+        id: `${turn}-run${n}`,
+        command: `/bin/zsh -lc 'python build.py ${n}'`,
+        cwd: '.',
+        status: 'completed',
+        commandActions: [{ type: 'unknown', command: `python build.py ${n}` }],
+        aggregatedOutput: output.join(''),
+        exitCode: 0,
+      },
+      chunks,
+      'item/commandExecution/outputDelta',
+    );
+  }
+  const release = join(dirname(logPath), 'busy.release');
+  const watch: Doc = { type: 'commandExecution', id: `${turn}-watch`, command: "/bin/zsh -lc 'python build.py --watch'", cwd: '.', status: 'inProgress', commandActions: [{ type: 'unknown', command: 'python build.py --watch' }], aggregatedOutput: '', exitCode: null };
+  turns[turn].items.push(watch);
+  note('item/started', { threadId: tid, turnId: turn, item: { ...watch } });
+  const printed: string[] = [];
+  while (!existsSync(release)) {
+    printed.push(`watching line ${printed.length} ` + 'x'.repeat(60) + '\n');
+    watch.aggregatedOutput = printed.join('');
+    note('item/commandExecution/outputDelta', { threadId: tid, turnId: turn, itemId: watch.id, delta: printed.at(-1) });
+    await new Promise((done) => setTimeout(done, 50));
+  }
+  watch.status = 'completed';
+  watch.exitCode = 0;
+  watch.aggregatedOutput = printed.join('');
+  note('item/completed', { threadId: tid, turnId: turn, item: { ...watch } });
+  message(tid, turn, 'All parts are built.');
+  finish(tid, turn);
+}
+
 function finish(tid: string, turn: string, status = 'completed') {
   turns[turn].status = status;
   turns[turn].completedAt = now();
@@ -42,7 +111,7 @@ function finish(tid: string, turn: string, status = 'completed') {
   note('turn/completed', { threadId: tid, turn: turns[turn] });
 }
 
-function handle(request: Doc) {
+async function handle(request: Doc) {
   const { method, id: rid } = request;
   const params: Doc = request.params ?? {};
   if (method === undefined && waiting.has(rid)) {
@@ -50,7 +119,7 @@ function handle(request: Doc) {
     waiting.delete(rid);
     const result = request.result ?? {};
     if (kind === 'approve') message(tid, turn, 'decision: ' + String(result.decision));
-    else message(tid, turn, 'answer: ' + JSON.stringify(sortKeys(result.answers)));
+    else message(tid, turn, 'answer: ' + jsonDumps(sortKeys(result.answers)));
     finish(tid, turn);
     return;
   }
@@ -131,6 +200,8 @@ function handle(request: Doc) {
           questions: [{ id: 'goal', header: 'Goal', question: 'What for?', isOther: true, isSecret: false, options: [{ label: 'Exam', description: '' }] }],
         },
       });
+    } else if (text.includes('busy')) {
+      void busy(tid, turn, 16);
     } else if (text.includes('go silent')) {
       silent = true;
     } else if (text.includes('ignore stop')) {
@@ -186,6 +257,13 @@ function handle(request: Doc) {
   send({ id: rid, result: reply });
 }
 
+/** Python's json.dumps: ", " and ": " between items. */
+function jsonDumps(value: unknown): string {
+  if (Array.isArray(value)) return '[' + value.map(jsonDumps).join(', ') + ']';
+  if (value && typeof value === 'object') return '{' + Object.entries(value).map(([k, v]) => JSON.stringify(k) + ': ' + jsonDumps(v)).join(', ') + '}';
+  return JSON.stringify(value ?? null);
+}
+
 function sortKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortKeys);
   if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map((k) => [k, sortKeys((value as Doc)[k])]));
@@ -202,6 +280,6 @@ for await (const chunk of Bun.stdin.stream()) {
     buffer = buffer.slice(index + 1);
     if (!line.trim()) continue;
     if (logPath) appendFileSync(logPath, line + '\n');
-    handle(JSON.parse(line));
+    await handle(JSON.parse(line));
   }
 }

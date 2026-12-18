@@ -5,6 +5,7 @@
   import { t, diagnostic, type MessageKey } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
   import { reader, type AnnotationSource } from '../lib/reader.svelte';
+  import { host } from '../lib/host.svelte';
   import { live } from '../lib/live.svelte';
   import { annotationPassage } from '../lib/highlight';
   import PdfReader from './PdfReader.svelte';
@@ -98,7 +99,7 @@
       {#if details && s.verification !== 'verified'}
         <div class="details">
           <p class="muted">{t("Not yet checked against the original. Compare formulas and figures with the page itself. Select text to ask about it.")}</p>
-          {#if reader.studio}
+          {#if reader.studio && host.offer.learn && host.offer.studio !== false}
             <p class="muted">
               <button class="btn btn-link" onclick={() => reader.studio?.(t('$throughline review {location} (source {source}, unit {unit}) in the course {course}', { location: label, source: s.source_id, unit: s.unit_id, course: app.title }), { label, text: `source ${s.source_id}, unit ${s.unit_id} (${label})` })}>
                 {t('Check this location in Studio')}

@@ -113,7 +113,7 @@
 <style>
   .topbar {
     position: relative;
-    --course-label: 1.1rem;
+    --course-label: 1rem;
     container: course-bar / inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

@@ -1,4 +1,5 @@
 import { api, ApiError, scoped } from './api';
+import { site } from './base';
 import { t } from './i18n.svelte';
 import type { Ref } from './reader.svelte';
 
@@ -207,7 +208,7 @@ class StudioStore {
   /** Studio's notifications arrive on their own stream, opened when Studio is first needed and kept open. */
   listen() {
     if (this.#events || typeof EventSource === 'undefined') return;
-    const events = new EventSource('/api/studio/events');
+    const events = new EventSource(site('/api/studio/events'));
     events.addEventListener('studio', (message) => this.apply(JSON.parse((message as MessageEvent).data) as StudioEvent));
     this.#events = events;
   }

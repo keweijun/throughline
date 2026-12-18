@@ -6,6 +6,7 @@
   import { courseColour } from '../lib/courseColour';
   import { course as app } from '../lib/course.svelte';
   import { live } from '../lib/live.svelte';
+  import { host } from '../lib/host.svelte';
 
   let open = $state(false);
   let filter = $state('');
@@ -15,7 +16,7 @@
   // Today's course picker over the session's courses; All courses comes with the library lane.
   const title = $derived(app.title);
   const matches = $derived(app.courses.filter((c) => c.title.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase())));
-  const openCourse = (key: string) => (location.search = `?course=${encodeURIComponent(key)}`);
+  const openCourse = (key: string) => (host.openCourse ? host.openCourse(key) : (location.search = `?course=${encodeURIComponent(key)}`));
 
   $effect(() => {
     if (!open) return;

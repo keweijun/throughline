@@ -17,7 +17,8 @@ const woff2Only = {
 
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
-  base: '/',
+  // A host serving the app under a path builds the page with it: VITE_BASE=/learn/ bun run build:web.
+  base: process.env.VITE_BASE ?? '/',
   plugins: [woff2Only, svelte()],
   build: {
     outDir: '../dist/web',

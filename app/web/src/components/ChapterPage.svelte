@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { host } from '../lib/host.svelte';
   import InlineConfirm from './InlineConfirm.svelte';
   import { t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
@@ -91,7 +92,7 @@
     {#if !ids.length}
       <section class="unbuilt empty-state">
         <h2>{t("This chapter is not built yet")}</h2>
-        <ChapterBuild {chapter} />
+        {#if host.offer.learn}<ChapterBuild {chapter} />{/if}
       </section>
     {:else}
       <section aria-labelledby="sections-title">
@@ -116,7 +117,7 @@
         <p class="note">{t("Key points and a drill on this chapter open once you have studied one of its sections.")}</p>
       {/if}
 
-      {#if isCurrent && following && app.chapterOf(following.id)?.id !== chapterId}
+      {#if host.offer.learn && isCurrent && following && app.chapterOf(following.id)?.id !== chapterId}
         <section class="actions" class:asking={confirmSkip} aria-label={t("Chapter actions")}>
           {#if confirmSkip}
             <InlineConfirm message={skipMessage} confirmLabel={t("Skip this chapter")} cancelLabel={t("Keep studying it")} onconfirm={skip} oncancel={() => (confirmSkip = false)} />

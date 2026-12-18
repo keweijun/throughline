@@ -1,6 +1,7 @@
 // The side panel and the reader (today's store: panel*, source*, openSource, sourceView), over the new server's routes.
 // A source location's view is fetched once (revisions never change). The source list reads the live copy's sources and
 // source_revisions; which sections use each document comes from GET /sources, since coverage and links are bodies.
+import { site } from './base';
 import { live } from './live.svelte';
 import { t } from './i18n.svelte';
 
@@ -93,7 +94,7 @@ class Reader {
 
   /** A course URL for the open course. */
   url(path: string) {
-    return `/api/courses/${encodeURIComponent(live.key ?? '')}${path}`;
+    return site(`/api/courses/${encodeURIComponent(live.key ?? '')}${path}`);
   }
 
   /** Source revisions never change, so each location is fetched once. */

@@ -26,6 +26,7 @@ export interface CourseEntry {
 }
 
 export interface Courses {
+  /** The courses `who` studies, for the page's course switcher (a host may list none and offer its own). */
   list(who: Identity): Promise<CourseEntry[]>;
   /** The course `key` names, if `who` may open it. */
   find(who: Identity, key: string): Promise<CourseEntry | null>;
@@ -35,8 +36,12 @@ export interface Courses {
 export interface Offer {
   /** Library, settings and course management. */
   library: boolean;
-  /** Whether the person can learn here (start lessons, answer); false is read-only. */
+  /** Whether the person can learn here (start lessons, answer); false is read-only: the page hides every control that
+   * changes the course, and the server refuses every action. */
   learn: boolean;
+  /** Whether Studio is offered in this course: its place, hand-offs to it and its introduction. Absent: when the host has
+   * a Studio for this person (`Seams.studio`). */
+  studio?: boolean;
 }
 
 export interface Offers {
@@ -47,7 +52,8 @@ export interface Offers {
 export interface Seams {
   people: People;
   courses: Courses;
-  /** How the model is reached: for one person in one course. */
+  /** How the model is reached for a course. `who` is the person whose request opened it; a course stays open across
+   * requests, so a host charges the model to the course's owner, not to whoever happens to be reading it. */
   models(who: Identity, course: CourseEntry): ModelAccess;
   /** How Studio's agent is reached, the model seam's other half: lessons send a prompt and read a reply (`models`),
    * Studio works on course folders with tools over chats the learner returns to. Locally one Studio over Codex's App

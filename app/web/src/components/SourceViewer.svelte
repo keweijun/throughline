@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { site } from '../lib/base';
   import Icon from './Icon.svelte';
   import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronLeft, ExternalLink, X } from 'lucide';
   import { t, diagnostic, type MessageKey } from '../lib/i18n.svelte';
@@ -113,7 +114,7 @@
       {#key `${s.source_id}/${s.revision}`}
         <div class="pdf">
         <PdfReader
-          url={s.pdf_url.split('#')[0]}
+          url={site(s.pdf_url.split('#')[0])}
           document="{s.source_id}/{s.revision}"
 
           {page}

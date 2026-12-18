@@ -101,7 +101,7 @@
 {/snippet}
 
 {#if !conceptId || !concept}
-  <section class="empty empty-state">
+  <section class="empty empty-state centered">
     <h2>{t("No learning route yet")}</h2>
     <p>{t("Codex builds the route from your files. This page updates by itself when it is done.")}</p>
     {#if app.title && host.offer.learn && host.offer.studio !== false}
@@ -136,7 +136,7 @@
       <div class="eyebrow-row">
         {#if chapter && app.chapters.length > 1}
           <p class="eyebrow">
-            <button class="chapter-link" onclick={() => app.viewChapter(chapter.id)}>{chapter.title}</button>
+            <button class="link chapter-link" onclick={() => app.viewChapter(chapter.id)}>{chapter.title}</button>
             · {t('Section {number} of {total}', { number: chapter.section_ids.indexOf(conceptId) + 1, total: chapter.section_ids.length })}
           </p>
         {:else}
@@ -291,8 +291,7 @@
 
 <style>
   .empty {
-    max-width: var(--measure);
-    margin: 4rem auto;
+    margin-block: 4rem;
   }
 
   /* A preview is a choice, distinct from an empty panel. */
@@ -336,16 +335,6 @@
 
   .chapter-link {
     text-align: left;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .chapter-link:hover {
-    text-decoration: underline;
   }
 
   .previewing-actions {

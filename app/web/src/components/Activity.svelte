@@ -188,7 +188,7 @@
             </div>
           {/each}
         {:else}
-          <p class="empty">{t('Nothing recorded on this day.')}</p>
+          <p class="empty panel-empty">{t('Nothing recorded on this day.')}</p>
         {/if}
       </div>
     </section>
@@ -344,7 +344,5 @@
 
   .empty {
     padding: 0.875rem 1rem;
-    color: var(--pencil);
-    font-size: var(--step--1);
   }
 </style>

@@ -74,14 +74,14 @@
     <Icon icon={X} size={16} />
   </button>
   <header>
-    <h2 id="help-title">{t('Help')}</h2>
+    <h2 class="title-dialog" id="help-title">{t('Help')}</h2>
     <p class="lead">{t('What you can do, from the whole app down to the section you are reading.')}</p>
   </header>
 
   <div class="levels">
     {#each levels as level (level.title)}
       <section aria-labelledby="help-{level.title}">
-        <h3 id="help-{level.title}">{t(level.title)}</h3>
+        <h3 class="title-group" id="help-{level.title}">{t(level.title)}</h3>
         <ul>
           {#each level.items as item (item.title)}
             <li>
@@ -114,11 +114,6 @@
     padding-right: var(--control);
   }
 
-  h2 {
-    font-family: var(--serif);
-    font-size: var(--step-2);
-    font-weight: 600;
-  }
 
   .lead {
     margin-top: 0.3rem;
@@ -135,10 +130,6 @@
     margin-bottom: 0.6rem;
     padding-bottom: 0.35rem;
     border-bottom: 1px solid var(--rule);
-    font-size: var(--step--1);
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    color: var(--pencil);
   }
 
   ul {

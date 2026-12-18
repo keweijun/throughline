@@ -12,8 +12,9 @@ import { packageRoutes } from './library/package-routes';
 import { settingsRoutes, Seen, TeacherSettings } from './settings';
 import { CodexStatus, checkRoutes, codexAnswers, codexChecks, probeModel } from './checks';
 import { Launcher, launcherRoutes } from './launcher';
-import { guard, hostRoutes, type SignIn } from './host';
+import { guard, hostRoutes, stateDir, type SignIn } from './host';
 import { findPage, pageRoutes, PAGE_DIR } from './page';
+import { updateRoutes, type UpdateRouteOptions } from './updates';
 
 /** Where the built page is in a checkout (app/dist/web); a compiled executable serves its embedded copy (local/page.ts). */
 export const PAGE = PAGE_DIR;
@@ -38,8 +39,11 @@ export interface ServerOptions {
   /** Studio over Codex (localStudio), or null for none (tests). */
   studio?: Studio | null;
   /** The learner's host (`throughline open`): requests pass the loopback guard and, with `signIn`, need the host key or
-   * the sign-in cookie; `/api/shutdown` calls `onStop`. Without it (tests, the developer `serve`), nothing is guarded. */
-  host?: { signIn: SignIn | null; onStop: (() => void) | null };
+   * the sign-in cookie; `/api/shutdown` calls `onStop`; self-update calls `release` before spawning the new host.
+   * Without it (tests, the developer `serve`), nothing is guarded. */
+  host?: { signIn: SignIn | null; onStop: (() => void) | null; release?: () => Promise<void> };
+  /** Overrides for `/api/about` and `/api/update*` (primarily for tests). */
+  updates?: Partial<UpdateRouteOptions>;
 }
 
 export function startServer(options: ServerOptions): Started {
@@ -62,6 +66,13 @@ export function startServer(options: ServerOptions): Started {
   settingsRoutes(app, { settings, seen, models: options.models ? async () => [] : undefined });
   checkRoutes(app, options.checks ?? new CodexStatus(codexChecks, async () => codexAnswers(await probeModel(settings))));
   launcherRoutes(app, options.launcher ?? new Launcher(), () => seen.all().includes('launcher'));
+  updateRoutes(app, {
+    stateDir: stateDir(options.library),
+    port: () => listeningPort,
+    studioBusy: () => (options.studio?.active.size ?? 0) > 0,
+    release: options.host?.release,
+    ...options.updates,
+  });
   // The built page, with index.html for every other path (the page routes itself).
   pageRoutes(app, page);
   const listening = Bun.serve({ port: options.port ?? 0, hostname: '127.0.0.1', fetch: app.fetch, idleTimeout: 0 });

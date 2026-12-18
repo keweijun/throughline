@@ -2,12 +2,17 @@
   import { t } from '../lib/i18n.svelte';
   import { learning } from '../lib/learning.svelte';
   import { hover, passagesAt } from '../lib/highlight';
+  import HoverCard, { OPEN_DELAY } from './HoverCard.svelte';
+  import { questionText } from '../lib/markdown';
 
   // A passage the learner asked about or highlighted answers the pointer: it darkens, the pointer becomes a hand, and
   // what it holds (the question, or the note) shows beside it. Clicking it is SelectionAsk's: a question opens its thread,
   // a highlight its toolbar.
   type Shown = { kind: 'asked' | 'mine'; ids: string[]; rect: DOMRect };
   let shown = $state<Shown | null>(null);
+  // The passage darkens at once; what it holds shows after the same pause as every hover card.
+  let ready = $state(false);
+  let readyTimer: ReturnType<typeof setTimeout> | undefined;
   let frame = 0;
   let last: { x: number; y: number } | null = null;
 
@@ -25,10 +30,17 @@
     if (!hit) return leave();
     hover(hit.kind, hit.ranges);
     document.documentElement.classList.add('over-passage');
+    const same = shown && shown.kind === hit.kind && shown.ids.join() === hit.ids.join();
     shown = { kind: hit.kind, ids: hit.ids, rect: hit.rect };
+    if (!same && !ready) {
+      clearTimeout(readyTimer);
+      readyTimer = setTimeout(() => (ready = true), OPEN_DELAY);
+    }
   }
 
   function leave() {
+    clearTimeout(readyTimer);
+    ready = false;
     if (!shown) return;
     hover(null);
     document.documentElement.classList.remove('over-passage');
@@ -61,64 +73,18 @@
         ? lines.length > 1 ? t('{count} notes on this passage', { count: lines.length }) : t('Your note on this passage')
         : lines.length > 1 ? t('{count} questions about this passage', { count: lines.length }) : t('Your question about this passage'),
   );
-  // Below the line hovered, or above it near the window's foot.
-  const below = $derived(!shown || shown.rect.bottom + 160 < window.innerHeight);
 </script>
 
 <svelte:document onpointermove={onPointerMove} onpointerdown={leave} />
 
-{#if shown && lines.length}
-  <div
-    class="passage-peek popover"
-    class:below
-    role="tooltip"
-    style:left="{Math.max(8, Math.min(shown.rect.left, window.innerWidth - 336))}px"
-    style:top={below ? `${shown.rect.bottom + 6}px` : undefined}
-    style:bottom={below ? undefined : `${window.innerHeight - shown.rect.top + 6}px`}
-  >
-    <p class="title">{title}</p>
-    {#each lines as line}<p class="text">{line}</p>{/each}
-  </div>
+{#if shown && ready && lines.length}
+  <HoverCard anchor={shown.rect}>
+    <p class="hc-label">{title}</p>
+    {#each lines as line}<p class="hc-entry" use:questionText={line}></p>{/each}
+  </HoverCard>
 {/if}
 
 <style>
-  .passage-peek {
-    position: fixed;
-    z-index: 40;
-    display: grid;
-    gap: 0.35rem;
-    width: max-content;
-    max-width: 20rem;
-    padding: 0.55rem 0.7rem;
-    font-family: var(--sans);
-    font-size: var(--step--1);
-    pointer-events: none;
-    animation: enter-rise var(--quick) var(--ease-out);
-  }
-
-  .title {
-    margin: 0;
-    font-weight: 600;
-    color: var(--pencil);
-  }
-
-  .text {
-    margin: 0;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
-    overflow: hidden;
-    color: var(--ink);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-
-  .text + .text {
-    padding-top: 0.35rem;
-    border-top: 1px solid var(--rule);
-  }
-
   :global(html.over-passage .prose) {
     cursor: pointer;
   }

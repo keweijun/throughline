@@ -1069,6 +1069,15 @@ const messages = {
   "to move": "选择",
   "to open": "打开",
   "to switch category": "切换类别",
+  "Core idea": "核心概念",
+  "Supporting idea": "辅助概念",
+  "Taught": "已讲过",
+  "Not taught yet": "还没讲到",
+  "Needs first": "先要懂",
+  "Used by": "后面用到",
+  "Confused with": "易混淆",
+  "Go back": "返回",
+  "{count} more": "另 {count} 个",
 } as const;
 export type MessageKey
  = keyof typeof messages;

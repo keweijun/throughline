@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { execute } from '../../core/ops/registry';
 import '../../core/ops/modules';
 import { writeGuard } from '../../local/library/moving';
-import { startServer } from '../../local/serve';
+import { startServer, type ServerOptions } from '../../local/serve';
 import { TeacherSettings } from '../../local/settings';
 import type { Studio } from '../../core/studio/studio';
 import type { Doc } from '../../core/db/record';
@@ -73,12 +73,12 @@ export function sleep(seconds: number): Promise<void> {
 }
 
 /** Serves course folders (or a library) and prints the port, as `serve(..., on_ready=print)` did. `settings` is the
- * teacher settings file (`settings=TeacherSettings(...)`), `studio` a Studio (`studio_command=...`, see localStudio). */
-export function serve(options: { folders?: string[]; library?: string; models: ModelAccess; settings?: string; studio?: Studio }): void {
+ * teacher settings file (`settings=TeacherSettings(...)`), `studio` a Studio (`studio_command=...`, see localStudio);
+ * any other ServerOptions (checks, launcher, host, openPath, modelList) pass through. */
+export function serve(options: Omit<ServerOptions, 'folders' | 'port' | 'settings' | 'studio'> & { folders?: string[]; settings?: string; studio?: Studio }): void {
   const started = startServer({
+    ...options,
     folders: options.folders ?? [],
-    library: options.library,
-    models: options.models,
     settings: options.settings ? new TeacherSettings(options.settings) : undefined,
     studio: options.studio ?? null,
     port: Number(process.argv[2] ?? 0),

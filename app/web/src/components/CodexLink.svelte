@@ -3,6 +3,7 @@
   import Icon from './Icon.svelte';
   import type { Snippet } from 'svelte';
   import { t } from '../lib/i18n.svelte';
+  import { course as app } from '../lib/course.svelte';
   import { live } from '../lib/live.svelte';
   import { drafts } from '../lib/drafts.svelte';
   import { showStudio } from '../lib/places.svelte';
@@ -22,12 +23,10 @@
     children,
   }: { prompt: string; class?: string; chat?: boolean; origin?: StudioOrigin | null; onfollow?: () => void; children: Snippet } = $props();
 
-  // The library folder Codex's chat works in is not in the live copy (today's library.root, lane D's library); without
-  // it the chat opens wherever Codex starts.
-  const root = '';
+  const root = $derived(app.library?.root ?? '');
   /** A new Codex chat (working in the library folder) with the request typed in but not sent, so files can be attached. */
-  const href = $derived(`codex://new?prompt=${encodeURIComponent(prompt)}${root ? `&path=${encodeURIComponent(root)}` : ''}`);
-  const inStudio = $derived(!chat && live.loaded);
+  const href = $derived(`codex://new?prompt=${encodeURIComponent(prompt)}&path=${encodeURIComponent(root)}`);
+  const inStudio = $derived(!chat && live.loaded && !app.libraryOpen);
 
   let copied = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -60,15 +59,15 @@
       return;
     }
     void copy();
-    window.location.href = href;
+    if (root) window.location.href = href;
   }
 </script>
 
-{#if live.loaded}
+{#if root || inStudio}
   <a
     class="codex-link {className}"
     class:copied
-    href={inStudio ? '#studio' : href}
+    href={root ? href : '#studio'}
     onclick={follow}
     title={copied ? t('If Codex did not open, paste it into any Codex chat.') : undefined}
   >

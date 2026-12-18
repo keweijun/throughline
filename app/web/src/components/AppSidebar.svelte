@@ -1,14 +1,13 @@
 <script lang="ts">
   import { courseColour } from '../lib/courseColour';
-  import { PanelLeftClose, PanelLeftOpen } from 'lucide';
+  import { courseList } from '../lib/courseList';
+  import { LayoutGrid, CircleHelp, Settings, PanelLeftClose, PanelLeftOpen } from 'lucide';
   import { t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
-  import { live } from '../lib/live.svelte';
+  import type { LibraryCourse } from '../lib/types';
   import Icon from './Icon.svelte';
   import { host } from '../lib/host.svelte';
 
-  // Today's app sidebar with what this page has: the brand and the learner's courses. The library, Help and Settings
-  // come with their lanes.
   let { expanded = $bindable() }: { expanded: boolean } = $props();
   let filter = $state('');
   expanded = read();
@@ -35,12 +34,20 @@
     }
   }
 
-  const matching = $derived(app.courses.filter((c) => c.title.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase())));
+  $effect(() => {
+    if (host.offer.library && !host.slots.rail && !app.library && !app.libraryError && !app.signedOut) void app.loadLibrary(true);
+  });
 
-  function open(key: string) {
-    if (key === live.key) return;
-    if (host.openCourse) host.openCourse(key);
-    else location.search = `?course=${encodeURIComponent(key)}`;
+  const courses = $derived(courseList(app.library, ''));
+  const matching = $derived(courseList(app.library, filter));
+
+  const isOpen = (course: LibraryCourse) => !app.libraryOpen && course.path === app.library?.active;
+  function open(course: LibraryCourse) {
+    if (app.phone) close();
+    filter = '';
+    if (course.path === app.library?.active) app.libraryOpen = false;
+    else if (host.openCourse && course.key) host.openCourse(course.key);
+    else void app.openCourse(course.name);
   }
 </script>
 
@@ -65,25 +72,44 @@
 
     {#if host.slots.rail}
       <host.slots.rail {expanded} expand={() => setExpanded(true)} />
-    {:else if expanded && app.courses.length}
-      <div class="rule" aria-hidden="true"></div>
-      <input type="search" placeholder={t('Find a course')} aria-label={t('Find a course')} bind:value={filter} />
-      <ul class="course-list" aria-label={t('Courses')}>
-        {#each matching as course (course.key)}
-          {@const name = course.title}
-          <li>
-            <button class="row course" style:--course-ink={courseColour(name)} aria-current={course.key === live.key ? 'page' : undefined} onclick={() => open(course.key)} aria-label={name} title={name}>
-              <span class="label">{name}</span>
-            </button>
-          </li>
-        {:else}
-          <li class="none">{t('No matching courses')}</li>
-        {/each}
-      </ul>
+    {:else}
+      {#if host.offer.library}
+        <button id="open-courses" class="row" class:rail-tool={!expanded} aria-current={app.libraryOpen ? 'page' : undefined} onclick={() => { if (app.phone && expanded) close(); app.showLibrary(); }} aria-label={t('All courses')} data-tip={expanded ? undefined : t('All courses')}>
+          <span class="glyph"><Icon icon={LayoutGrid} /></span>
+          {#if expanded}<span class="label">{t('All courses')}</span>{/if}
+        </button>
+      {/if}
+
+      {#if expanded && courses.length && host.offer.library}
+        <div class="rule" aria-hidden="true"></div>
+        <input type="search" placeholder={t('Find a course')} aria-label={t('Find a course')} bind:value={filter} />
+        <ul class="course-list" aria-label={t('Courses')}>
+          {#each matching as course (course.path)}
+            {@const name = course.title ?? course.name}
+            <li>
+              <button class="row course" style:--course-ink={courseColour(name)} aria-current={isOpen(course) ? 'page' : undefined} onclick={() => open(course)} aria-label={name} title={name}>
+                <span class="label">{name}</span>
+                {#if course.current}<small>{course.current}</small>{/if}
+              </button>
+            </li>
+          {:else}
+            <li class="none">{t('No matching courses')}</li>
+          {/each}
+        </ul>
+      {/if}
     {/if}
   </div>
 
-  <div class="bottom"></div>
+  <div class="bottom">
+    <button id="open-help" class="row" class:rail-tool={!expanded} onclick={() => (app.helpOpen = true)} aria-label={t('Help')} data-tip={t('Help and keyboard shortcuts (?)')}>
+      <span class="glyph"><Icon icon={CircleHelp} /></span>
+      {#if expanded}<span class="label">{t('Help')}</span>{/if}
+    </button>
+    {#if host.offer.library}<button id="open-settings" class="row" class:rail-tool={!expanded} onclick={() => (app.settingsOpen = true)} aria-label={t('Settings')} data-tip={t('Settings: teacher, appearance and about')}>
+      <span class="glyph"><Icon icon={Settings} />{#if app.update?.available}<span class="dot" title={t('Update available')}></span>{/if}</span>
+      {#if expanded}<span class="label">{t('Settings')}</span>{/if}
+    </button>{/if}
+  </div>
 </nav>
 
 <style>
@@ -206,6 +232,14 @@
     color: var(--pencil);
   }
 
+  .glyph {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    justify-content: center;
+    width: 1.75rem;
+  }
+
   .label {
     min-width: 0;
     overflow: hidden;
@@ -231,6 +265,16 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .dot {
+    position: absolute;
+    top: -0.1rem;
+    right: 0.15rem;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: var(--radius-pill);
+    background: var(--marker);
   }
 
   .mark {
@@ -267,6 +311,15 @@
     width: 3px;
     border-radius: var(--radius-pill);
     background: var(--course-ink);
+  }
+
+  .course small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--pencil);
+    font-size: var(--step--2);
+    font-weight: 400;
   }
 
   .none {

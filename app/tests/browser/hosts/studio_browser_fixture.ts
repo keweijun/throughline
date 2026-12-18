@@ -34,6 +34,8 @@ process.env.PATH = `${bin}:${process.env.PATH}`;
 
 /** Lessons suggest a change to the course, which opens in Studio (ADR 0016). */
 serve({
+  // serve(course, library_root=library): the course is open first.
+  folders: [course],
   library,
   settings: join(root, 'config', 'settings.json'),
   studio: localStudio(library, new CodexAgent(process.env.STUDIO_REAL ? undefined : fake), join(root, 'config', 'studio.json')),

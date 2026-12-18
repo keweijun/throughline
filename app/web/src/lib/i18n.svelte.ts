@@ -429,6 +429,11 @@ const messages = {
   "Make a one-page cheat sheet of {course} as a PDF, covering": "把 {course} 做成一页 PDF 速查表，内容包括",
   "Review the pages of {course} that still need checking.": "核对 {course} 中仍需检查的页面。",
   "just now": "刚刚",
+  "All": "全部",
+  "Chapter": "本章",
+  "Chapter recap and quiz": "本章回顾与测验",
+  "Elsewhere in the course": "课程其他位置",
+  "Section": "本节",
 } as const;
 export type MessageKey
  = keyof typeof messages;

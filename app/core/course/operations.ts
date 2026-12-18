@@ -7,6 +7,7 @@ import { join, pyDumps, type Doc } from '../db/record';
 import { readPlan } from '../convert/mappings';
 import { Records, OperationError } from './records';
 import { pyShuffle } from './pyrandom';
+import { pyEqual } from './pystr';
 import { fromCheck, ideaKey, memoryEntries, memoryForPrompt, memoryNote } from './memory';
 export { fromCheck, ideaKey, memoryEntries, memoryForPrompt, memoryNote };
 
@@ -279,7 +280,26 @@ export function streamStart(r: Records, plan: Plan, request: Doc): { turn: Doc; 
     if (!isDoc(request.lesson_step)) throw new OperationError('invalid_request', 'A prepared step names its lesson_step');
     snapshot.lesson_step = request.lesson_step;
   }
-  // A side question's turn carries its branch; side questions are lane A's, so a lesson step never has one here.
+  // A side question's turn carries its branch, with the conversation so far and the sources of the passage it quotes.
+  const branch = r.list<Doc>('web_branches').find((b) => [b.turn_id, b.supplement_turn_id, ...((b.replies as Doc[] | undefined) ?? []).map((x) => x.turn_id)].includes(id));
+  if (branch) {
+    snapshot.branch = branch;
+    const history = [branch.turn_id, branch.supplement_turn_id, ...((branch.replies as Doc[] | undefined) ?? []).map((x) => x.turn_id)];
+    branch.conversation = history
+      .filter((tid) => tid && tid !== id)
+      .map((tid) => r.turn(tid as string))
+      .filter((prior): prior is Doc => !!prior && prior.status === 'completed')
+      .map((prior) => ({ question: prior.prompt, answer: prior.final_text }));
+    for (const selected of [branch.selected_lecture, branch.selected_exercise]) {
+      if (!isDoc(selected)) continue;
+      for (const ref of (selected.source_refs as Doc[] | undefined) ?? []) {
+        if (sourceRefs.some((x) => pyEqual(x, ref))) continue;
+        sourceRefs.push(ref);
+        // The passage may come from an earlier section, so give the teacher its sources too.
+        (ctx.sources as Doc[]).push({ ...ref, ...sourceUnit(r, ref), stale: isStale(r, ref) });
+      }
+    }
+  }
   const turn: Doc = {
     ...identity,
     source_refs: sourceRefs,

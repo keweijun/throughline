@@ -63,8 +63,9 @@ export function learningRoutes<E extends { Variables: { open: Open } }>(app: Hon
 
   // Drills, review, sheets
   app.get(`${base}/review`, async (c) => {
-    const { course } = c.get('open');
-    const practice = (await executeOn(course, { op: 'practice.list' })) as { tasks: Doc[]; jobs: Doc[] };
+    const { course, teacher } = c.get('open');
+    // Practice.state: jobs completed just before a crash are recorded first.
+    const practice = teacher.learning.practiceState() as { tasks: Doc[]; jobs: Doc[] };
     const listed = ((await executeOn(course, { op: 'review.sets' })) as { sets: Doc[] }).sets;
     const hidden = new Set(listed.filter((s) => s.prepared).map((s) => s.id as string));
     const offers = (await executeOn(course, { op: 'review.warm_ups', now: Date.now() / 1000 })) as {

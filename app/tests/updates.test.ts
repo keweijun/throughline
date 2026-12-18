@@ -186,7 +186,7 @@ describe('update check caching and HTTP routes', () => {
     const dir = makeTmp();
     let studioBusy = true;
     const calls: string[] = [];
-    let spawned: { exe: string; args: string[] } | null = null;
+    const spawned: { exe?: string; args?: string[] } = {};
     const started = startServer({
       folders: [],
       library: join(dir, 'library'),
@@ -196,7 +196,7 @@ describe('update check caching and HTTP routes', () => {
         studioBusy: () => studioBusy,
         executable: '/opt/throughline',
         release: () => void calls.push('release'),
-        spawnRestart: (exe, args) => void ((spawned = { exe, args }), calls.push('spawn')),
+        spawnRestart: (exe, args) => void (Object.assign(spawned, { exe, args }), calls.push("spawn")),
         exit: () => void calls.push('exit'),
       },
     });

@@ -133,12 +133,12 @@ export function convert(folder: string, options: { dryRun?: boolean; log?: (line
   rmSync(target, { force: true });
   rmSync(target + '-journal', { force: true });
   const db = new Db(target, { create: true });
+  const writer = insertWriter(db);
   const unknown: string[] = [];
   let backup: string | null = null;
   try {
     db.exec('PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA foreign_keys = OFF;');
     createSchema(db, false);
-    const writer = insertWriter(db);
     db.exec('BEGIN');
     for (const [namespace, docs] of raw) {
       if (DROPPED.has(namespace)) continue;
@@ -152,6 +152,9 @@ export function convert(folder: string, options: { dryRun?: boolean; log?: (line
       for (const [key, value] of values) mapping.write(writer, namespace, key, value, documents);
     }
     db.exec('COMMIT');
+    // Finalize prepared statements before closing so bun:sqlite releases the OS file handle immediately (required on
+    // Windows before renaming course.sqlite3.converting over course.sqlite3).
+    writer.close();
     const problems = db.all('PRAGMA foreign_key_check');
     if (problems.length) throw new ConversionError('conversion_failed', `Converted rows break ${problems.length} foreign keys: ${JSON.stringify(problems.slice(0, 3))}`);
     db.exec(triggersSql());
@@ -211,6 +214,11 @@ export function convert(folder: string, options: { dryRun?: boolean; log?: (line
     return report(format, counts, verified, unknown, started, read, written, checked, before, fileSize(file), backup, file);
   } catch (error) {
     try {
+      writer.close();
+    } catch {
+      // already finalized
+    }
+    try {
       db.close();
     } catch {
       // already closed
@@ -220,12 +228,18 @@ export function convert(folder: string, options: { dryRun?: boolean; log?: (line
     } catch {
       // already closed
     }
-    if (!options.dryRun) rmSync(target, { force: true });
+    if (!options.dryRun) {
+      try {
+        rmSync(target, { force: true });
+      } catch {
+        // best-effort cleanup; preserve original error
+      }
+    }
     throw error;
   }
 }
 
-function insertWriter(db: Db): Writer {
+function insertWriter(db: Db): Writer & { close(): void } {
   const statements = new Map<string, ReturnType<Db['raw']['prepare']>>();
   return {
     insert(table, values) {
@@ -237,6 +251,10 @@ function insertWriter(db: Db): Writer {
         statements.set(signature, statement);
       }
       statement.run(...(Object.values(values).map((v) => (v === undefined ? null : v)) as Value[] as never[]));
+    },
+    close() {
+      for (const statement of statements.values()) statement.finalize();
+      statements.clear();
     },
   };
 }

@@ -393,6 +393,12 @@ as today. All calls are synchronous, which serialises them as pages.py's lock di
   read by PDFium, and vice versa.
 - **Highlights** are not affected: the reader's text layer is pdf.js's, whatever the server extracted, and passages are
   matched in it ignoring whitespace (`web/src/lib/highlight.ts`). The teacher reads readings where pages have them.
+- **Sub- and superscripts** (owner's 1.0 test): PDFium starts a new line at every raised or lowered glyph, so slide math
+  came out as "N c_i" then "2" alone on the next line, where pypdf kept them together. `joinScripts` (`core/platform/pdf.ts`)
+  joins a line to the one before when their heights overlap by more than a third of the shorter, from PDFium's own
+  character boxes; the text and its order stay PDFium's. On four lecture PDFs of the real course (134 pages) it cut
+  lines of one or two characters from 708 to 427 (pypdf: 299); what remains is mostly stacked display math (sums with
+  limits, fractions), which pypdf also splits.
 - **What the port does**: a revision already stored keeps its units, even when registered again (Python re-extracts the
   same bytes; the result was the same text, so this only matters across the pypdf/PDFium switch). New revisions get
   PDFium's text, `\r\n` made `\n`. If search across line breaks matters, the fix is in `source.search` (match words

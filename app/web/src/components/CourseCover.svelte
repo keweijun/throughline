@@ -2,7 +2,7 @@
   import { courseColour } from '../lib/courseColour';
   import { coverPattern, HEIGHT, WIDTH } from '../lib/covers';
   /** A course as its cover needs it (today's LibraryCourse): its folder name seeds the pattern. */
-  type LibraryCourse = { name: string; title?: string; cover?: { name: string; pattern: string } | null };
+  type LibraryCourse = { name: string; title?: string; cover?: { name: string; pattern: string } | null; ink?: number };
 
   /**
    * A course's cover on its library card (ADR 0027): the subject's short name, chosen by Codex, over the pattern of
@@ -35,7 +35,7 @@
   }
 </script>
 
-<div class="cover" style:--course-ink={courseColour(title)} class:featured class:large class:long aria-hidden="true">
+<div class="cover" style:--course-ink={courseColour(title, course.ink)} class:featured class:large class:long aria-hidden="true">
   <svg viewBox="0 0 {WIDTH} {HEIGHT}" preserveAspectRatio="xMaxYMid slice">
     {#each marks as mark}<path d={mark.d} class={mark.tone} class:dot={mark.dot} class:wide={mark.wide} />{/each}
   </svg>

@@ -7,7 +7,8 @@ import { execute } from '../core/ops/registry';
 import '../core/ops/modules';
 import { localSeams, courseKey } from '../local/seams';
 import { LibraryCourses, libraryRoutes } from '../local/library/routes';
-import { acquireLease, archived, freeName, listCourses, restore, trash, trashed } from '../local/library/library';
+import { acquireLease, archived, freeName, inks, listCourses, restore, trash, trashed } from '../local/library/library';
+import { inkFromTitle } from '../web/src/lib/courseColour';
 import { OperationError } from '../core/course/records';
 import { fixtureCourse, tempDir } from './fixtures';
 import { Scripted } from './scripted';
@@ -49,7 +50,7 @@ describe('the library', () => {
     // course.status, the plan and coverage of a converted course, as `throughline courses` lists them.
     await execute(join(root, 'optics'), { op: 'course.status' });
     const optics = (await listCourses(root)).find((c) => c.name === 'optics')!;
-    expect(Object.keys(optics)).toEqual(['name', 'path', 'title', 'sources', 'concepts', 'needs_review', 'current', 'position', 'goal', 'cover', 'updated', 'archived']);
+    expect(Object.keys(optics)).toEqual(['name', 'path', 'title', 'sources', 'concepts', 'needs_review', 'current', 'position', 'goal', 'cover', 'updated', 'archived', 'ink']);
     expect(optics.concepts).toBe(3);
   });
 
@@ -185,5 +186,34 @@ describe('courses from a newer Throughline', () => {
     const [listed] = await listCourses(root);
     expect(listed.error).toContain('newer version of Throughline (format 9)');
     expect(needsConversion(join(old, 'course.sqlite3'))).toBe(true);
+  });
+
+  test("each course gets a colour the library's other courses don't wear, kept from then on and through the trash", async () => {
+    // The owner's five courses: their titles alone pick only purple and blue (three and two).
+    const titles = ['物理化学', '计算机系统概论', '分析化学期中考：3小时复习', '大学物理期中复习：建模与解题', '数据结构前五章复习'];
+    expect(new Set(titles.map(inkFromTitle)).size).toBe(2);
+    const root = tempDir();
+    for (const [i, title] of titles.entries()) {
+      fixtureCourse(7, join(root, `c${i}`));
+      await execute(join(root, `c${i}`), { op: 'course.rename', title });
+    }
+    const first = await listCourses(root);
+    const given = Object.fromEntries(first.map((c) => [c.name, c.ink as number]));
+    expect(new Set(Object.values(given)).size).toBe(5);
+    // A course keeps its title's colour when nobody else wears it: at least one of each title colour stays.
+    expect(Object.values(given)).toContain(inkFromTitle('物理化学'));
+    expect(inks(root)).toEqual(given);
+    // Listed again, nothing moves; a sixth course gets a sixth colour.
+    fixtureCourse(7, join(root, 'c5'));
+    const again = await listCourses(root);
+    for (const c of again) if (c.name !== 'c5') expect(c.ink).toBe(given[c.name]);
+    expect(new Set(again.map((c) => c.ink)).size).toBe(6);
+    // Deleted and restored, a course wears the colour it had; while away, its colour is free for others.
+    const deleted = await trash(root, 'c2');
+    expect(inks(root).c2).toBeUndefined();
+    restore(root, deleted.id);
+    expect((await listCourses(root)).find((c) => c.name === 'c2')!.ink).toBe(given.c2);
+    // Other keys in the library's own file are kept.
+    expect(JSON.parse(readFileSync(join(root, '.throughline', 'library.json'), 'utf8'))).toHaveProperty('inks');
   });
 });

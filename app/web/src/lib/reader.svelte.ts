@@ -18,6 +18,8 @@ export type SourceView = Ref & {
   verification: string;
   stale: boolean;
   image_url: string | null;
+  /** Width over height of the page, for a picture of it to keep its place while it loads. */
+  aspect?: number | null;
   pdf_url: string | null;
   /** A PDF's page count. */
   pages: number | null;

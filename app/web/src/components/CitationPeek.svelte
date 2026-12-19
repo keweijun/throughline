@@ -4,6 +4,7 @@
   import { markdown, mathSpans } from '../lib/markdown';
   import type { MessageKey } from '../lib/i18n.svelte';
   import HoverCard, { HoverTimer } from './HoverCard.svelte';
+  import { site } from '../lib/base';
 
   /** A citation's page, shown when the learner points at the citation: the source, the page, an excerpt and whether
    * the page was checked against the original. Clicking the citation opens the reader. */
@@ -17,6 +18,14 @@
   const timer = new HoverTimer(() => (rect = null));
 
   const v = $derived(verification(view?.verification));
+  // A page with little text (a slide, a figure, a table) is better seen than quoted: its picture leads the card.
+  const pictured = $derived(!!view?.image_url && (view.text ?? '').replace(/\s+/g, ' ').trim().length < 160);
+  const image = $derived(view?.image_url ? site(view.image_url) : null);
+  let imageLoaded = $state(false);
+  $effect(() => {
+    void image;
+    imageLoaded = false;
+  });
   const excerpt = $derived.by(() => {
     const text = (view?.text ?? '').replace(/\s+/g, ' ').trim();
     if (text.length <= 320) return text;
@@ -64,11 +73,23 @@
     {:else if !view}
       <p class="hc-muted">{t("Looking up the source…")}</p>
     {:else}
-      <p class="hc-eyebrow head">
-        <span class="hc-title title">{view.title}</span>
-        <span class="where">{view.locator?.page ? t('p. {page}', { page: view.locator.page }) : t('line {line}', { line: view.locator?.line ?? '' })}</span>
-      </p>
-      {#if excerpt}<blockquote class="hc-quote prose" use:markdown={{ passage: false, language: locale.language, text: excerpt }}></blockquote>{:else}<p class="hc-muted">{t("No text was extracted at this location.")}</p>{/if}
+      <div class="top" class:with-thumb={image && !pictured}>
+        <p class="hc-eyebrow head">
+          <span class="hc-title title">{view.title}</span>
+          <span class="where">{view.locator?.page ? t('p. {page}', { page: view.locator.page }) : t('line {line}', { line: view.locator?.line ?? '' })}</span>
+        </p>
+        {#if image && !pictured}
+          <span class="thumb" class:loading={!imageLoaded} style:--aspect={view.aspect ?? 0.7727}>
+            <img src={image} alt="" decoding="async" onload={() => (imageLoaded = true)} />
+          </span>
+        {/if}
+      </div>
+      {#if image && pictured}
+        <span class="page-picture" class:loading={!imageLoaded} style:--aspect={view.aspect ?? 0.7727}>
+          <img src={image} alt={t('Page {page} of {title}', { page: view.locator?.page ?? '', title: view.title })} decoding="async" onload={() => (imageLoaded = true)} />
+        </span>
+      {/if}
+      {#if excerpt}<blockquote class="hc-quote prose" use:markdown={{ passage: false, language: locale.language, text: excerpt }}></blockquote>{:else if !pictured}<p class="hc-muted">{t("No text was extracted at this location.")}</p>{/if}
       <p class="hc-foot foot">
         <span class="chip chip-{v.tone}">{t(v.label)}</span>
         <span>{t("Click to open in the reader")}</span>
@@ -78,6 +99,55 @@
 {/if}
 
 <style>
+  /* The source line, and a thumbnail of the page beside it when the excerpt leads. */
+  .top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+
+  .top.with-thumb {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .thumb,
+  .page-picture {
+    display: block;
+    aspect-ratio: var(--aspect);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-s);
+    background: #fff;
+    overflow: hidden;
+  }
+
+  .thumb {
+    width: 3.4rem;
+  }
+
+  /* A page with little text: its picture as wide as the card, no taller than about a third of the window. */
+  .page-picture {
+    width: min(100%, calc(18rem * var(--aspect)));
+    margin-inline: auto;
+  }
+
+  .thumb.loading,
+  .page-picture.loading {
+    background: var(--ground);
+  }
+
+  .thumb img,
+  .page-picture img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .loading img {
+    opacity: 0;
+  }
+
   .head {
     justify-content: space-between;
     flex-wrap: nowrap;

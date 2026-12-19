@@ -42,6 +42,24 @@ export const SKIPS: SpecSkip[] = [
 /** Narrow replacements for specs that assume the earlier navigation, a Python-only endpoint, error name, or binary. */
 export const REWRITES: SpecRewrite[] = [
   {
+    spec: 'reader.spec.ts',
+    reason: "A citation's card quotes a page's reading and shows any other page as a picture; these tests check the excerpt, so their page is a reading.",
+    find: "json: { ...(await response.json()), text } }",
+    replace: "json: { ...(await response.json()), text, reading: true } }",
+  },
+  {
+    spec: 'reader.spec.ts',
+    reason: "A citation's card quotes a page's reading and shows any other page as a picture; this test checks the title against an excerpt.",
+    find: "json: { ...(await response.json()), title } }",
+    replace: "json: { ...(await response.json()), title, reading: true } }",
+  },
+  {
+    spec: 'reader.spec.ts',
+    reason: "A citation's card quotes a page's reading and shows any other page as a picture: the fixture's page has no reading, so mark it read to check its excerpt.",
+    find: "  const peek = page.getByRole('tooltip');\n  // Background preparation can re-render the lesson under a still mouse; hover again until the peek opens.",
+    replace: "  await page.route('**/api/sources/**/page-2', async (route) => {\n    const response = await route.fetch();\n    await route.fulfill({ response, json: { ...(await response.json()), reading: true } });\n  });\n  const peek = page.getByRole('tooltip');\n  // Background preparation can re-render the lesson under a still mouse; hover again until the peek opens.",
+  },
+  {
     spec: 'studio.spec.ts',
     reason: 'A skill named in a message is a .token; .chip is kept for status pills.',
     find: "  await expect(panel.locator('.user .chip')).toHaveText('$throughline');",

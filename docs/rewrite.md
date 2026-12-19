@@ -331,7 +331,7 @@ is `pref` (`throughline:<name>`: theme, palette, reading, language, panel-width,
 the learner's own data is `mine` (`throughline:account:<name>`, in local or session storage: `drafts:`, `screen:`,
 `place:`, `review-scope:`, `studio-handoff`, `library-done`, `updated-to`). `clearAccount()` removes the account data for
 a host whose account changes; the local app never clears anything. Keys from before 1.1.3 were moved once
-(`throughline:moved`): Throughline's own moved, the bare `theme`, `palette`, `reading` and `language` copied and left.
+(`throughline:moved-core`, apart from Online's own `throughline:moved`): Throughline's own moved, the bare `theme`, `palette`, `reading` and `language` copied and left.
 
 **An action** changes the page's copy at once (the optimistic change), POSTs, and is confirmed when its rows arrive on
 the stream (the answer carries the `seq` to wait for) or undone when the server refuses it.

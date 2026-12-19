@@ -11,12 +11,14 @@
  * - `throughline:account:<name>`: the learner's own data (drafts, where they were, the review scope, a Studio hand-off).
  *   A host with accounts removes it with `clearAccount()` when the account changes; locally nothing ever clears it.
  *
- * Learners' keys from before 1.1.3, under their bare names, are moved once (`throughline:moved`).
+ * Learners' keys from before 1.1.3, under their bare names, are moved once (`throughline:moved-core`). The flag is the
+ * core's own: Throughline Online moves its own keys first and marks that with `throughline:moved`, which must not stop
+ * this move.
  */
 
 export const PREFIX = 'throughline:';
 const ACCOUNT = PREFIX + 'account:';
-const MOVED = PREFIX + 'moved';
+const MOVED = PREFIX + 'moved-core';
 
 type Area = 'local' | 'session';
 const area = (where: Area): Storage => (where === 'local' ? localStorage : sessionStorage);

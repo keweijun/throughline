@@ -9,7 +9,7 @@
     <script>
       try {
         // Throughline's preferences (src/lib/storage.ts); before their first move, their old names.
-        const moved = localStorage.getItem('throughline:moved') === '1';
+        const moved = localStorage.getItem('throughline:moved-core') === '1';
         const pref = (name) => localStorage.getItem('throughline:' + name) ?? (moved ? null : localStorage.getItem(name));
         const palette = pref('palette');
         if (palette === 'folio' || palette === 'plum') document.documentElement.dataset.palette = palette;

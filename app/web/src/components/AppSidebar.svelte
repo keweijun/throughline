@@ -87,7 +87,7 @@
           {#each matching as course (course.path)}
             {@const name = course.title ?? course.name}
             <li>
-              <button class="row course" style:--course-ink={courseColour(name)} aria-current={isOpen(course) ? 'page' : undefined} onclick={() => open(course)} aria-label={name} title={name}>
+              <button class="row course" style:--course-ink={courseColour(name, course.ink)} aria-current={isOpen(course) ? 'page' : undefined} onclick={() => open(course)} aria-label={name} title={name}>
                 <span class="label">{name}</span>
                 {#if course.current}<small>{course.current}</small>{/if}
               </button>

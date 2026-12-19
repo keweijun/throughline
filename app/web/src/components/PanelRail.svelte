@@ -115,9 +115,13 @@
     background: var(--sheet);
   }
 
+  /* In the library the rail holds only Help and Settings, fixed in the corner: it takes no width, so the page's
+     scrollbar sits at the window's edge rather than in an empty strip (--inset still lines the corner up). */
   .rail.library {
+    width: 0;
+    padding: 0;
+    border: 0;
     background: transparent;
-    border-color: transparent;
   }
 
   /* Help and Settings stay in the window's top-right corner, level with the top bar, in a course and in the library

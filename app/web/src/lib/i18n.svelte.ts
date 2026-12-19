@@ -1089,6 +1089,7 @@ const messages = {
   "Confused with": "易混淆",
   "Go back": "返回",
   "{count} more": "另 {count} 个",
+  "Page {page} of {title}": "{title} 第 {page} 页",
 } as const;
 export type MessageKey
  = keyof typeof messages;

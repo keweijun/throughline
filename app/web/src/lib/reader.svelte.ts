@@ -4,6 +4,7 @@
 import { site } from './base';
 import { live } from './live.svelte';
 import { t } from './i18n.svelte';
+import { pref } from './storage';
 
 /** A cited source location. */
 export type Ref = { source_id: string; revision: string; unit_id: string; detail?: string };
@@ -41,7 +42,7 @@ const DEFAULT_PANEL = 400;
 
 function storedWidth(): number {
   try {
-    const value = Number(localStorage.getItem('panel-width'));
+    const value = Number(pref.get('panel-width'));
     if (value >= 320) return value;
   } catch {
     // no storage: the default applies
@@ -99,7 +100,7 @@ class Reader {
 
   savePanelWidth() {
     try {
-      localStorage.setItem('panel-width', String(this.panelWidth));
+      pref.set('panel-width', String(this.panelWidth));
     } catch {
       // The width still applies for this visit.
     }

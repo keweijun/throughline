@@ -2,12 +2,14 @@
 // course in local storage so it survives moving between places, reloads and closing the browser. The library page's
 // Studio keeps its drafts apart from every course's. A course is named by its key (live.key).
 
+import { mine } from './storage';
+
 /** Drafts of the library page, and of Studio before a course exists, kept apart from every course's. */
 const LIBRARY_DRAFTS = 'library';
 
 function readDrafts(scope: string): Record<string, string> {
   try {
-    const stored = JSON.parse(localStorage.getItem(`drafts:${scope}`) ?? '{}');
+    const stored = JSON.parse(mine.get(`drafts:${scope}`, 'local') ?? '{}');
     return stored && typeof stored === 'object' ? stored : {};
   } catch {
     return {};
@@ -60,7 +62,7 @@ class Drafts {
     if (value) stored[key] = value;
     else delete stored[key];
     try {
-      localStorage.setItem(`drafts:${scope}`, JSON.stringify(stored));
+      mine.set(`drafts:${scope}`, JSON.stringify(stored), 'local');
     } catch {
       // The draft still lives for this page.
     }

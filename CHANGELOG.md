@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.1.3
+
+- **Throughline keeps its browser data to itself.** Your theme, text size, drafts and where you left off are now stored under Throughline's own name in the browser, so they can't clash with other sites on the same address (as on a university server). They move over by themselves the first time you open 1.1.3; nothing to do.
+
 ## 1.1.2
 
 - **Throughline is called Throughline in Chinese too.** The Chinese interface, the first-run tour and the installer's welcome now say Throughline where they said 贯学.

@@ -24,8 +24,8 @@
       title: 'This section',
       items: [
         { icon: BookOpen, title: 'Learn', text: 'Click Continue to move on. Try the checks and exercises.', target: '#main' },
-        { icon: MessagesSquare, title: 'Questions', text: 'Select a passage and choose Ask about this passage.', target: '#toggle-questions' },
         { icon: Files, title: 'Source', text: 'Click a citation to read the page beside the lesson.', target: '#toggle-source' },
+        { icon: MessagesSquare, title: 'Questions', text: 'Select a passage and choose Ask about this passage.', target: '#toggle-questions' },
         { icon: SquarePen, title: 'Notes', text: 'Select text and choose Highlight or Note.', target: '#toggle-notes' },
       ],
     },

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pref } from '../lib/storage';
   import Icon from './Icon.svelte';
   import { CalendarDays, GraduationCap, Info, Palette, X } from 'lucide';
   import { tick } from 'svelte';
@@ -40,7 +41,7 @@
     palette = value;
     document.documentElement.dataset.palette = value;
     try {
-      localStorage.setItem('palette', value);
+      pref.set('palette', value);
     } catch {
       // Keep the selection for this visit.
     }
@@ -225,8 +226,7 @@
     if (theme === 'system') delete root.dataset.theme;
     else root.dataset.theme = theme;
     try {
-      if (theme === 'system') localStorage.removeItem('theme');
-      else localStorage.setItem('theme', theme);
+      pref.set('theme', theme === 'system' ? null : theme);
     } catch {
       // The choice still applies for this visit.
     }
@@ -238,8 +238,7 @@
     if (reading === 'default') delete root.dataset.reading;
     else root.dataset.reading = reading;
     try {
-      if (reading === 'default') localStorage.removeItem('reading');
-      else localStorage.setItem('reading', reading);
+      pref.set('reading', reading === 'default' ? null : reading);
     } catch {
       // The choice still applies for this visit.
     }

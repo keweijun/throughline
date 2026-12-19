@@ -42,6 +42,24 @@ export const SKIPS: SpecSkip[] = [
 /** Narrow replacements for specs that assume the earlier navigation, a Python-only endpoint, error name, or binary. */
 export const REWRITES: SpecRewrite[] = [
   {
+    spec: 'reopen.spec.ts',
+    reason: 'Throughline keeps its browser data under throughline: (src/lib/storage.ts): a saved screen is account data.',
+    find: '      `screen:${id}`,',
+    replace: '      `throughline:account:screen:${id}`,',
+  },
+  {
+    spec: 'reader.spec.ts',
+    reason: 'Throughline keeps its browser preferences under throughline: (src/lib/storage.ts).',
+    find: "localStorage.setItem('panel-width', '380')",
+    replace: "localStorage.setItem('throughline:panel-width', '380')",
+  },
+  {
+    spec: 'settings.spec.ts',
+    reason: 'Throughline keeps its browser preferences under throughline: (src/lib/storage.ts).',
+    find: "localStorage.getItem('reading')])).toEqual([undefined, null]);",
+    replace: "localStorage.getItem('throughline:reading')])).toEqual([undefined, null]);",
+  },
+  {
     spec: 'launcher.spec.ts',
     reason: 'The product is Throughline in every language; the Chinese interface no longer calls it 贯学.',
     find: "toContainText('贯学在应用菜单中。')",

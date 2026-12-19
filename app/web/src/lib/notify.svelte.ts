@@ -2,6 +2,8 @@
  * Desktop notifications for Studio (Settings → Teacher → Studio). The browser grants the permission per site, so the
  * choice is kept in this browser too, like the theme.
  */
+import { pref } from './storage';
+
 const KEY = 'notify';
 
 function current(): NotificationPermission | 'unsupported' {
@@ -10,7 +12,7 @@ function current(): NotificationPermission | 'unsupported' {
 
 function wanted() {
   try {
-    return localStorage.getItem(KEY) === 'studio';
+    return pref.get(KEY) === 'studio';
   } catch {
     return false;
   }
@@ -30,8 +32,7 @@ export async function setNotifications(on: boolean) {
   else notifications.permission = current();
   notifications.on = on && notifications.permission === 'granted';
   try {
-    if (notifications.on) localStorage.setItem(KEY, 'studio');
-    else localStorage.removeItem(KEY);
+    pref.set(KEY, notifications.on ? 'studio' : null);
   } catch {
     // The choice still holds for this visit.
   }

@@ -325,6 +325,14 @@ in seq order), `delta` (streamed text of a running turn) and `reset` (load again
 tables. Bodies are fetched when a section or turn opens (`/sections/:id`, `/turns/:id`). Changes made by another
 process (Codex's `throughline` command) arrive the same way: the server polls `PRAGMA data_version` every 25 ms.
 
+**Browser storage** goes through `web/src/lib/storage.ts` alone (the pre-paint script in `web/index.html` aside), since
+web storage belongs to the origin and Throughline Online shares one with other applications. A preference of the browser
+is `pref` (`throughline:<name>`: theme, palette, reading, language, panel-width, route-folded, sidebar-expanded, notify);
+the learner's own data is `mine` (`throughline:account:<name>`, in local or session storage: `drafts:`, `screen:`,
+`place:`, `review-scope:`, `studio-handoff`, `library-done`, `updated-to`). `clearAccount()` removes the account data for
+a host whose account changes; the local app never clears anything. Keys from before 1.1.3 were moved once
+(`throughline:moved`): Throughline's own moved, the bare `theme`, `palette`, `reading` and `language` copied and left.
+
 **An action** changes the page's copy at once (the optimistic change), POSTs, and is confirmed when its rows arrive on
 the stream (the answer carries the `seq` to wait for) or undone when the server refuses it.
 

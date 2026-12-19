@@ -42,7 +42,7 @@ test('clearAccount removes the account data from both storages and nothing else'
   localStorage.setItem('omnikg:token', 'theirs');
   localStorage.setItem('theme', 'light');
   clearAccount();
-  expect(all(localStorage)).toEqual(['omnikg:token', 'theme', 'throughline:moved', 'throughline:theme']);
+  expect(all(localStorage)).toEqual(['omnikg:token', 'theme', 'throughline:moved-core', 'throughline:theme']);
   expect(sessionStorage.length).toBe(0);
 });
 
@@ -64,4 +64,15 @@ test('the move runs once: shared preferences copied and kept, own ones and accou
   resetForTests();
   expect(pref.get('sidebar-expanded')).toBe('1');
   expect(localStorage.getItem('sidebar-expanded')).toBe('0');
+});
+
+test("Online's own move flag does not stop the core's move", () => {
+  // Throughline Online moves its keys first and sets throughline:moved; the core's keys must still move.
+  localStorage.setItem('throughline:moved', '1');
+  localStorage.setItem('drafts:c', '{"question":"why?"}');
+  localStorage.setItem('panel-width', '420');
+  expect(mine.get('drafts:c', 'local')).toBe('{"question":"why?"}');
+  expect(pref.get('panel-width')).toBe('420');
+  expect([localStorage.getItem('drafts:c'), localStorage.getItem('panel-width')]).toEqual([null, null]);
+  expect(localStorage.getItem('throughline:moved-core')).toBe('1');
 });

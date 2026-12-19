@@ -39,7 +39,7 @@ test("a learner's browser data from before 1.1.3 moves under throughline: once, 
     'throughline:account:drafts:abc': '{"question":"why?"}',
     'throughline:account:screen:abc': '{"place":"learn"}',
     'throughline:account:review-scope:abc': '{"chapter_ids":["c1"],"concept_ids":[]}',
-    'throughline:moved': '1',
+    'throughline:moved-core': '1',
     // Another application's key is never touched.
     'omnikg:token': 'theirs',
   });

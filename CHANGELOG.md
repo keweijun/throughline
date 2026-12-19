@@ -2,6 +2,11 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.1.0
+
+- **Each course gets its own colour.** Courses in your library now take a colour none of your other courses wears, from ten colours instead of six, so their covers tell apart at a glance. A course keeps the colour it is given, including through the trash and back; a course whose colour was already its own keeps it.
+- **The library's scrollbar sits at the window's edge**, instead of in an empty strip beside the course list.
+
 ## 1.0.1
 
 - **Studio no longer reads half an answer from a large course.** When Codex asked a large course for its whole plan, the answer could arrive cut off, so Studio's first step failed and it had to work around it. Answers of any length now arrive whole.

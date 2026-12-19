@@ -185,7 +185,58 @@ export async function listCourses(root: string): Promise<Summary[]> {
     }
   }
   for (const course of out) course.archived = hidden.has(course.name);
+  assignInks(root, out);
   return out.sort((a, b) => Number(b.updated ?? 0) - Number(a.updated ?? 0));
+}
+
+/**
+ * Each course's ink (`web/src/lib/courseColour.ts`, ten of them), kept by folder name in the library's own file. A
+ * course listed without one is given the ink fewest other courses wear, so a library's courses tell apart at a glance;
+ * once given, it stays. A course that had a colour before (from its title) keeps that one when it is free, so nothing
+ * changes for a library whose colours were already apart.
+ */
+const INK_COUNT = 10;
+const titleInk = (title: string) => Array.from(title.normalize('NFKC').toLowerCase().trim()).reduce((slot, c) => (slot + c.codePointAt(0)!) % 6, 0);
+
+export function inks(root: string): Record<string, number> {
+  const found = readJson(settingsFile(root))?.inks;
+  if (!found || typeof found !== 'object' || Array.isArray(found)) return {};
+  return Object.fromEntries(Object.entries(found).filter(([, v]) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < INK_COUNT)) as Record<string, number>;
+}
+
+/** Gives a course its ink, or forgets it (`null`). */
+function setInk(root: string, name: string, ink: number | null): void {
+  const target = settingsFile(root);
+  locked(target, () => {
+    const next = { ...inks(root) };
+    if (ink === null) delete next[name];
+    else next[name] = ink;
+    writeJson(target, { inks: next });
+  });
+}
+
+function assignInks(root: string, courses: Summary[]): void {
+  const target = settingsFile(root);
+  let given = inks(root);
+  const missing = courses.filter((c) => !c.error && given[c.name] === undefined);
+  if (missing.length) {
+    given = locked(target, () => {
+      const kept = inks(root);
+      const present = new Set(courses.map((c) => c.name));
+      const next: Record<string, number> = Object.fromEntries(Object.entries(kept).filter(([name]) => present.has(name)));
+      // Oldest first, so the courses a learner has had longest keep the colours they know.
+      for (const course of [...courses].filter((c) => !c.error).sort((a, b) => Number(a.updated ?? 0) - Number(b.updated ?? 0))) {
+        if (next[course.name] !== undefined) continue;
+        const used = Array.from({ length: INK_COUNT }, (_, ink) => Object.values(next).filter((v) => v === ink).length);
+        const fewest = Math.min(...used);
+        const own = titleInk(String(course.title ?? course.name));
+        next[course.name] = used[own] === fewest ? own : used.indexOf(fewest);
+      }
+      writeJson(target, { inks: next });
+      return next;
+    });
+  }
+  for (const course of courses) if (given[course.name] !== undefined) course.ink = given[course.name];
 }
 
 export function forget(folder: string): void {
@@ -253,7 +304,9 @@ export async function trash(root: string, name: string) {
   acquireLease(path).release(); // released before the move, which Windows refuses for an open file
   const entry = entryName();
   const folder = join(trashDir(root), entry);
-  const record = { name, title, deleted: Date.now() / 1000 };
+  const ink = inks(root)[name];
+  // The course's colour goes with it, so a course brought back wears the colour it had.
+  const record = { name, title, deleted: Date.now() / 1000, ...(ink === undefined ? {} : { ink }) };
   try {
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, 'deleted.json'), JSON.stringify(record, null, 2));
@@ -265,6 +318,7 @@ export async function trash(root: string, name: string) {
   }
   forget(path);
   if (archived(root).has(name)) changeArchived(root, (names) => new Set([...names].filter((n) => n !== name)));
+  if (ink !== undefined) setInk(root, name, null);
   return { id: entry, path: join(folder, name), ...record };
 }
 
@@ -280,7 +334,8 @@ function entryOf(root: string, entry: string) {
   const name = record && typeof record === 'object' ? record.name : null;
   if (typeof name !== 'string' || !NAME.test(name) || !isCourse(join(folder, name)))
     throw new OperationError('unknown_deleted_course', 'This course is no longer in the trash');
-  return { folder, record: { id: entry, name, title: record!.title ?? null, deleted: record!.deleted ?? null, path: join(folder, name) } };
+  const ink = Number.isInteger(record!.ink) ? (record!.ink as number) : undefined;
+  return { folder, record: { id: entry, name, title: record!.title ?? null, deleted: record!.deleted ?? null, path: join(folder, name) }, ink };
 }
 
 /** The deleted courses waiting in the trash, most recently deleted first. */
@@ -300,9 +355,10 @@ export function trashed(root: string) {
 
 /** Puts a deleted course back under its old name, or a free one when that is taken now. */
 export function restore(root: string, entry: string) {
-  const { folder, record } = entryOf(root, entry);
+  const { folder, record, ink } = entryOf(root, entry);
   const target = join(resolve(root), freeName(root, record.name));
   renameSync(join(folder, record.name), target);
+  if (ink !== undefined) setInk(root, basename(target), ink);
   rmSync(join(target, MOVING), { force: true });
   rmSync(folder, { recursive: true, force: true });
   return { ...record, name: basename(target), path: target, trash_path: record.path };

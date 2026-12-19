@@ -1,4 +1,5 @@
 import type { Ref } from './reader.svelte';
+import { mine } from './storage';
 
 /**
  * What was on screen in a course, kept in this browser per course so a reload (or closing and reopening the page)
@@ -31,10 +32,10 @@ const PLACES: Place[] = ['learn', 'review', 'studio'];
 
 export function readScreen(course: string): Screen | null {
   try {
-    const stored = JSON.parse(localStorage.getItem(key(course)) ?? 'null');
+    const stored = JSON.parse(mine.get(key(course), 'local') ?? 'null');
     if (stored && typeof stored === 'object' && PLACES.includes(stored.place)) return stored as Screen;
     // Until 0.71 only the place was kept, under its own key.
-    const place = localStorage.getItem(`place:${course}`);
+    const place = mine.get(`place:${course}`, 'local');
     return place === 'studio' || place === 'review' ? { place } : null;
   } catch {
     // Without storage a reload opens Learn on the learner's position, as before.
@@ -44,8 +45,8 @@ export function readScreen(course: string): Screen | null {
 
 export function saveScreen(course: string, screen: Screen) {
   try {
-    localStorage.setItem(key(course), JSON.stringify(screen));
-    localStorage.removeItem(`place:${course}`);
+    mine.set(key(course), JSON.stringify(screen), 'local');
+    mine.set(`place:${course}`, null, 'local');
   } catch {
     // The screen is a convenience; nothing is lost without it.
   }

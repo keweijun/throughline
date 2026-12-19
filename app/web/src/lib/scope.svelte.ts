@@ -1,5 +1,6 @@
 import { course as app } from './course.svelte';
 import { learning } from './learning.svelte';
+import { mine } from './storage';
 
 /** What the Review place covers (issue #219): chosen chapters and sections, or, with neither, everything studied. */
 export type ReviewScope = { chapter_ids: string[]; concept_ids: string[] };
@@ -10,7 +11,7 @@ const key = () => `review-scope:${app.id}`;
 /** The scope the learner last chose in this course, kept in this browser; a stored one that names nothing is ignored. */
 export function storedScope(): ReviewScope {
   try {
-    const value = JSON.parse(localStorage.getItem(key()) ?? 'null');
+    const value = JSON.parse(mine.get(key(), 'local') ?? 'null');
     if (value && Array.isArray(value.chapter_ids) && Array.isArray(value.concept_ids)) return value;
   } catch {
     // Storage may be unavailable; everything studied is the scope then.
@@ -20,8 +21,7 @@ export function storedScope(): ReviewScope {
 
 export function storeScope(value: ReviewScope) {
   try {
-    if (!value.chapter_ids.length && !value.concept_ids.length) localStorage.removeItem(key());
-    else localStorage.setItem(key(), JSON.stringify(value));
+    mine.set(key(), !value.chapter_ids.length && !value.concept_ids.length ? null : JSON.stringify(value), 'local');
   } catch {
     // Remembering the scope is a convenience.
   }

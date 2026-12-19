@@ -24,10 +24,11 @@
   let activated = $state<PanelTab | 'search' | null>(null);
   const openQuestions = $derived(app.openQuestions);
 
-  // What accompanies the reading, in the side panel's order (ADR 0017): Questions, used most; Source; Notes.
+  // What accompanies the reading, in the side panel's order (ADR 0017): Source, where the lesson comes from; Questions;
+  // Notes.
   const all: { tab: PanelTab; label: () => string; icon: IconNode }[] = [
-    { tab: 'questions', label: () => t('Questions'), icon: MessagesSquare },
     { tab: 'source', label: () => t('Source'), icon: Files },
+    { tab: 'questions', label: () => t('Questions'), icon: MessagesSquare },
     { tab: 'notes', label: () => t('Notes'), icon: SquarePen },
   ];
   const views = $derived(all.filter((view) => app.tabs.includes(view.tab)));

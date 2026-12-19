@@ -7,9 +7,9 @@
 // Add to desktop copies it to the desktop (macOS: a symbolic link, so Launchpad and Spotlight find one Throughline);
 // Add to Dock pins it in macOS's Dock or GNOME's favourites. Windows lets no program pin itself.
 
-import { accessSync, chmodSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, win32 } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import type { Hono } from 'hono';
@@ -66,6 +66,189 @@ async function writeIcon(which: keyof typeof ICONS, target: string): Promise<voi
   await Bun.write(target, Bun.file(ICONS[which]));
 }
 
+export interface WindowsShortcut {
+  targetPath: string;
+  arguments: string;
+}
+
+export interface WindowsShortcutEntry extends WindowsShortcut {
+  path: string;
+}
+
+const PYTHON_EXE = /^pythonw?(?:\d+(?:\.\d+)*)?\.exe$/;
+
+function asciiJson(value: unknown): string {
+  return JSON.stringify(value).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+}
+
+function normalizeWindowsPath(path: string): string {
+  const trimmed = path.trim().replace(/^"+|"+$/g, '').replaceAll('/', '\\');
+  if (!trimmed) return '';
+  const unc = trimmed.startsWith('\\\\');
+  const collapsed = (unc ? '\\\\' : '') + trimmed.slice(unc ? 2 : 0).replace(/\\+/g, '\\');
+  const stripped = collapsed.length > 3 || (collapsed.length > 1 && collapsed[1] !== ':') ? collapsed.replace(/\\+$/, '') : collapsed;
+  return stripped.toLowerCase();
+}
+
+/** Whether a Windows shortcut is an older Throughline launcher that setup should repoint to `installedExe`.
+ * Decided strictly from TargetPath and Arguments: never matches shortcuts already pointing at `installedExe`,
+ * and never matches unrelated Python or custom shortcuts. */
+export function isOldThroughlineShortcut(shortcut: WindowsShortcut, installedExe: string): boolean {
+  const target = normalizeWindowsPath(shortcut.targetPath);
+  const installed = normalizeWindowsPath(installedExe);
+  if (!target || (installed && target === installed)) return false;
+
+  const base = win32.basename(target);
+  const tokens = shortcut.arguments.trim().split(/\s+/).filter(Boolean);
+
+  if (PYTHON_EXE.test(base)) {
+    return tokens.length === 3 && tokens[0] === '-m' && (tokens[1] === 'throughline' || tokens[1] === 'guided_learning') && tokens[2] === 'open';
+  }
+  if (base === 'throughline.exe') {
+    return tokens.length === 0 || (tokens.length === 1 && tokens[0] === 'open');
+  }
+  return false;
+}
+
+function collectLnkFiles(root: string, maxDepth: number, out: string[]): void {
+  if (!root || !existsSync(root)) return;
+  const walk = (dir: string, depth: number) => {
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = join(dir, entry.name);
+      if (entry.isFile() && entry.name.toLowerCase().endsWith('.lnk')) {
+        out.push(full);
+      } else if (entry.isDirectory() && depth < maxDepth) {
+        walk(full, depth + 1);
+      }
+    }
+  };
+  walk(root, 0);
+}
+
+/** Per-user Windows locations that hold copies of pinned, Start Menu, Quick Launch, or Desktop `.lnk` shortcuts. */
+export function windowsShortcutCandidates(excludePath: string, options: { appData?: string; userProfile?: string } = {}): string[] {
+  const appData = options.appData ?? process.env.APPDATA ?? homedir();
+  const userProfile = options.userProfile ?? process.env.USERPROFILE ?? homedir();
+  const found: string[] = [];
+
+  // Taskbar pins (User Pinned\TaskBar), ImplicitAppShortcuts\<hash>\, legacy User Pinned\StartMenu, and Quick Launch.
+  collectLnkFiles(join(appData, 'Microsoft', 'Internet Explorer', 'Quick Launch'), 3, found);
+  // Per-user Start Menu (including Programs and any user-created subfolders).
+  collectLnkFiles(join(appData, 'Microsoft', 'Windows', 'Start Menu'), 4, found);
+  // Desktop (non-recursive), including OneDrive-redirected Desktop folders under the user profile.
+  collectLnkFiles(join(userProfile, 'Desktop'), 0, found);
+  try {
+    for (const entry of readdirSync(userProfile, { withFileTypes: true })) {
+      if (entry.isDirectory() && entry.name.toLowerCase().startsWith('onedrive')) {
+        collectLnkFiles(join(userProfile, entry.name, 'Desktop'), 0, found);
+      }
+    }
+  } catch {
+    // unreadable profile folder
+  }
+
+  const exclude = normalizeWindowsPath(excludePath);
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const path of found) {
+    const key = normalizeWindowsPath(path);
+    if (!key || key === exclude || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(path);
+  }
+  return unique;
+}
+
+function runPowerShellJson<T>(script: string, payload: unknown): T | null {
+  try {
+    const done = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      input: asciiJson(payload),
+      encoding: 'utf8',
+      timeout: 30_000,
+      windowsHide: true,
+    });
+    if (done.status !== 0) return null;
+    const encoded = done.stdout.replace(/\s+/g, '');
+    if (!encoded) return null;
+    return JSON.parse(Buffer.from(encoded, 'base64').toString('utf8')) as T;
+  } catch {
+    return null;
+  }
+}
+
+function readWindowsShortcuts(paths: string[]): WindowsShortcutEntry[] {
+  if (!paths.length) return [];
+  const script =
+    '$raw = [Console]::In.ReadToEnd();' +
+    '$paths = @($raw | ConvertFrom-Json);' +
+    '$shell = New-Object -ComObject WScript.Shell;' +
+    '$out = New-Object System.Collections.ArrayList;' +
+    'foreach ($p in $paths) { if (-not $p) { continue }; try {' +
+    '  $s = $shell.CreateShortcut([string]$p);' +
+    '  [void]$out.Add([pscustomobject]@{ path = [string]$p; targetPath = [string]$s.TargetPath; arguments = [string]$s.Arguments })' +
+    '} catch { } };' +
+    "$json = if ($out.Count -eq 0) { '[]' } else { ConvertTo-Json -InputObject $out.ToArray() -Compress -Depth 3 };" +
+    '[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))';
+  const parsed = runPowerShellJson<WindowsShortcutEntry | WindowsShortcutEntry[]>(script, paths);
+  if (!parsed) return [];
+  return Array.isArray(parsed) ? parsed : [parsed];
+}
+
+function writeWindowsShortcuts(paths: string[], target: string, args: string, icon: string): string[] {
+  if (!paths.length) return [];
+  const script =
+    '$req = [Console]::In.ReadToEnd() | ConvertFrom-Json;' +
+    '$shell = New-Object -ComObject WScript.Shell;' +
+    '$done = New-Object System.Collections.ArrayList;' +
+    'foreach ($p in @($req.paths)) { if (-not $p) { continue }; try {' +
+    '  $s = $shell.CreateShortcut([string]$p);' +
+    '  $s.TargetPath = [string]$req.target;' +
+    '  $s.Arguments = [string]$req.args;' +
+    "  $s.IconLocation = ([string]$req.icon) + ',0';" +
+    "  if ($s.WorkingDirectory -and -not (Test-Path -LiteralPath $s.WorkingDirectory)) { $s.WorkingDirectory = '' };" +
+    '  $s.Save();' +
+    '  [void]$done.Add([string]$p)' +
+    '} catch { } };' +
+    "$json = if ($done.Count -eq 0) { '[]' } else { ConvertTo-Json -InputObject $done.ToArray() -Compress -Depth 2 };" +
+    '[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))';
+  const parsed = runPowerShellJson<string | string[]>(script, { paths, target, args, icon });
+  if (!parsed) return [];
+  return Array.isArray(parsed) ? parsed : [parsed];
+}
+
+/** Repoints copies of older Throughline shortcuts (taskbar pins, Start Menu copies, Desktop copies) to the current
+ * executable, arguments and icon. Best-effort: unreadable or unwritable shortcuts are skipped and never fail setup. */
+export function repairWindowsShortcuts(
+  options: {
+    exclude: string;
+    target: string;
+    args: string;
+    icon: string;
+    candidates?: string[];
+    read?: (paths: string[]) => WindowsShortcutEntry[];
+    write?: (paths: string[], target: string, args: string, icon: string) => string[];
+  },
+): string[] {
+  try {
+    const candidates = options.candidates ?? windowsShortcutCandidates(options.exclude);
+    if (!candidates.length) return [];
+    const read = options.read ?? readWindowsShortcuts;
+    const write = options.write ?? writeWindowsShortcuts;
+    const entries = read(candidates);
+    const toRepair = entries.filter((entry) => isOldThroughlineShortcut(entry, options.target)).map((entry) => entry.path);
+    if (!toRepair.length) return [];
+    return write(toRepair, options.target, options.args, options.icon);
+  } catch {
+    return [];
+  }
+}
+
 /** Adds the app-menu entry that runs `command open`; returns where it was put, or null. `program` is the command line
  * that runs Throughline (the installed binary). */
 export async function installLauncher(program: string[], kind: Platform = platform()): Promise<string | null> {
@@ -84,7 +267,9 @@ export async function installLauncher(program: string[], kind: Platform = platfo
       env: { ...process.env, TL_LNK: target, TL_EXE: program[0], TL_ARGS: args, TL_ICON: icon },
       windowsHide: true,
     });
-    return done.status === 0 ? target : null;
+    if (done.status !== 0) return null;
+    repairWindowsShortcuts({ exclude: target, target: program[0], args, icon });
+    return target;
   }
   if (kind === 'darwin') {
     const bundle = join(macApplications(), 'Throughline.app');

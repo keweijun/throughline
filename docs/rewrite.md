@@ -195,6 +195,9 @@ settings.json), opens the app and prints the welcome guide. The skill and icons 
 until cut-over; a test checks the embedded skill is every file there, byte for byte. The launcher
 (`local/launcher.ts`) runs `<program> open`, where the program is the installed binary (`selfCommand()`): a Start menu
 shortcut, `Throughline.app` (`THROUGHLINE_APPLICATIONS` overrides `/Applications` in tests) or a `.desktop` file;
+on Windows, `installLauncher` also repairs copies of older Throughline shortcuts (0.x `-m throughline open` /
+`-m guided_learning open` Python shortcuts or another `throughline.exe`) in per-user pinned taskbar, Quick Launch,
+Start menu and top-level Desktop folders without touching unrelated shortcuts or failing `setup`.
 `/api/launcher` and its desktop, dock and show actions are mounted on the local server. `doctor`
 (`local/setup.ts`) prints the version, platform and runtime, the host log, the Codex checks with a live one-word probe,
 the library, the launcher and whether a host runs; exit 1 on a failure. `local/checks.ts` is `checks.py`:

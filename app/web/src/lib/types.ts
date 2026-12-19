@@ -44,6 +44,8 @@ export type LibraryCourse = {
   error?: string;
   archived?: boolean;
   cover?: { name: string; pattern: string } | null;
+  /** The course's colour, one of courseColour's inks, given by the library so its courses tell apart. */
+  ink?: number;
   studio?: 'working' | 'waiting' | null;
   convert?: CourseConversion;
 };

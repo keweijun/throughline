@@ -55,7 +55,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="picker" bind:this={root} onkeydown={keys}>
-  <button id="switch-course" class="switch" bind:this={button} style:--course-ink={courseColour(title)}
+  <button id="switch-course" class="switch" bind:this={button} style:--course-ink={courseColour(title, app.library?.courses.find((c) => c.path === app.library?.active)?.ink)}
     title={t('Switch course')} aria-expanded={open} aria-controls="course-picker" onclick={toggle}>
     <span>{title}</span><Icon icon={ChevronsUpDown} size={16} />
   </button>
@@ -65,7 +65,7 @@
       <div class="course-list">
         {#each matches as c (c.path)}
           {@const current = c.path === app.library?.active}
-          <button class="choice" style:--course-ink={courseColour(c.title ?? c.name)} aria-label={c.title ?? c.name}
+          <button class="choice" style:--course-ink={courseColour(c.title ?? c.name, c.ink)} aria-label={c.title ?? c.name}
             aria-current={current ? 'page' : undefined} onclick={() => { close(); if (!current) choose(c.name, c.key); }}>
             <span>{c.title ?? c.name}{#if c.current}<small>{c.current}</small>{/if}</span>
             {#if current}<Icon icon={Check} size={16} />{/if}

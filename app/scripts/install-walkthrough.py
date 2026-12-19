@@ -32,6 +32,7 @@ import json
 import os
 import platform
 import re
+import shlex
 import shutil
 import socket
 import sqlite3
@@ -538,6 +539,34 @@ def check_install(server: LocalArtifactServer, base_env: dict[str, str], expecte
     return exe
 
 
+def read_windows_shortcut(lnk: Path, env: dict[str, str], check_name: str) -> dict[str, str]:
+    ps = (
+        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:TL_CHECK_LNK);"
+        "Write-Output $s.TargetPath;Write-Output $s.Arguments;Write-Output $s.IconLocation"
+    )
+    res = run_cmd(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], env=dict(env, TL_CHECK_LNK=str(lnk)))
+    if res.returncode != 0:
+        raise CheckFailure(check_name, f"Could not resolve {lnk}: {res.stderr}")
+    lines = res.stdout.splitlines()
+    if len(lines) < 3:
+        raise CheckFailure(check_name, f"Unexpected shortcut output for {lnk}: {res.stdout!r}")
+    return {"target": lines[0].strip(), "args": lines[1].strip(), "icon": lines[2].strip()}
+
+
+def write_windows_shortcut(lnk: Path, target: str, args: str, env: dict[str, str], check_name: str) -> None:
+    lnk.parent.mkdir(parents=True, exist_ok=True)
+    ps = (
+        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:TL_WRITE_LNK);"
+        "$s.TargetPath=$env:TL_WRITE_TARGET;$s.Arguments=$env:TL_WRITE_ARGS;$s.Save()"
+    )
+    res = run_cmd(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+        env=dict(env, TL_WRITE_LNK=str(lnk), TL_WRITE_TARGET=target, TL_WRITE_ARGS=args),
+    )
+    if res.returncode != 0:
+        raise CheckFailure(check_name, f"Could not write shortcut {lnk}: {res.stderr}")
+
+
 def check_setup(exe: Path, base_env: dict[str, str]) -> Path:
     log("\n=== Check 2: setup ===")
 
@@ -576,18 +605,7 @@ def check_setup(exe: Path, base_env: dict[str, str]) -> Path:
         lnk = Path(base_env["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Throughline.lnk"
         if not lnk.is_file():
             raise CheckFailure("setup", f"Windows Start Menu shortcut missing: {lnk}")
-        ps = (
-            "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:TL_CHECK_LNK);"
-            "Write-Output $s.TargetPath;Write-Output $s.Arguments;Write-Output $s.IconLocation"
-        )
-        env = dict(base_env, TL_CHECK_LNK=str(lnk))
-        res = run_cmd(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], env=env)
-        if res.returncode != 0:
-            raise CheckFailure("setup", f"Could not resolve {lnk}: {res.stderr}")
-        lines = res.stdout.splitlines()
-        if len(lines) < 3:
-            raise CheckFailure("setup", f"Unexpected shortcut output for {lnk}: {res.stdout!r}")
-        info = {"target": lines[0].strip(), "args": lines[1].strip(), "icon": lines[2].strip()}
+        info = read_windows_shortcut(lnk, base_env, "setup")
         resolved_target = os.path.normcase(os.path.realpath(info["target"]))
         resolved_exe = os.path.normcase(os.path.realpath(str(exe)))
         if resolved_target != resolved_exe:
@@ -1058,6 +1076,9 @@ def clean_before_upgrade(base_env: dict[str, str]) -> None:
         set_windows_user_path(";".join(kept))
         lnk = Path(base_env["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Throughline.lnk"
         lnk.unlink(missing_ok=True)
+        taskbar_dir = Path(base_env["APPDATA"]) / "Microsoft" / "Internet Explorer" / "Quick Launch" / "User Pinned" / "TaskBar"
+        for name in ("Throughline (pinned).lnk", "Unrelated Python App.lnk"):
+            (taskbar_dir / name).unlink(missing_ok=True)
     else:
         exe.unlink(missing_ok=True)
         (exe.parent / "guided-learning").unlink(missing_ok=True)
@@ -1277,6 +1298,26 @@ def check_upgrade(server: LocalArtifactServer, base_env: dict[str, str], expecte
     # 1. Install Python Throughline 0.76.1 from the v0.76.1 tag (independent of what `stable` holds).
     stable_env, old_found, old_shell_path, _ = install_python_throughline_v0761(base_env, scratch, "upgrade")
 
+    pinned_lnk: Path | None = None
+    unrelated_lnk: Path | None = None
+    unrelated_bytes_before: bytes | None = None
+    if os.name == "nt":
+        start_lnk = Path(base_env["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Throughline.lnk"
+        if not start_lnk.is_file():
+            raise CheckFailure("upgrade", f"0.76.1 Start Menu shortcut missing: {start_lnk}")
+        old_lnk_info = read_windows_shortcut(start_lnk, base_env, "upgrade")
+        log(f"0.76.1 Start Menu shortcut: target={old_lnk_info['target']!r} args={old_lnk_info['args']!r} icon={old_lnk_info['icon']!r}")
+        if old_lnk_info["args"] != "-m throughline open":
+            raise CheckFailure("upgrade", f"Unexpected 0.76.1 Start Menu shortcut args: {old_lnk_info!r}")
+        taskbar_dir = Path(base_env["APPDATA"]) / "Microsoft" / "Internet Explorer" / "Quick Launch" / "User Pinned" / "TaskBar"
+        taskbar_dir.mkdir(parents=True, exist_ok=True)
+        pinned_lnk = taskbar_dir / "Throughline (pinned).lnk"
+        shutil.copy2(start_lnk, pinned_lnk)
+        unrelated_lnk = taskbar_dir / "Unrelated Python App.lnk"
+        write_windows_shortcut(unrelated_lnk, old_lnk_info["target"], "-m http.server 8000", base_env, "upgrade")
+        unrelated_bytes_before = unrelated_lnk.read_bytes()
+        log(f"Copied 0.76.1 shortcut to {pinned_lnk} and created unrelated shortcut {unrelated_lnk} ({len(unrelated_bytes_before)} bytes)")
+
     # 2. Populate the learner's library with a Python-format (format 7) course and verify Python Throughline sees it.
     library = expected_library(base_env)
     course_dir = library / "quantum"
@@ -1299,6 +1340,71 @@ def check_upgrade(server: LocalArtifactServer, base_env: dict[str, str], expecte
     expected_new_exe = expected_default_exe(base_env)
     if not expected_new_exe.is_file():
         raise CheckFailure("upgrade", f"New 1.0 executable missing at {expected_new_exe}")
+
+    # 3b. On Windows, verify a taskbar-pinned copy of the 0.76.1 shortcut was repaired and works,
+    #     while an unrelated Python shortcut beside it was left untouched byte for byte.
+    if os.name == "nt":
+        assert pinned_lnk is not None and unrelated_lnk is not None and unrelated_bytes_before is not None
+        try:
+            pinned_after = read_windows_shortcut(pinned_lnk, base_env, "upgrade")
+            target_exists = Path(pinned_after["target"]).is_file() if pinned_after["target"] else False
+            log(
+                f"After 1.x upgrade, taskbar pin {pinned_lnk.name}: "
+                f"target={pinned_after['target']!r} (exists={target_exists}) "
+                f"args={pinned_after['args']!r} icon={pinned_after['icon']!r}"
+            )
+            resolved_pinned = os.path.normcase(os.path.realpath(pinned_after["target"])) if pinned_after["target"] else ""
+            resolved_exe = os.path.normcase(os.path.realpath(str(expected_new_exe)))
+            if not target_exists or resolved_pinned != resolved_exe:
+                raise CheckFailure(
+                    "upgrade",
+                    f"Pinned taskbar shortcut {pinned_lnk} still targets {pinned_after['target']!r} (exists={target_exists}), expected {str(expected_new_exe)!r}",
+                )
+            if pinned_after["args"].strip() != "open":
+                raise CheckFailure("upgrade", f"Pinned taskbar shortcut arguments {pinned_after['args']!r} != 'open'")
+            pinned_icon = Path(pinned_after["icon"].split(",", 1)[0])
+            if not pinned_icon.is_file() or pinned_icon.stat().st_size == 0:
+                raise CheckFailure("upgrade", f"Pinned taskbar shortcut icon missing or empty: {pinned_after['icon']!r}")
+
+            unrelated_bytes_after = unrelated_lnk.read_bytes()
+            if unrelated_bytes_after != unrelated_bytes_before:
+                raise CheckFailure(
+                    "upgrade",
+                    f"Unrelated shortcut {unrelated_lnk} was modified ({len(unrelated_bytes_before)} -> {len(unrelated_bytes_after)} bytes)",
+                )
+
+            pinned_args = shlex.split(pinned_after["args"], posix=False)
+            pinned_cmd = [pinned_after["target"], *pinned_args]
+            log(f"Launching repaired pinned shortcut target: {pinned_cmd!r}")
+            try:
+                launched = run_cmd(pinned_cmd, env=base_env, timeout=45.0)
+                if launched.returncode != 0:
+                    dump_host_logs(library)
+                    raise CheckFailure(
+                        "upgrade",
+                        f"Launching repaired pinned shortcut exited with {launched.returncode}: {launched.stdout}\n{launched.stderr}",
+                    )
+                host_json = library / ".throughline" / "host.json"
+                if not host_json.is_file():
+                    dump_host_logs(library)
+                    raise CheckFailure("upgrade", f"Launching repaired pinned shortcut did not create {host_json}")
+                rec = json.loads(host_json.read_text(encoding="utf-8"))
+                health = wait_for_health(int(rec["port"]), timeout=15.0)
+                if health.get("pid") != rec.get("pid"):
+                    raise CheckFailure("upgrade", f"Pinned shortcut host /api/health pid {health} != host.json {rec}")
+                log(f"Repaired pinned taskbar shortcut OK: started host PID {rec['pid']} on port {rec['port']}; unrelated shortcut untouched")
+            finally:
+                run_cmd([str(expected_new_exe), "stop"], env=base_env, timeout=30.0)
+                host_json = library / ".throughline" / "host.json"
+                if host_json.is_file():
+                    try:
+                        p = int(json.loads(host_json.read_text(encoding="utf-8"))["port"])
+                        wait_for_host_stopped(p, library, timeout=15.0)
+                    except Exception:
+                        pass
+        finally:
+            pinned_lnk.unlink(missing_ok=True)
+            unrelated_lnk.unlink(missing_ok=True)
 
     # 4. Check old Python install removal, PATH ordering, and fresh-shell resolution.
     failures: list[str] = []

@@ -12,6 +12,7 @@
     url,
     document: documentKey = url,
     page: target,
+    title,
     label,
     highlights = [],
     pageImages = null,
@@ -22,6 +23,8 @@
     /** Identifies the file whatever page the URL was asked for, so the loaded document is reused. */
     document?: string;
     page: number;
+    /** Source title used to label each page for selections on pages other than the cited one. */
+    title?: string;
     label: string;
     highlights?: { page: number; passage: Passage }[];
     /** Pages rendered by the host, shown when the browser cannot open the PDF itself (one of 2 GB or more, say). */
@@ -45,6 +48,7 @@
   const scale = $derived(fit && width ? Math.max(0.4, (width - 32) / base.width) : zoom);
   const count = $derived(doc ? doc.numPages : images ? pageImages!.count : 0);
   const pages = $derived(Array.from({ length: count }, (_, i) => i + 1));
+  const pageLabel = (number: number) => (title ? `${title}, ${t('p. {page}', { page: number })}` : label);
 
   type Rendering = { scale: number; task?: RenderTask; page?: PDFPageProxy };
   const rendered = new Map<number, Rendering>();
@@ -448,6 +452,7 @@
         class:cited={number === target}
         data-page={number}
         data-unit="page-{number}"
+        data-source-label={pageLabel(number)}
         aria-label={t("Page {page}", { page: number })}
         style:width="{base.width * scale}px"
         style:height="{base.height * scale}px"

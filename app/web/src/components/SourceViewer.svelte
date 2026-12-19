@@ -120,6 +120,7 @@
           document="{s.source_id}/{s.revision}"
 
           {page}
+          title={s.title}
           {label}
           bind:current={shown}
           pageImages={s.image_url && s.pages

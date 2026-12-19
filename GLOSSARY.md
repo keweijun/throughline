@@ -127,7 +127,7 @@ _Avoid_: Skipped section (retired: passed-over sections are no longer marked), e
 **Course library**: The learner's Throughline folder holding every course workspace; and the app view that lists courses for opening, with Studio at its top. From the list a course is only renamed, archived or deleted (ADR 0022); changes to what it teaches happen in Studio or a Codex chat.
 _Avoid_: Course manager, a second store of progress, Studio (where courses are changed).
 
-**Archived course**: A course left out of the library's list and the sidebar's courses, shown under Archived courses, where it can still be opened. Archiving is recorded in the library's own folder and changes nothing in the course (ADR 0022).
+**Archived course**: A course left out of the library's list and the course switcher, shown under Archived courses, where it can still be opened. Archiving is recorded in the library's own folder and changes nothing in the course (ADR 0022).
 _Avoid_: Finished, completed, closed, hidden forever.
 
 **Course trash**: The library's `.throughline/trash/` folder, where a deleted course waits whole, with its progress, notes and questions, until it is restored. The app never empties it (ADR 0022).
@@ -150,6 +150,12 @@ _Avoid_: Extracted text (what pypdf returns), OCR, coverage (whether the page is
 
 **Figure**: A region of a source page that a lesson can show, recorded in the page reading by its box on the page, label, caption and description; the interface crops it from the page (ADR 0019).
 _Avoid_: An extracted image file, an image from the web, a drawing the teacher writes (a teaching widget).
+
+**Concept**: One idea a course teaches that a learner can point at in a sentence (a term, a quantity, a result, a method), owned by the learning section that first teaches it; a node of the concept graph. Not a learning section, which is stored as a "concept" for historical reasons (ADR 0033).
+
+**Concept graph**: A course's concepts and how they connect (one builds on, is part of, or is easily confused with another), saved by Codex in Studio. It is never drawn; it is what concept links and their cards read (ADR 0033).
+
+**Concept link**: Words in a lesson the teacher linked to an earlier concept the step relies on; pointing at them shows the concept's card (ADR 0033).
 
 **Coverage ledger**: A list linking teaching content in the materials to concepts, source locations, and inclusion or deferral decisions; it does not establish learner mastery.
 _Avoid_: Mastery, reading progress.

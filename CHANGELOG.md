@@ -2,6 +2,20 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.0.0
+
+- **Faster everywhere, especially on large courses.** Opening a course, moving between sections, starting a lesson, answering checks and switching views now respond right away, even in courses with hundreds of lessons. Courses convert to a faster format the first time you open them, with a full backup of the earlier file kept in `backups/` first; listing your library no longer converts courses ahead of time.
+- **One-file install, with no Python or `uv`.** Throughline now installs as a single program on macOS, Linux and Windows (~107–134 MB download), with no Python, `uv` or Node.js required. Running the install script over an earlier 0.x install replaces it and keeps all your courses and settings.
+- **Updates without Codex.** **Settings → About → Update** now downloads, verifies and installs the new release itself and restarts on the same page, even when Codex is busy or signed out.
+- **Studio keeps working after Codex updates itself.** When the Codex app updates in the background, Studio now starts the new version on your next message instead of failing to run commands. **Settings → About** also has **Restart** and **Quit** for Throughline, which keeps running in the background after you close the tab.
+- **Keep several courses open at once.** Different courses can stay open in separate browser tabs without one tab switching the course under another.
+- **Cleaner layout and more room to read.** The course title at the top left switches between courses, while Help and Settings sit in the top-right corner (with a dot or badge on the Settings gear when an update is ready or needs attention), leaving more space for lessons, Studio and Review.
+- **Fewer lost teacher replies with formulas.** Lesson steps, checks, exercises and memory notes that contain LaTeX formulas are no longer dropped when the teacher leaves a backslash unescaped.
+- **Built-in PDF reading on every platform.** PDF viewing and page rendering are built into the app everywhere without extra packages.
+- **Lessons link the ideas they rely on.** When a lesson leans on an idea taught earlier, the teacher can underline it: point at the word to see what it is, where it is taught, what it builds on and what uses it, and follow those to step back through the course without leaving the lesson. Ask Codex in Studio to build your course's concept map; lessons written after that have the links.
+- **What is gone.** Starting new review sets, chapter recaps and chapter quizzes has been removed — Review now uses **Go over it** and **Test me**, while any review sets, recaps and quizzes already in your courses stay readable. The old `throughline-web` command has been removed (use `throughline` or `throughline open`). Single-letter keyboard shortcuts (such as `c` to continue or `s` for sources) and pressing Shift twice to search have been removed, since a stray key could open a panel or move the lesson on; Ctrl+K (⌘K on a Mac) still opens search.
+- **Upgrading from 0.x.** Existing courses stay untouched until you open them, when they convert automatically with a backup kept in `backups/`. Older 0.x versions cannot open a course once it has converted.
+
 ## 0.76.1
 
 - **Large courses respond quickly again.** In a course with hundreds of lessons, buttons such as Continue, Start lesson and the bookmark used to pause for a second or two before anything happened, and the page could stall while a lesson was written. The app now rebuilds only what changed and looks things up without scanning the whole course, so these respond right away.

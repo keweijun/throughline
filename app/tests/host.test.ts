@@ -89,4 +89,23 @@ describe('throughline open and stop', () => {
     expect(run('stop').stdout).toBe('No learning host is running.\n');
     expect(existsSync(join(library, '.throughline', 'host.json'))).toBe(false);
   }, 90_000);
+
+  test('two opens at once on one port leave one host, which stop then stops', async () => {
+    // As when an update restarts the host on its port while the learner opens the launcher: both find no host and both
+    // start one. The one that loses the port joins the winner instead of starting a second host elsewhere.
+    const scratch = tempDir();
+    const library = join(scratch, 'lib');
+    const env = { ...process.env, THROUGHLINE_HOME: library, XDG_CONFIG_HOME: join(scratch, 'cfg'), HOME: scratch, CODEX_CLI_PATH: '/nonexistent/codex' };
+    const open = () => Bun.spawn(['bun', 'local/cli.ts', 'open', '--port', '8696', '--no-browser'], { cwd: APP, env, stdout: 'pipe', stderr: 'pipe' });
+    const run = (...args: string[]) => spawnSync('bun', ['local/cli.ts', ...args], { cwd: APP, env, encoding: 'utf8', timeout: 60_000 });
+    try {
+      const both = [open(), open()];
+      const outputs = await Promise.all(both.map((child) => new Response(child.stdout).text()));
+      for (const output of outputs) expect(output).toContain('http://127.0.0.1:8696/');
+    } finally {
+      expect(run('stop').stdout).toBe('The learning host is stopping.\n');
+    }
+    Bun.sleepSync(1000);
+    expect(run('stop').stdout).toBe('No learning host is running.\n');
+  }, 90_000);
 });

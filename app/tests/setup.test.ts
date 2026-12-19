@@ -81,7 +81,7 @@ describe('setup', () => {
 
   test('the welcome guide names the library and how to open Throughline next time', () => {
     expect(welcome('/home/me/Throughline', null, 'en')).toContain('run `throughline` in a terminal');
-    expect(welcome('/x', null, 'zh-CN', true)).toContain('贯学已在浏览器中打开');
+    expect(welcome('/x', null, 'zh-CN', true)).toContain('Throughline 已在浏览器中打开');
   });
 
   test('the Linux launcher runs `open` with the installed program', async () =>

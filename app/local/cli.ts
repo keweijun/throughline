@@ -8,7 +8,7 @@
 //   throughline setup | open | stop | courses | doctor | export | import ...   (local/commands.ts)
 //   throughline                                                                 the same as `throughline open`
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeSync } from 'node:fs';
 import { execute } from '../core/ops/registry';
 import '../core/ops/modules';
 import { OperationError } from '../core/course/records';
@@ -48,9 +48,28 @@ function usage(): string {
 
 export type Output = { out: (text: string) => void; err: (text: string) => void; stdin: () => string };
 
+/** Writes all of `text` to a file descriptor before returning. `process.stdout.write` hands a pipe what fits its buffer
+ * (64 KiB on Linux) and queues the rest, and the program exits as soon as the command returns, so an answer longer than
+ * that reached a reader cut off: Codex in Studio got half a `curriculum.view`. A pipe whose reader is slow says "try
+ * again" (EAGAIN); a reader that has gone away ends the write. */
+function writeAll(fd: number, text: string): void {
+  const data = Buffer.from(text, 'utf8');
+  let at = 0;
+  while (at < data.length) {
+    try {
+      at += writeSync(fd, data, at, data.length - at);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === 'EAGAIN') Bun.sleepSync(1);
+      else if (code === 'EPIPE') return;
+      else throw error;
+    }
+  }
+}
+
 const processOutput: Output = {
-  out: (text) => process.stdout.write(text + '\n'),
-  err: (text) => process.stderr.write(text + '\n'),
+  out: (text) => writeAll(1, text + '\n'),
+  err: (text) => writeAll(2, text + '\n'),
   stdin: () => readFileSync(0, 'utf8'),
 };
 

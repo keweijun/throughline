@@ -13,7 +13,7 @@ import { extname, basename, dirname, join, resolve, relative, isAbsolute } from 
 import type { Doc } from '../db/record';
 import { readFigure, readRevision, readSource } from '../convert/mappings';
 import { OperationError, type Records } from '../course/records';
-import { PdfDocument } from '../platform/pdf';
+import { PdfDocument, withPdf } from '../platform/pdf';
 import { pyLen, pyLower, pySplit, pySplitlines, pyStrip } from '../course/pystr';
 import type { OpContext, Operations } from './registry';
 
@@ -642,6 +642,23 @@ export function snapshotPath(folder: string, sourceId: string, revision: string)
 }
 
 /** PNG bytes of a page of a stored PDF, or of the `box` on it (pages.render). */
+/** Width over height of page `page` of a PDF, or of `box` on it ([left, top, right, bottom], fractions of the page),
+ * so a picture of it can keep its place before it has loaded; null when the file or page cannot be read. */
+export function pageAspect(path: string, page: unknown, box: number[] | null = null): number | null {
+  try {
+    return withPdf(path, (doc) => {
+      if (!isInt(page) || page < 1 || page > doc.pageCount) return null;
+      const { width, height } = doc.pageSize(page);
+      const [left, top, right, bottom] = box ?? [0, 0, 1, 1];
+      const w = width * (right - left);
+      const h = height * (bottom - top);
+      return w > 0 && h > 0 ? Math.round((w / h) * 10000) / 10000 : null;
+    });
+  } catch {
+    return null;
+  }
+}
+
 export function renderPage(path: string, page: unknown, box: number[] | null = null, size = SIZE): Uint8Array {
   let doc: PdfDocument;
   try {

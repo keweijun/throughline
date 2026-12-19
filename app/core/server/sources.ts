@@ -19,7 +19,7 @@ import { OperationError, type Records } from '../course/records';
 import type { Plan } from '../course/operations';
 import { executeOn } from '../ops/registry';
 import { loadPdfium } from '../platform/pdf';
-import { renderPage, snapshotPath } from '../ops/sources';
+import { pageAspect, renderPage, snapshotPath } from '../ops/sources';
 
 /** A stored path's file name, whichever system wrote it: a course built on Windows keeps backslashed paths. */
 const basename = (path: string) => path.split(/[\\/]/).pop() ?? path;
@@ -36,6 +36,12 @@ const matching = (item: Doc, ref: Doc) => ['source_id', 'revision', 'unit_id'].e
 
 function coverage(course: Course): Doc[] {
   return course.read((_r, plan) => plan.coverage);
+}
+
+/** Width over height of a PDF page, read with PDFium (loaded on first use). */
+async function pdfAspect(folder: string, sourceId: string, revision: string, page: number): Promise<number | null> {
+  await loadPdfium();
+  return pageAspect(snapshotPath(folder, sourceId, revision), page);
 }
 
 /** A source location as the reader shows it (Navigation.source without a format). */
@@ -61,6 +67,7 @@ export async function sourceView(course: Course, key: string, sourceId: string, 
     verification: mapping.verification ?? 'pending',
     stale: (current?.revision ?? undefined) !== revision,
     image_url: kind === '.pdf' && page ? sourceUrl(key, ref, 'image') : null,
+    aspect: kind === '.pdf' && page ? await pdfAspect(course.folder, sourceId, revision, page) : null,
     render_message: null,
     pdf_url: kind === '.pdf' && page ? sourceUrl(key, ref, 'pdf') + `#page=${page}` : null,
     pages: kind === '.pdf' ? units.length : null,
@@ -191,6 +198,8 @@ export function sourceRoutes<E extends { Variables: { open: Open } }>(app: Hono<
     }
     if (format) throw new OperationError('invalid_reference', 'Unknown figure format');
     const snapshot = (await executeOn(course, { op: 'source.read', source_id: ref.source_id, revision: ref.revision })) as Doc;
+    await loadPdfium();
+    const aspect = pageAspect(snapshotPath(course.folder, ref.source_id, ref.revision), found.page, found.box as number[]);
     return c.json({
       id: found.id,
       label: found.label,
@@ -200,6 +209,8 @@ export function sourceRoutes<E extends { Variables: { open: Open } }>(app: Hono<
       ref,
       title: basename(snapshot.path as string),
       image_url: `/api/courses/${encodeURIComponent(entry.key)}/figures/${found.id}?format=image`,
+      // Width over height of the drawn figure, so the lesson keeps its place while the picture loads.
+      aspect,
     });
   });
 

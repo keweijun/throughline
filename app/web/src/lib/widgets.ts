@@ -123,7 +123,7 @@ function failed(kind: string, source: string, detail: string, note: string) {
 }
 
 /** A figure from a source page (ADR 0019), as the host describes it. */
-type Figure = { id: string; label: string; caption: string; description: string; page: number; ref: Ref; title: string; image_url: string | null };
+type Figure = { id: string; label: string; caption: string; description: string; page: number; ref: Ref; title: string; image_url: string | null; aspect?: number | null };
 const figures = new Map<string, Figure | { error: string }>();
 const FIGURE = /^fig-[0-9a-f]{10}$/;
 
@@ -147,11 +147,24 @@ function drawFigure(figure: Figure, page: string) {
   const box = document.createElement('figure');
   box.className = 'widget widget-figure';
   if (figure.image_url) {
+    // The picture keeps its place while it loads (its shape is known), so the lesson does not jump when it arrives;
+    // a soft placeholder shows until then, and the description if it never loads.
+    const frame = document.createElement('div');
+    frame.className = 'figure-frame loading';
+    if (figure.aspect) frame.style.setProperty('--aspect', String(figure.aspect));
     const image = document.createElement('img');
-    image.src = site(figure.image_url);
     image.alt = figure.description;
     image.loading = 'lazy';
-    box.append(image);
+    image.decoding = 'async';
+    image.addEventListener('load', () => frame.classList.remove('loading'), { once: true });
+    image.addEventListener('error', () => {
+      frame.classList.remove('loading');
+      frame.classList.add('failed');
+      frame.dataset.alt = figure.description;
+    }, { once: true });
+    image.src = site(figure.image_url);
+    frame.append(image);
+    box.append(frame);
   }
   const caption = document.createElement('figcaption');
   if (figure.label) {

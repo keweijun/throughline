@@ -248,7 +248,8 @@ jobs:
 
   release-dry-run:
     name: Release dry run
-    if: github.event_name == 'pull_request' && github.base_ref == 'rewrite'
+    # Also on a pull request into main, which is a release: what the Release job would publish is built and checked first.
+    if: github.event_name == 'pull_request' && (github.base_ref == 'rewrite' || github.base_ref == 'main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

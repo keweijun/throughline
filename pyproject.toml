@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "throughline"
-version = "1.0.0-dev"
+version = "1.0.0"
 description = "Throughline: one course through all your documents, taught by Codex"
 readme = "README.md"
 license = "MIT"

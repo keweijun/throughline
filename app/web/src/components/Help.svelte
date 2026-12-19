@@ -73,11 +73,11 @@
   <button class="btn btn-quiet btn-round dialog-close" onclick={() => (app.helpOpen = false)} aria-label={t('Close')}>
     <Icon icon={X} size={16} />
   </button>
-  <h2 id="help-title">{t('Help')}</h2>
+  <h2 class="title-dialog" id="help-title">{t('Help')}</h2>
 
   {#each levels as level, i (level.title)}
     <section aria-labelledby="help-level-{i}">
-      <h3 id="help-level-{i}">{t(level.title)}</h3>
+      <h3 class="title-group" id="help-level-{i}">{t(level.title)}</h3>
       <ul>
         {#each level.items as item, j (item.title)}
           <li>
@@ -115,9 +115,6 @@
     --name-width: 10rem;
   }
 
-  h2 {
-    font: 600 var(--step-2)/1.25 var(--serif);
-  }
 
   section {
     margin-top: 1rem;
@@ -128,9 +125,6 @@
     align-items: center;
     gap: 0.75rem;
     margin-bottom: 0.25rem;
-    font-size: var(--step--1);
-    font-weight: 600;
-    color: var(--pencil);
   }
 
   h3::after {

@@ -131,19 +131,10 @@
     margin-top: 3rem;
   }
 
+  /* The way on to the chapter's key points reads at body size, a little firmer than the line it sits in. */
   .link {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
     font-size: var(--step-0);
     font-weight: 500;
-    cursor: pointer;
-  }
-
-  .link:hover {
-    text-decoration: underline;
   }
 
   .chapter-end + .next {

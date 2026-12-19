@@ -1,4 +1,5 @@
 <script lang="ts">
+  import InlineConfirm from './InlineConfirm.svelte';
   import { AnotherIcon, LaterIcon, SkipIcon } from '../lib/menu-icons';
   import Icon from './Icon.svelte';
   import { Ellipsis, Pencil } from 'lucide';
@@ -209,7 +210,7 @@
 
 <article class="exercise card" id="exercise-{task.id}" bind:this={article} class:solved use:contextMenu={exerciseMenu} aria-label={task.session_id ? t('Question {number}', { number: number ?? 0 }) : task.origin === 'review' ? (number ? t('Review question {number}', { number }) : t("Review question")) : task.origin === 'chapter_quiz' ? (number ? t('Quiz question {number}', { number }) : t("Quiz question")) : number ? t('Exercise {number}', { number }) : t("Exercise")}>
   <header>
-    <span class="label">
+    <span class="label label-field">
       {#if task.origin === 'review'}
         <!-- A drill's questions are numbered through its session, recall and written alike (ADR 0025). -->
         {task.session_id ? t('Question {number}', { number: number ?? 0 }) : number ? t('Review question {number}', { number }) : t("Review question")}
@@ -399,24 +400,24 @@
       {/if}
       {/if}
       {#if confirmSolution}
-        <div class="confirm confirmation" role="group" aria-label={t("Confirm full solution")}>
-          <p>{t("After you see the solution, a correct answer to this exercise counts as solved with help, not on your own.")}</p>
-          <div>
-            <button class="btn btn-small" onclick={() => act('solution')}>{t("Show the solution")}</button>
-            <button class="btn btn-quiet btn-small" onclick={() => (confirmSolution = false)}>{t("Keep trying")}</button>
-          </div>
-        </div>
+        <InlineConfirm
+          label={t("Confirm full solution")}
+          message={t("After you see the solution, a correct answer to this exercise counts as solved with help, not on your own.")}
+          confirmLabel={t("Show the solution")}
+          cancelLabel={t("Keep trying")}
+          onconfirm={() => act('solution')}
+          oncancel={() => (confirmSolution = false)}
+        />
       {:else if confirmSkip}
-        <div class="confirm confirmation" role="group" aria-label={t("Skip this exercise")}>
-          <p>{t("A skipped exercise is closed: it is not counted as open and does not come back later. Why skip it?")}</p>
-          <div>
-            {#each Object.entries(skipReasons) as [reason, label]}
-              <button class="btn btn-small" onclick={() => act('skip', { reason })}>{t(label)}</button>
-            {/each}
-            <button class="btn btn-small" onclick={() => act('skip')}>{t("Skip without a reason")}</button>
-            <button class="btn btn-quiet btn-small" onclick={() => (confirmSkip = false)}>{t("Cancel")}</button>
-          </div>
-        </div>
+        <InlineConfirm
+          label={t("Skip this exercise")}
+          message={t("A skipped exercise is closed: it is not counted as open and does not come back later. Why skip it?")}
+          choices={[
+            ...Object.entries(skipReasons).map(([reason, label]) => ({ label: t(label), run: () => act('skip', { reason }) })),
+            { label: t("Skip without a reason"), run: () => act('skip') },
+          ]}
+          oncancel={() => (confirmSkip = false)}
+        />
       {:else if helped && !solved}
         <p class="note">{t("You've had help on this one, so a correct answer will count as solved with help.")}</p>
       {/if}
@@ -450,11 +451,6 @@
     gap: 0.5rem;
   }
 
-  .label {
-    font-size: var(--step--1);
-    font-weight: 600;
-    color: var(--ink-soft);
-  }
 
   .origin {
     font-weight: 400;
@@ -481,19 +477,6 @@
 
   .homework ul {
     padding-left: 1.2rem;
-  }
-
-  .homework .link {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .homework .link:hover {
-    text-decoration: underline;
   }
 
   .refs .citation {
@@ -610,11 +593,6 @@
     gap: 0.5rem;
   }
 
-  .confirm div {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-  }
 
   .note {
     animation: enter-fade var(--settle) var(--ease-out);

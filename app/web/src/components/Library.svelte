@@ -394,7 +394,7 @@
       <div class="frame card" data-scroller>
         <Studio scope="library">
           {#snippet after()}
-            <p class="have">{t('Have a course file from someone?')} <button class="link" onclick={() => picker?.click()}>{t('Import a course')}</button></p>
+            <p class="have">{t('Have a course file from someone?')} <button class="link link-strong" onclick={() => picker?.click()}>{t('Import a course')}</button></p>
           {/snippet}
         </Studio>
       </div>
@@ -475,7 +475,7 @@
             <p class="status">
               {t('Route not built yet')}
               {#if library?.root && studioHere}
-                <button class="link" onclick={() => startCourse(t('$throughline build the route for the course {course}', { course: course.name }))}>{t('Build the route')}</button>
+                <button class="link link-strong" onclick={() => startCourse(t('$throughline build the route for the course {course}', { course: course.name }))}>{t('Build the route')}</button>
               {:else if library?.root}
                 <CodexLink prompt={t('$throughline build the route for the course {course}', { course: course.name })}>{t('Build the route in Codex')}</CodexLink>
               {/if}
@@ -522,7 +522,7 @@
       <p class="done" role="status">
         <span>{done.kind === 'deleted' ? t('“{course}” is in the trash.', { course: done.title }) : t('“{course}” is archived.', { course: done.title })}</span>
         <button class="btn btn-quiet btn-small" disabled={busy} onclick={() => void undo()}>{t('Undo')}</button>
-        <button class="btn btn-quiet btn-small btn-round" aria-label={t('Dismiss')} title={t('Dismiss')} onclick={() => (done = null)}><Icon icon={X} size={16} /></button>
+        <button class="btn btn-quiet btn-small btn-round btn-close" aria-label={t('Dismiss')} title={t('Dismiss')} onclick={() => (done = null)}><Icon icon={X} size={16} /></button>
       </p>
     {/if}
     <ul class="courses">
@@ -538,7 +538,7 @@
             <p class="status" class:waiting={unfinished.waiting.length > 0} class:working={!unfinished.waiting.length}>
               <span class="dot" class:live-dot={!unfinished.waiting.length}></span>{unfinished.waiting.length ? t('Codex is waiting for your answer.') : t('Codex is making it.')}
               <!-- The whole card opens the chat. -->
-              <button class="link open" onclick={() => (app.libraryView = 'new')}>{t('Open the chat')}</button>
+              <button class="link link-strong open" onclick={() => (app.libraryView = 'new')}>{t('Open the chat')}</button>
             </p>
           </div>
         </li>
@@ -706,20 +706,6 @@
     justify-self: center;
     color: var(--pencil);
     font-size: var(--step--1);
-  }
-
-  .studio-part :global(.have .link) {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .studio-part :global(.have .link:hover) {
-    text-decoration: underline;
   }
 
   /* A contour map behind the question, fading out all round, in the hand of the covers the courses will have. */
@@ -1080,17 +1066,6 @@
 
   .status .link {
     margin-left: 0.35rem;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .status .link:hover {
-    text-decoration: underline;
   }
 
   /* A link that opens what its card is about reaches over the whole card, as a title does. */

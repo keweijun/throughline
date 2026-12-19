@@ -42,6 +42,12 @@ export const SKIPS: SpecSkip[] = [
 /** Narrow replacements for specs that assume the earlier navigation, a Python-only endpoint, error name, or binary. */
 export const REWRITES: SpecRewrite[] = [
   {
+    spec: 'studio.spec.ts',
+    reason: 'A skill named in a message is a .token; .chip is kept for status pills.',
+    find: "  await expect(panel.locator('.user .chip')).toHaveText('$throughline');",
+    replace: "  await expect(panel.locator('.user .token')).toHaveText('$throughline');",
+  },
+  {
     spec: 'annotations.spec.ts',
     reason: 'The note box no longer adds "· only you see this" to its label (the owner found it odd).',
     find: ' · only you see this',

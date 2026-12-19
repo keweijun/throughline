@@ -68,8 +68,8 @@
     {/if}
     {#if linked(entry) || retry}
       <p class="actions">
-        {#if linked(entry)}<button class="link" onclick={() => go(entry)}>{entry.kind === 'check' ? t("Go to the lesson step") : t("Go to the question")}</button>{/if}
-        {#if retry}<button class="link" onclick={() => retry(entry)}>{t("Try it again")}</button>{/if}
+        {#if linked(entry)}<button class="link link-small" onclick={() => go(entry)}>{entry.kind === 'check' ? t("Go to the lesson step") : t("Go to the question")}</button>{/if}
+        {#if retry}<button class="link link-small" onclick={() => retry(entry)}>{t("Try it again")}</button>{/if}
       </p>
     {/if}
   </li>
@@ -77,7 +77,7 @@
 
 <section class="book" aria-labelledby="mistakes-title">
   <!-- The Review place's tab already says Mistakes; the heading names the region for assistive technology only. -->
-  <h2 id="mistakes-title" class="visually-hidden">{t("Mistakes")}</h2>
+  <h2 id="mistakes-title" class="title-card visually-hidden">{t("Mistakes")}</h2>
   {#if !entries.length}
     <p class="note">{t("Exercise parts you miss, wrong review answers and check questions you miss more than once collect here.")}</p>
   {:else}
@@ -105,10 +105,6 @@
     gap: 1rem;
   }
 
-  h2 {
-    font-size: var(--step-0);
-    font-weight: 600;
-  }
 
   ol {
     display: grid;
@@ -212,16 +208,5 @@
 
   .link {
     justify-self: start;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    font-size: var(--step--1);
-    cursor: pointer;
-  }
-
-  .link:hover {
-    text-decoration: underline;
   }
 </style>

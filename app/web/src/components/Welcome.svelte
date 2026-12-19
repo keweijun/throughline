@@ -203,7 +203,7 @@
         <div class="body">
           {#if s === 'language'}
             <!-- Both languages, so either reader knows what is asked before choosing. -->
-            <h2 id={s === step ? 'welcome-title' : undefined}>{locale.language === 'zh-CN' ? '选择语言 · Choose your language' : 'Choose your language · 选择语言'}</h2>
+            <h2 class="title-dialog" id={s === step ? 'welcome-title' : undefined}>{locale.language === 'zh-CN' ? '选择语言 · Choose your language' : 'Choose your language · 选择语言'}</h2>
             <p class="lead">{t('Throughline shows everything in this language. A new course is taught in the language you write to Codex in, and your files keep their own.')}</p>
             <div class="tiles" role="radiogroup" aria-label={t('Language')}>
               {#each [['en', 'English', 'Aa'], ['zh-CN', '简体中文', '文']] as [id, name, glyph] (id)}
@@ -217,7 +217,7 @@
             </div>
             <p class="later">{t('You can change it in Settings → Appearance.')}</p>
           {:else if s === 'workflow'}
-            <h2 id={s === step ? 'welcome-title' : undefined}>{titles.workflow}</h2>
+            <h2 class="title-dialog" id={s === step ? 'welcome-title' : undefined}>{titles.workflow}</h2>
             <ol class="stages">
               {#each stages as stage, i (i)}
                 <li>
@@ -227,7 +227,7 @@
               {/each}
             </ol>
           {:else if s === 'studio'}
-            <h2 id={s === step ? 'welcome-title' : undefined}>{titles.studio}</h2>
+            <h2 class="title-dialog" id={s === step ? 'welcome-title' : undefined}>{titles.studio}</h2>
             <p class="lead">{t('The teacher in Learn and Review is quick and answers about what you are reading. Studio is Codex itself: it can change the course whenever you ask, with your files and pages in reach.')}</p>
             <p class="where">{t("Studio is the first of each course's three places, beside Learn and Review, and New course opens it here. Learn and Review send it what they cannot do themselves.")}</p>
             <fieldset class="access" disabled={savingAccess || !studio.access}>
@@ -254,7 +254,7 @@
               <p class="later">{t("You can change it any time in Studio's writing box.")}</p>
             </fieldset>
           {:else if s === 'launcher' && launcher}
-            <h2 id={s === step ? 'welcome-title' : undefined}>{titles.launcher}</h2>
+            <h2 class="title-dialog" id={s === step ? 'welcome-title' : undefined}>{titles.launcher}</h2>
             <LauncherHelp {launcher} />
             <p class="later">{t('You can find this again in Settings → About.')}</p>
           {/if}
@@ -496,10 +496,6 @@
     gap: 0.8rem;
     min-height: 15.5rem;
     padding: 1.4rem 1.75rem 0.4rem;
-  }
-  h2 {
-    font: 600 var(--step-2) / 1.25 var(--serif);
-    letter-spacing: -0.005em;
   }
   .lead {
     color: var(--ink-soft);

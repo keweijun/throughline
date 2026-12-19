@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { centreInWindow } from '../lib/floating';
   import { AskIcon, CopyIcon, EraseIcon, HighlightIcon, NoteIcon } from '../lib/menu-icons';
   import Icon from './Icon.svelte';
   import { Pencil, QuestionMark, X } from 'lucide';
@@ -64,7 +65,7 @@
     side = fitsAbove || !fitsBelow ? 'above' : 'below';
     top = side === 'above' ? Math.max(edge, anchor.top - gap - height) : Math.min(anchor.bottom + gap, window.innerHeight - height - 8);
     const centre = anchor.left + anchor.width / 2;
-    left = Math.max(8, Math.min(centre - width / 2, window.innerWidth - width - 8));
+    left = centreInWindow(centre, width);
     caret = Math.max(12, Math.min(centre - left, width - 12));
   });
 
@@ -320,9 +321,9 @@
     {#if confirmRemove}
       <span class="asking">{t("Delete this note?")}</span>
       <!-- svelte-ignore a11y_autofocus -->
-      <button class="btn btn-small btn-danger" autofocus onpointerdown={(e) => e.preventDefault()} onclick={remove} onkeydown={(e) => e.key === 'Escape' && (confirmRemove = false)}>
-        <Icon icon={X} size={16} />{t("Delete")}
-      </button>
+      <!-- The same question and buttons as InlineConfirm's in Notes; kept inline here, since a toolbar's buttons must not
+           take the selection away (onpointerdown). -->
+      <button class="btn btn-small btn-danger" autofocus onpointerdown={(e) => e.preventDefault()} onclick={remove} onkeydown={(e) => e.key === 'Escape' && (confirmRemove = false)}>{t("Delete")}</button>
       <button class="btn btn-quiet btn-small" onpointerdown={(e) => e.preventDefault()} onclick={() => (confirmRemove = false)}>{t("Cancel")}</button>
     {:else}
       <button class="btn btn-quiet btn-small" onpointerdown={(e) => e.preventDefault()} onclick={editNote}>

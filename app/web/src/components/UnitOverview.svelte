@@ -55,7 +55,7 @@
   {/if}
 
   <div class="sources">
-    <h3>{t("Sources")}</h3>
+    <h3 class="title-group">{t("Sources")}</h3>
     {#if sources.length}
       <ul>
         {#each sources as ref}
@@ -75,7 +75,7 @@
 
   {#if setAside.length}
     <div class="sources">
-      <h3>{t("Set aside for now")}</h3>
+      <h3 class="title-group">{t("Set aside for now")}</h3>
       <p class="note">{t("Material for this section that the course plan left out of the lessons for now. It stays on the route for later review.")}</p>
       <ul>
         {#each setAside as ref}
@@ -140,9 +140,6 @@
   }
 
   h3 {
-    font-size: var(--step--1);
-    font-weight: 600;
-    color: var(--pencil);
     margin-bottom: 0.35rem;
   }
 

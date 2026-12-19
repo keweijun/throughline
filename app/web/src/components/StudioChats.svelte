@@ -68,7 +68,7 @@
 {#if listed.length}
 <section class="chats" aria-labelledby="studio-chats-title">
   <div class="head">
-    <h2 id="studio-chats-title">{t('Chats')}</h2>
+    <h2 class="title-group" id="studio-chats-title">{t('Chats')}</h2>
     {#if host.offer.learn}<button class="btn btn-quiet btn-small" disabled={!studio.threadId} onclick={() => studio.newThread()}>{t('New chat')}</button>{/if}
   </div>
   <ul>
@@ -119,12 +119,6 @@
   }
 
   /* A label for the list, not a heading that competes with the course's title. */
-  h2 {
-    font-size: var(--step--1);
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    color: var(--pencil);
-  }
 
   /* Long lists scroll on their own, so how the learner is taught stays in reach below. */
   ul {

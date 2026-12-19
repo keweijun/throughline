@@ -100,7 +100,7 @@ export class PdfDocument {
     return this.p.FPDF_GetPageCount(this.handle);
   }
 
-  /** The text of page `index` (from 0), with PDFium's \r\n line breaks made \n. */
+  /** The text of page `index` (from 0), one line per line of the page, with \n between lines. */
   text(index: number): string {
     const p = this.p;
     const page = p.FPDF_LoadPage(this.handle, index);
@@ -112,18 +112,47 @@ export class PdfDocument {
         const count = p.FPDFText_CountChars(textPage);
         if (count <= 0) return '';
         const buffer = p.pdfium.wasmExports.malloc((count + 1) * 2);
+        let raw: string;
         try {
           p.FPDFText_GetText(textPage, 0, count, buffer);
-          return p.pdfium.UTF16ToString(buffer).replace(/\r\n?/g, '\n');
+          raw = p.pdfium.UTF16ToString(buffer);
         } finally {
           p.pdfium.wasmExports.free(buffer);
         }
+        return joinScripts(raw, this.lineBoxes(textPage, count));
       } finally {
         p.FPDFText_ClosePage(textPage);
       }
     } finally {
       p.FPDF_ClosePage(page);
     }
+  }
+
+  /** The vertical extent (bottom, top, in PDF points) of each of PDFium's lines on a text page, in order; null for a
+   * line with no visible character. Lines are the runs between PDFium's \r\n breaks, as in FPDFText_GetText. */
+  private lineBoxes(textPage: number, count: number): ({ bottom: number; top: number } | null)[] {
+    const p = this.p;
+    const m = p.pdfium;
+    const box = m.wasmExports.malloc(32);
+    const lines: ({ bottom: number; top: number } | null)[] = [null];
+    try {
+      for (let i = 0; i < count; i++) {
+        const unicode = p.FPDFText_GetUnicode(textPage, i);
+        if (unicode === 13) continue;
+        if (unicode === 10) {
+          lines.push(null);
+          continue;
+        }
+        if (unicode === 32 || !p.FPDFText_GetCharBox(textPage, i, box, box + 8, box + 16, box + 24)) continue;
+        const [, , bottom, top] = new Float64Array((m as unknown as { HEAPU8: Uint8Array }).HEAPU8.buffer, box, 4);
+        if (!(top > bottom)) continue;
+        const line = lines[lines.length - 1];
+        lines[lines.length - 1] = line ? { bottom: Math.min(line.bottom, bottom), top: Math.max(line.top, top) } : { bottom, top };
+      }
+    } finally {
+      m.wasmExports.free(box);
+    }
+    return lines;
   }
 
   /** The size of page `number` (from 1) in PDF points. */
@@ -194,6 +223,35 @@ export class PdfDocument {
 }
 
 /** Runs `use` on an open document and closes it after. */
+/**
+ * PDFium's text with its line breaks, except where a line is a sub- or superscript of the line before or after it.
+ * Slides typeset math with raised and lowered glyphs, and PDFium starts a new line at each: "N c_i" then "2" on its own
+ * line, where pypdf (the 0.x app) kept "N c_i 2" together. A line whose height overlaps the previous line's by more
+ * than a third of the shorter one sits on the same baseline band, so it joins that line without a break. The text and
+ * its order are PDFium's; only those breaks go.
+ */
+export function joinScripts(raw: string, boxes: ({ bottom: number; top: number } | null)[]): string {
+  const lines = raw.replace(/\r\n?/g, '\n').split('\n');
+  if (boxes.length !== lines.length) return lines.join('\n');
+  let out = lines[0];
+  let last = boxes[0];
+  for (let i = 1; i < lines.length; i++) {
+    const box = boxes[i];
+    if (last && box) {
+      const overlap = Math.min(last.top, box.top) - Math.max(last.bottom, box.bottom);
+      const shorter = Math.min(last.top - last.bottom, box.top - box.bottom);
+      if (overlap > shorter / 3) {
+        out += lines[i];
+        last = { bottom: Math.min(last.bottom, box.bottom), top: Math.max(last.top, box.top) };
+        continue;
+      }
+    }
+    out += '\n' + lines[i];
+    last = box ?? last;
+  }
+  return out;
+}
+
 export function withPdf<T>(path: string, use: (doc: PdfDocument) => T): T {
   const doc = PdfDocument.open(path);
   try {

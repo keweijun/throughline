@@ -1,7 +1,7 @@
 {
   "name": "throughline",
   "private": true,
-  "version": "1.1.1",
+  "version": "1.1.2",
   "type": "module",
   "scripts": {
     "check": "tsc --noEmit -p tsconfig.json && svelte-check --tsconfig ./web/tsconfig.json --threshold error",

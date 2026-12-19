@@ -1,21 +1,21 @@
 <p align="center">
-  <img src="docs/images/wordmark-light.svg#gh-light-mode-only" alt="Throughline 贯学" width="356">
-  <img src="docs/images/wordmark-dark.svg#gh-dark-mode-only" alt="Throughline 贯学" width="356">
+  <img src="docs/images/wordmark-light.svg#gh-light-mode-only" alt="Throughline" width="356">
+  <img src="docs/images/wordmark-dark.svg#gh-dark-mode-only" alt="Throughline" width="356">
 </p>
 
 <p align="center"><b>一条教学主线，贯穿你的所有资料。</b><br>本地运行的学习应用：把你的 PDF 和笔记整理成一门有引导的课程，由 Codex 授课。</p>
 
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
 
-![贯学的讲解页面：左侧是课程路线，右边是分步讲解，每一步都标明出自原文哪一页](docs/images/lesson-zh-CN.png)
+![Throughline 的讲解页面：左侧是课程路线，右边是分步讲解，每一步都标明出自原文哪一页](docs/images/lesson-zh-CN.png)
 
-贯学（Throughline）把多份 PDF、幻灯片、Word 文档和文本笔记组织成一条与原文出处相连的学习路线，然后在浏览器里带你学：标明原文出处的分步讲解、每节的要点、针对任意段落提问、原文页面与讲解并排、按小题批改的练习、随时可做的复习，以及随时可以接着学的进度。Codex 本身也在旁边的课程工坊里为这门课工作。
+Throughline 把多份 PDF、幻灯片、Word 文档和文本笔记组织成一条与原文出处相连的学习路线，然后在浏览器里带你学：标明原文出处的分步讲解、每节的要点、针对任意段落提问、原文页面与讲解并排、按小题批改的练习、随时可做的复习，以及随时可以接着学的进度。Codex 本身也在旁边的课程工坊里为这门课工作。
 
 教学判断由老师依据你的资料做出；程序只负责校验状态和引用，从不自行认定你已经掌握。所有内容都在你自己的电脑上运行，由你自己的 Codex 担任老师。
 
 ## 安装
 
-打开终端（macOS 上是“终端”，Windows 上是 PowerShell），运行安装脚本。贯学现已打包为单个可执行文件，不需要安装 Python、`uv` 或 Node.js：
+打开终端（macOS 上是“终端”，Windows 上是 PowerShell），运行安装脚本。Throughline 现已打包为单个可执行文件，不需要安装 Python、`uv` 或 Node.js：
 
 ```sh
 # macOS 和 Linux
@@ -27,19 +27,19 @@ curl -fsSL https://raw.githubusercontent.com/keweijun/throughline/stable/install
 $env:THROUGHLINE_LANGUAGE = 'zh-CN'; irm https://raw.githubusercontent.com/keweijun/throughline/stable/install.ps1 | iex
 ```
 
-脚本会下载并校验可执行文件，替换旧的 0.x Python 安装（`uv` 或 `pipx`），添加 `$throughline` 技能，创建贯学文件夹，在应用菜单中添加 **Throughline** 启动器，然后在浏览器中打开贯学，并在终端中显示一份简短的欢迎指南。之后在终端中运行 `throughline` 也能打开它。在 Windows 上，如果 SmartScreen 提示无法识别的应用，请选择 **更多信息 → 仍要运行**（详见 [app/install/README.md](app/install/README.md)）。
+脚本会下载并校验可执行文件，替换旧的 0.x Python 安装（`uv` 或 `pipx`），添加 `$throughline` 技能，创建 Throughline 文件夹，在应用菜单中添加 **Throughline** 启动器，然后在浏览器中打开 Throughline，并在终端中显示一份简短的欢迎指南。之后在终端中运行 `throughline` 也能打开它。在 Windows 上，如果 SmartScreen 提示无法识别的应用，请选择 **更多信息 → 仍要运行**（详见 [app/install/README.md](app/install/README.md)）。
 
-贯学由 Codex（桌面应用或 [CLI](https://learn.chatgpt.com/docs/codex/cli) 均可）授课，Codex 需要已登录或已配置 API 密钥。Codex 可以在安装贯学之前或之后设置：在它未安装或未登录时，课程库会提示该怎么做。
+Throughline 由 Codex（桌面应用或 [CLI](https://learn.chatgpt.com/docs/codex/cli) 均可）授课，Codex 需要已登录或已配置 API 密钥。Codex 可以在安装 Throughline 之前或之后设置：在它未安装或未登录时，课程库会提示该怎么做。
 
-**更新**时，在 **设置 → 关于 → 更新** 中点一下即可：贯学会自行下载并校验新版本（不需要 Codex），并在同一页面原地重启。再运行一次安装脚本也能更新，包括从任意 0.x 的 Python 版本升级。两种方式都不会影响已有课程。
+**更新**时，在 **设置 → 关于 → 更新** 中点一下即可：Throughline 会自行下载并校验新版本（不需要 Codex），并在同一页面原地重启。再运行一次安装脚本也能更新，包括从任意 0.x 的 Python 版本升级。两种方式都不会影响已有课程。
 
-### 给 Codex 的说明：更新贯学
+### 给 Codex 的说明：更新 Throughline
 
-用户或旧版 0.x 贯学的一键更新请你更新贯学时，请自己在沙箱外执行以下步骤（需要联网，并会写入工作区以外的位置），不要让用户手动输入命令。
+用户或旧版 0.x Throughline 的一键更新请你更新 Throughline 时，请自己在沙箱外执行以下步骤（需要联网，并会写入工作区以外的位置），不要让用户手动输入命令。
 
-贯学 1.0 是单个原生可执行文件（不再需要 Python 或 `uv`）。安装脚本会停止正在运行的贯学、下载并校验新程序、卸载旧的 `uv` 或 `pipx` Python 安装、在 Windows 上将新目录放到 `PATH` 最前面，并运行 `throughline setup`。
+Throughline 1.0 是单个原生可执行文件（不再需要 Python 或 `uv`）。安装脚本会停止正在运行的 Throughline、下载并校验新程序、卸载旧的 `uv` 或 `pipx` Python 安装、在 Windows 上将新目录放到 `PATH` 最前面，并运行 `throughline setup`。
 
-1. 按当前操作系统运行安装脚本。如果稍后需要按指定端口重新启动贯学（例如一键更新要求先执行 `throughline setup --no-open`），请带上 `--no-open` / `-NoOpen`；如果只是在用户对话中更新且无需指定端口，可去掉 `--no-open` / `-NoOpen`，并在用户用中文交流时加上 `--language zh-CN` / `-Language zh-CN`：
+1. 按当前操作系统运行安装脚本。如果稍后需要按指定端口重新启动 Throughline（例如一键更新要求先执行 `throughline setup --no-open`），请带上 `--no-open` / `-NoOpen`；如果只是在用户对话中更新且无需指定端口，可去掉 `--no-open` / `-NoOpen`，并在用户用中文交流时加上 `--language zh-CN` / `-Language zh-CN`：
 
    ```sh
    # macOS 和 Linux
@@ -54,24 +54,24 @@ $env:THROUGHLINE_LANGUAGE = 'zh-CN'; irm https://raw.githubusercontent.com/kewei
 2. 后续命令请直接调用新安装的可执行文件，因为当前终端的 `PATH` 可能尚未刷新：
    - macOS 和 Linux：`"${XDG_BIN_HOME:-$HOME/.local/bin}/throughline"`
    - Windows：`"$env:LOCALAPPDATA\Programs\Throughline\throughline.exe"`
-3. 如果被要求为等待中的浏览器标签页重新启动贯学，请用新安装的可执行文件运行该启动命令（例如 `throughline open [课程名] --no-browser --port <端口>`）。
+3. 如果被要求为等待中的浏览器标签页重新启动 Throughline，请用新安装的可执行文件运行该启动命令（例如 `throughline open [课程名] --no-browser --port <端口>`）。
 4. 用新安装的可执行文件运行 `throughline --version`，告诉用户现在安装的版本。
 
 ### 手动安装或更新
 
-从 [GitHub Releases](https://github.com/keweijun/throughline/releases) 页面下载对应平台的 `throughline-<os>-<arch>`（或 `throughline-windows-<arch>.exe`）和 `SHA256SUMS`，核对 SHA-256 校验值，停止正在运行的贯学（`throughline stop`），将文件放到 `~/.local/bin/throughline`（macOS / Linux，需 `chmod +x`）或 `%LOCALAPPDATA%\Programs\Throughline\throughline.exe`（Windows），然后运行 `throughline setup --language zh-CN`。如果是从 0.x 的 Python 版本手动升级，请用 `uv tool uninstall throughline`（或 `pipx uninstall throughline`，0.5.1 之前的旧包名为 `codex-guided-learning`）移除旧包。
+从 [GitHub Releases](https://github.com/keweijun/throughline/releases) 页面下载对应平台的 `throughline-<os>-<arch>`（或 `throughline-windows-<arch>.exe`）和 `SHA256SUMS`，核对 SHA-256 校验值，停止正在运行的 Throughline（`throughline stop`），将文件放到 `~/.local/bin/throughline`（macOS / Linux，需 `chmod +x`）或 `%LOCALAPPDATA%\Programs\Throughline\throughline.exe`（Windows），然后运行 `throughline setup --language zh-CN`。如果是从 0.x 的 Python 版本手动升级，请用 `uv tool uninstall throughline`（或 `pipx uninstall throughline`，0.5.1 之前的旧包名为 `codex-guided-learning`）移除旧包。
 
 每个版本在 GitHub 上都有对应的发布标签，变更记录见 [CHANGELOG.md](CHANGELOG.md)，可以从对应标签下载指定版本。退回旧版本后，已被新版本转换过的课程无法在旧版本中打开。Windows SmartScreen / Defender 说明以及 macOS 手动下载后清除隔离属性的方法见 [app/install/README.md](app/install/README.md)（英文）。运行 `throughline --version` 可查看当前版本，运行 `throughline doctor` 可检查是否找到 Codex 以及它能否回复（会向一个小模型发送一条很短的消息）。
 
-卸载：先运行 `throughline stop`，删除 `~/.local/bin/throughline` 和 `~/.local/bin/guided-learning`（Windows 上删除 `%LOCALAPPDATA%\Programs\Throughline`），再删除 `~/.agents/skills/throughline` 和启动器。课程会一直保留在贯学文件夹中，直到你手动删除。
+卸载：先运行 `throughline stop`，删除 `~/.local/bin/throughline` 和 `~/.local/bin/guided-learning`（Windows 上删除 `%LOCALAPPDATA%\Programs\Throughline`），再删除 `~/.agents/skills/throughline` 和启动器。课程会一直保留在 Throughline 文件夹中，直到你手动删除。
 
 ## 创建第一门课程
 
-安装完成后，贯学会在浏览器中打开课程库。**新建课程** 会问你想学什么，接下来由 **课程工坊**（在贯学里工作的 Codex）接手：
+安装完成后，Throughline 会在浏览器中打开课程库。**新建课程** 会问你想学什么，接下来由 **课程工坊**（在 Throughline 里工作的 Codex）接手：
 
 1. 把 PDF 或笔记拖到页面上（也可以写出它们所在的文件夹），再用一句话说明想学什么，例如“量子力学，学到微扰理论，为了期末考试”。
-2. Codex 会先问几个简单的问题：你的目标和截止时间、对资料所需的各项先修知识掌握得如何、希望讲到多细。然后它会建议课程名，把文件复制进贯学文件夹，生成跨资料的学习路线，并告诉你哪些内容仍需核对。
-3. 完成后，课程会自动打开，这段对话也随之转到它的课程工坊里。之后可以从应用菜单里的 **Throughline** 启动器打开贯学。
+2. Codex 会先问几个简单的问题：你的目标和截止时间、对资料所需的各项先修知识掌握得如何、希望讲到多细。然后它会建议课程名，把文件复制进 Throughline 文件夹，生成跨资料的学习路线，并告诉你哪些内容仍需核对。
+3. 完成后，课程会自动打开，这段对话也随之转到它的课程工坊里。之后可以从应用菜单里的 **Throughline** 启动器打开 Throughline。
 
 ![全部课程：最上方是接着学的那门课，其余每门课一张卡片，封面由 Codex 选定](docs/images/library-zh-CN.png)
 
@@ -85,7 +85,7 @@ $env:THROUGHLINE_LANGUAGE = 'zh-CN'; irm https://raw.githubusercontent.com/kewei
 - **学习** 是讲解、提问和练习的地方。它们都在后台调用 Codex，学习时不需要打开 Codex。
 - **复习** 让你随时回顾学过的内容（见下文）。
 
-课程库就是 **全部课程**：最近学的那门课排在最上面，带有 **继续** 按钮；其余每门课是一张卡片，封面由 Codex 选定。卡片的 ⋯ 菜单里有 **添加文件**（打开那门课的课程工坊并填好请求），以及分享、重命名、归档和删除。从应用菜单中的 **Throughline** 启动器打开贯学（安装时会自动添加），或运行 `throughline`；课程库会告诉你启动器在哪里、可以把它添加到桌面，Codex 无法回复时也会提示。
+课程库就是 **全部课程**：最近学的那门课排在最上面，带有 **继续** 按钮；其余每门课是一张卡片，封面由 Codex 选定。卡片的 ⋯ 菜单里有 **添加文件**（打开那门课的课程工坊并填好请求），以及分享、重命名、归档和删除。从应用菜单中的 **Throughline** 启动器打开 Throughline（安装时会自动添加），或运行 `throughline`；课程库会告诉你启动器在哪里、可以把它添加到桌面，Codex 无法回复时也会提示。
 
 ![课程工坊：Codex 为这门课做好了一页公式页，并说明放了哪些内容](docs/images/studio-zh-CN.png)
 
@@ -126,7 +126,7 @@ $env:THROUGHLINE_LANGUAGE = 'zh-CN'; irm https://raw.githubusercontent.com/kewei
 
 ## 文件在哪里
 
-- **课程**：你的贯学文件夹 `~/Throughline`（Windows 上是 `C:\Users\<你>\Throughline`）。它特意放在“文档”之外，因为“文档”常被 OneDrive 或 iCloud 同步，而同步可能损坏课程数据库。设置 `THROUGHLINE_HOME` 可改用其他文件夹；如果指向同步文件夹，请每门课程同一时间只在一台电脑上打开。其中的 `AGENTS.md` 告诉 Codex 如何在这里工作。每门课程是一个子文件夹，包含源文件（`inputs/`）、资料快照、路线、进度和学习记录，`backups/` 中还保存着每次升级课程格式之前的副本；要迁移课程，先关闭应用，再复制整个文件夹。
+- **课程**：你的 Throughline 文件夹 `~/Throughline`（Windows 上是 `C:\Users\<你>\Throughline`）。它特意放在“文档”之外，因为“文档”常被 OneDrive 或 iCloud 同步，而同步可能损坏课程数据库。设置 `THROUGHLINE_HOME` 可改用其他文件夹；如果指向同步文件夹，请每门课程同一时间只在一台电脑上打开。其中的 `AGENTS.md` 告诉 Codex 如何在这里工作。每门课程是一个子文件夹，包含源文件（`inputs/`）、资料快照、路线、进度和学习记录，`backups/` 中还保存着每次升级课程格式之前的副本；要迁移课程，先关闭应用，再复制整个文件夹。
 - **教师设置**：点击侧边栏底部的齿轮打开 **设置**，在教师一项中选择你的 Codex 账号提供的模型：教师模型、用于准备后续小节和整理笔记的小模型、各自的推理强度和快速模式。课程工坊自己的模型和访问权限（课程库访问或完全访问）在它的输入框里选择，和在 Codex 中一样。设置按用户保存在 `~/.config/throughline/settings.json`（Windows 上是 `%APPDATA%\throughline\settings.json`），不会写进任何课程。
 
 文字提取并不能保证公式、图片或覆盖范围正确，所以课程库和阅读器会标出仍需核对的内容。参见[创建与核对课程](docs/course-import.md)（英文）。
@@ -159,4 +159,4 @@ npx playwright test                                # 用临时示例课程运行
 
 较大的改动前请先阅读[架构](docs/architecture.md)、[术语表](GLOSSARY.md)和[设计决策](docs/adr/)（均为英文）；面向智能体的说明在 [AGENTS.md](AGENTS.md)。任务通过 GitHub Issues 管理。CI 会在每个拉取请求上运行以上全部检查；合并到 `main` 的版本号更新会被打上标签，连同 [CHANGELOG.md](CHANGELOG.md) 中的条目一起发布，成为用户安装的版本（[ADR 0021](docs/adr/0021-releases-are-tagged-from-main.md)）。
 
-贯学采用 [MIT](LICENSE) 许可证；随附的第三方依赖保留各自的许可证，见[第三方许可声明](THIRD_PARTY_LICENSES.md)。Python 包名为 `throughline`（0.5.1 之前为 `codex-guided-learning`），命令名为 `throughline`。
+Throughline 采用 [MIT](LICENSE) 许可证；随附的第三方依赖保留各自的许可证，见[第三方许可声明](THIRD_PARTY_LICENSES.md)。Python 包名为 `throughline`（0.5.1 之前为 `codex-guided-learning`），命令名为 `throughline`。

@@ -45,9 +45,9 @@ export function welcome(root: string, launcher: string | null, language: Languag
   const hint = launcherHint(launcher, language);
   if (language === 'zh-CN') {
     const first = opened
-      ? '贯学已在浏览器中打开：在课程库中点 **新建课程**（New course），建你的第一门课。'
-      : '现在打开贯学，在课程库中点 **新建课程**（New course），建你的第一门课。';
-    return `## 贯学（Throughline）${VERSION} 已安装\n\n- 贯学文件夹：\`${root}\`，每门课程是其中的一个子文件夹。\n- 以后打开贯学：${hint}。\n\n${first}`;
+      ? 'Throughline 已在浏览器中打开：在课程库中点 **新建课程**（New course），建你的第一门课。'
+      : '现在打开 Throughline，在课程库中点 **新建课程**（New course），建你的第一门课。';
+    return `## Throughline ${VERSION} 已安装\n\n- Throughline 文件夹：\`${root}\`，每门课程是其中的一个子文件夹。\n- 以后打开 Throughline：${hint}。\n\n${first}`;
   }
   const first = opened
     ? 'Throughline is open in your browser: make your first course from the library with **New course**.'

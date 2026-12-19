@@ -114,7 +114,8 @@
     const declared = areaOf(area);
     if (area.dataset.sourceLabel) {
       const passage = text.replace(/\s+/g, ' ').trim();
-      pending = { text: passage, occurrence: occurrence(passage), turnId: null, source: area.dataset.sourceLabel, unit: anchor?.closest<HTMLElement>('[data-unit]')?.dataset.unit, anchor: null };
+      const source = anchor?.closest<HTMLElement>('[data-source-label]')?.dataset.sourceLabel ?? area.dataset.sourceLabel;
+      pending = { text: passage, occurrence: occurrence(passage), turnId: null, source, unit: anchor?.closest<HTMLElement>('[data-unit]')?.dataset.unit, anchor: null };
     } else if (declared) {
       const kept = canHighlight(declared) ? declared.anchor : null;
       const on = declared.anchor;

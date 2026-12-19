@@ -7,15 +7,19 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { convert } from '../core/convert/convert';
+import { Course } from '../core/course/course';
+import { pyDumps } from '../core/db/record';
 import { Db } from '../core/platform/db';
 import { ZipReader, ZipWriter } from '../core/platform/zip';
 import { OperationError } from '../core/course/records';
 import { execute } from '../core/ops/registry';
 import '../core/ops/modules';
+import { sourceView } from '../core/server/sources';
 import { LEVELS, MODES, exportCourse, importPackage, inspectPackage, oldDocuments, share, stripMemory, type Row } from '../local/packages';
 import { main } from '../local/cli';
 import { REPO, fixtureCourse, tempDir } from './fixtures';
 import { PYTHON, hasPython } from './ops';
+import { writePdf } from './sample-pdf';
 
 const PACKAGES = join(REPO, 'tests/fixtures/packages');
 const TITLES = ['Adding path amplitudes', 'States and global phase', 'Measurement outcomes'];
@@ -63,6 +67,29 @@ function grouped(rows: Row[]): Map<string, Map<string, Doc>> {
 const count = (docs: Map<string, Map<string, Doc>>, namespace: string) => docs.get(namespace)?.size;
 const records = (docs: Map<string, Map<string, Doc>>, namespace: string) => docs.get(namespace) ?? new Map<string, Doc>();
 const op = async (course: string, request: Doc) => (await execute(course, request)) as Doc;
+
+function stripPaths(doc: Doc): Doc {
+  const base = (p: string) => p.replace(/[/\\]+$/, '').split(/[/\\]/).pop() ?? p;
+  const out: Doc = { ...doc };
+  if (typeof out.path === 'string') out.path = base(out.path);
+  if (out.converted_from && typeof out.converted_from === 'object' && typeof out.converted_from.path === 'string') {
+    out.converted_from = { ...out.converted_from, path: base(out.converted_from.path) };
+  }
+  return out;
+}
+
+/** Every `path` string (including nested `converted_from.path`) in a parsed JSON record. */
+function pathValues(value: unknown, out: string[] = []): string[] {
+  if (Array.isArray(value)) {
+    for (const item of value) pathValues(item, out);
+  } else if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value as Doc)) {
+      if (k === 'path' && typeof v === 'string') out.push(v);
+      else pathValues(v, out);
+    }
+  }
+  return out;
+}
 
 /** The rows of a package's course.sqlite3, as stored. */
 function packagedRows(file: string): { manifest: Doc; rows: Row[]; names: string[] } {
@@ -241,11 +268,14 @@ describe('exporting a converted course', () => {
     }
   });
 
-  test('everything, imported to continue, gives back every document', async () => {
+  test('everything, imported to continue, gives back every document (with source paths stripped)', async () => {
     const sender = join(tempDir(), 'quantum');
     fixtureCourse(7, sender);
     convert(sender);
     const before = documents(sender);
+    for (const ns of ['sources', 'source_revisions']) {
+      for (const [key, doc] of before.get(ns) ?? []) before.get(ns)!.set(key, stripPaths(doc));
+    }
     const file = join(tempDir(), 'everything.throughline');
     await exportCourse(sender, file, 'everything');
     const library = tempDir('throughline-library-');
@@ -257,6 +287,55 @@ describe('exporting a converted course', () => {
     expect(after).toEqual(before);
     for (const [namespace, docs] of before)
       for (const [key, doc] of docs) expect([namespace, key, JSON.stringify(after.get(namespace)!.get(key))]).toEqual([namespace, key, JSON.stringify(doc)]);
+  });
+
+  test('export strips source paths at every share level, and imported sources still open', async () => {
+    const sender = join(tempDir(), 'quantum');
+    fixtureCourse(7, sender);
+    convert(sender);
+    // Add a PDF registered with `converted_from` so both `path` and `converted_from.path` are checked.
+    const extraDir = tempDir('throughline-sender-files-');
+    const deck = join(extraDir, 'lecture-2.pptx');
+    writeFileSync(deck, Buffer.from('PK\x03\x04 slides', 'latin1'));
+    const pdf = join(extraDir, 'lecture-2.pdf');
+    writePdf(pdf, [['Lecture 2: Superposition', 'Two paths reach the detector.']]);
+    const registered = (await op(sender, { op: 'source.register', path: pdf, converted_from: deck })).source as Doc;
+
+    for (const level of LEVELS) {
+      const file = join(tempDir(), `${level}.throughline`);
+      await exportCourse(sender, file, level);
+      const { rows } = packagedRows(file);
+      const seenPaths: string[] = [];
+      for (const [namespace, key, value] of rows) {
+        const paths = pathValues(JSON.parse(value));
+        for (const p of paths) {
+          expect([level, namespace, key, p.includes('/') || p.includes('\\')]).toEqual([level, namespace, key, false]);
+          seenPaths.push(p);
+        }
+      }
+      expect(seenPaths).toContain('notes.md');
+      expect(seenPaths).toContain('lecture-2.pdf');
+      expect(seenPaths).toContain('lecture-2.pptx');
+
+      const library = tempDir('throughline-library-');
+      const imported = await importPackage(file, library, { name: `imported-${level}` });
+      const status = await op(imported.path, { op: 'course.status' });
+      expect(status.sources.length).toBe(2);
+      for (const source of status.sources as Doc[]) {
+        expect(source.path.includes('/') || source.path.includes('\\')).toBe(false);
+        const read = await op(imported.path, { op: 'source.read', source_id: source.id });
+        expect((read.units as Doc[]).length).toBeGreaterThan(0);
+      }
+      const opened = new Course('test', imported.path);
+      try {
+        const view = await sourceView(opened, 'test', registered.id, registered.revision, 'page-1');
+        expect(view.title).toBe('lecture-2.pdf');
+        expect(view.converted_from).toBe('lecture-2.pptx');
+        expect(view.pages).toBe(1);
+      } finally {
+        opened.close();
+      }
+    }
   });
 
   test.skipIf(!hasPython)("matches the Python app's export of the same course: manifest and every packaged document", async () => {
@@ -288,11 +367,14 @@ describe('exporting a converted course', () => {
       const { throughline: _f, ...expected } = theirs.manifest;
       expect(JSON.stringify(manifest)).toBe(JSON.stringify(expected));
       // Every document, parsed and as text.
+      // The 0.x Python reference still keeps full source paths in packages, whereas 1.0 strips source paths to their
+      // file names at every share level (ADR 0020); normalise Python's source records the same way before comparing.
       expect(mine.rows.map(([n, k]) => `${n}/${k}`)).toEqual(theirs.rows.map(([n, k]) => `${n}/${k}`));
       const text = new Map(theirs.rows.map(([n, k, v]) => [`${n}/${k}`, v]));
       for (const [namespace, key, value] of mine.rows) {
-        const other = text.get(`${namespace}/${key}`)!;
+        let other = text.get(`${namespace}/${key}`)!;
         if (namespace === 'course' && key === 'imported') continue;
+        if (namespace === 'sources' || namespace === 'source_revisions') other = pyDumps(stripPaths(JSON.parse(other)));
         expect([level, namespace, key, JSON.parse(value)]).toEqual([level, namespace, key, JSON.parse(other)]);
         expect([level, namespace, key, value]).toEqual([level, namespace, key, other]);
       }
@@ -314,9 +396,25 @@ describe('sharing', () => {
     const db = new Db(join(folder, 'course.sqlite3'), { readonly: true });
     const rows = oldDocuments(db);
     db.close();
-    for (const level of ['route', 'lessons'] as const) {
+    for (const level of LEVELS) {
       const once = share(rows, level);
       expect(share(once, level).sort()).toEqual([...once].sort());
+    }
+  });
+
+  test('share strips Unix and Windows source paths in sources and source_revisions at every level', () => {
+    const rows: Row[] = [
+      ['sources', 'src-unix', pyDumps({ id: 'src-unix', path: '/Users/alice/Documents/lecture.pdf', revision: 'rev1', converted_from: { path: '/Users/alice/Slides/lecture.pptx', revision: 'orig1' } })],
+      ['source_revisions', 'src-unix:rev1', pyDumps({ source_id: 'src-unix', revision: 'rev1', path: '/Users/alice/Documents/lecture.pdf', converted_from: { path: '/Users/alice/Slides/lecture.pptx', revision: 'orig1' }, units: [] })],
+      ['sources', 'src-win', pyDumps({ id: 'src-win', path: 'C:\\Users\\alice\\Documents\\notes.pdf', revision: 'rev2', converted_from: { path: 'C:\\Users\\alice\\Slides\\deck.pptx', revision: 'orig2' } })],
+      ['source_revisions', 'src-win:rev2', pyDumps({ source_id: 'src-win', revision: 'rev2', path: 'C:\\Users\\alice\\Documents\\notes.pdf', converted_from: { path: 'C:\\Users\\alice\\Slides\\deck.pptx', revision: 'orig2' }, units: [] })],
+    ];
+    for (const level of LEVELS) {
+      const shared = grouped(share(rows, level));
+      expect(shared.get('sources')!.get('src-unix')).toMatchObject({ path: 'lecture.pdf', converted_from: { path: 'lecture.pptx', revision: 'orig1' } });
+      expect(shared.get('source_revisions')!.get('src-unix:rev1')).toMatchObject({ path: 'lecture.pdf', converted_from: { path: 'lecture.pptx', revision: 'orig1' } });
+      expect(shared.get('sources')!.get('src-win')).toMatchObject({ path: 'notes.pdf', converted_from: { path: 'deck.pptx', revision: 'orig2' } });
+      expect(shared.get('source_revisions')!.get('src-win:rev2')).toMatchObject({ path: 'notes.pdf', converted_from: { path: 'deck.pptx', revision: 'orig2' } });
     }
   });
 });

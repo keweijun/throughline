@@ -186,10 +186,28 @@ export function openBrowser(url: string): void {
   }
 }
 
+/** The host this launch started, or one that started meanwhile on the port asked for. Two `open`s at once (an update
+ * restarting itself on its port while a learner opens the launcher, say) both find no host and both start one: the
+ * one that does not get the port must not start a second host elsewhere, or there would be two, and the record would
+ * name only the last. So when the asked-for port is taken, the host that took it is used if it answers. */
+async function startOrJoin(port: number): Promise<HostRecord | null> {
+  const started = await spawnHost(port);
+  if (started) return started;
+  if (port) {
+    const end = Date.now() + 5_000;
+    while (Date.now() < end) {
+      const record = await running();
+      if (record && record.port === port) return record;
+      await Bun.sleep(200);
+    }
+  }
+  return spawnHost(0);
+}
+
 export async function openCommand(args: { course?: string; port: number; browser: boolean }, io: Output): Promise<number> {
   let record: HostRecord | null;
   try {
-    record = (await current()) ?? (await spawnHost(args.port)) ?? (await spawnHost(0));
+    record = (await current()) ?? (await startOrJoin(args.port));
   } catch (error) {
     io.err((error as Error).message);
     return 1;

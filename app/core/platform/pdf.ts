@@ -126,6 +126,19 @@ export class PdfDocument {
     }
   }
 
+  /** The size of page `number` (from 1) in PDF points. */
+  pageSize(number: number): { width: number; height: number } {
+    const p = this.p;
+    if (!Number.isInteger(number) || number < 1 || number > this.pageCount) throw new PdfError('Invalid PDF page');
+    const page = p.FPDF_LoadPage(this.handle, number - 1);
+    if (!page) throw new PdfError(`Page ${number} could not be read`);
+    try {
+      return { width: p.FPDF_GetPageWidthF(page), height: p.FPDF_GetPageHeightF(page) };
+    } finally {
+      p.FPDF_ClosePage(page);
+    }
+  }
+
   /** PNG of page `number` (from 1), or of `box` on it ([left, top, right, bottom], fractions of the page from its top
    * left), drawn so its long side is about `size` pixels, never beyond `maxScale` pixels per PDF point (pages.render). */
   render(number: number, box: number[] | null = null, size = 1800, maxScale = 6): Uint8Array {

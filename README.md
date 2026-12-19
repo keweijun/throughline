@@ -15,11 +15,11 @@ The teacher makes instructional judgments from your materials. The program valid
 
 ## Install
 
-Open a terminal (Terminal on macOS, PowerShell on Windows) and run the install script. It installs [uv](https://docs.astral.sh/uv/) if you don't have it, which brings its own Python:
+Open a terminal (Terminal on macOS, PowerShell on Windows) and run the install script. Throughline ships as a single executable — no Python, `uv`, or Node.js needed:
 
 ```sh
 # macOS and Linux
-curl -LsSf https://raw.githubusercontent.com/keweijun/throughline/stable/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/keweijun/throughline/stable/install.sh | sh
 ```
 
 ```powershell
@@ -27,47 +27,43 @@ curl -LsSf https://raw.githubusercontent.com/keweijun/throughline/stable/install
 irm https://raw.githubusercontent.com/keweijun/throughline/stable/install.ps1 | iex
 ```
 
-The script installs the app (no Node.js needed), adds the `$throughline` skill, creates your Throughline folder and a **Throughline** launcher in your app menu, and opens Throughline in your browser with a short welcome guide in the terminal. Afterwards, `throughline` in a terminal opens it too.
+The script downloads and verifies the executable, replaces any earlier 0.x Python install (`uv` or `pipx`), adds the `$throughline` skill, creates your Throughline folder and a **Throughline** launcher in your app menu, and opens Throughline in your browser with a short welcome guide in the terminal. Afterwards, `throughline` in a terminal opens it too. On Windows, if SmartScreen warns about an unrecognized app, choose **More info → Run anyway** (details in [app/install/README.md](app/install/README.md)).
 
 Throughline teaches with Codex (the desktop app or the [CLI](https://learn.chatgpt.com/docs/codex/cli)), signed in or set up with an API key. You can set Codex up before or after installing Throughline: while it is missing or not signed in, the library says what to do.
 
-To **update**, use **Settings → About → Update**: Codex installs the newer version in the background and Throughline comes back by itself. Running the install script again updates it too. Your courses are kept either way.
+To **update**, use **Settings → About → Update**: Throughline downloads and verifies the new release itself (no Codex needed) and restarts on the same page. Running the install script again updates it too, including from any 0.x Python install. Your courses are kept either way.
 
 ### For Codex: updating Throughline
 
-When a user, or Throughline's one-click update, asks you to update Throughline, run these steps yourself, outside the sandbox (they need the network and write outside the workspace). The user should not have to type anything.
+When a user, or an earlier 0.x Throughline's one-click update, asks you to update Throughline, run these steps yourself, outside the sandbox (they need the network and write outside the workspace). The user should not have to type anything.
 
-1. If `throughline --version` already works, run `throughline stop` first. On Windows a running Throughline locks its own files and the upgrade would fail.
+Throughline 1.0 is a single native executable (no Python or `uv`). The install script stops any running Throughline, downloads and verifies the executable, removes any older `uv` or `pipx` Python install, puts the new folder first on `PATH` on Windows, and runs `throughline setup`.
 
-   Then remove the package's pre-0.5.1 name, which installs the same command, with the tool that installed it: `uv tool uninstall codex-guided-learning`, `pipx uninstall codex-guided-learning`, or `python -m pip uninstall -y codex-guided-learning`. An error that it is not installed is fine. Courses are kept.
-2. Install the latest release from GitHub, using the first tool that is available:
-   - `uv tool install --reinstall-package throughline "throughline[pdf] @ git+https://github.com/keweijun/throughline@stable"`
-   - `pipx install --force "throughline[pdf] @ git+https://github.com/keweijun/throughline@stable"`
-   - `python -m pip install --user --upgrade "throughline[pdf] @ git+https://github.com/keweijun/throughline@stable"`
+1. Run the install script for this operating system with `--no-open` / `-NoOpen` when you are going to start Throughline again on a specific port afterwards (or omit `--no-open` / `-NoOpen` when updating from a user chat with no port to reopen, and add `--language zh-CN` / `-Language zh-CN` if the user writes in Chinese):
 
-   If none of them is available (or Python 3.10 or newer is missing), install uv with its [official installer](https://docs.astral.sh/uv/getting-started/installation/) and use the first line.
+   ```sh
+   # macOS and Linux
+   curl -fsSL https://raw.githubusercontent.com/keweijun/throughline/stable/install.sh | sh -s -- --no-open
+   ```
 
-   If `throughline` is then not on PATH, run `uv tool update-shell` (or `pipx ensurepath`) and use the full path the installer printed for the next step.
-3. Run `throughline setup`, adding `--language zh-CN` if the user writes to you in Chinese. It is safe to repeat: it updates the skill and launcher, never touches existing courses, and opens Throughline in the browser when it is done.
-4. Tell the user which version is now installed (`throughline --version`).
+   ```powershell
+   # Windows (PowerShell)
+   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/keweijun/throughline/stable/install.ps1))) -NoOpen
+   ```
 
-`install.sh` and `install.ps1` run these same steps with uv; keep them in step with this list.
+2. Run the remaining commands with the newly installed executable directly, because the current shell's `PATH` may not have refreshed yet:
+   - macOS and Linux: `"${XDG_BIN_HOME:-$HOME/.local/bin}/throughline"`
+   - Windows: `"$env:LOCALAPPDATA\Programs\Throughline\throughline.exe"`
+3. If you were asked to start Throughline again for a waiting browser tab, run that reopen command with the newly installed executable (for example `throughline open [course] --no-browser --port <port>`).
+4. Tell the user which version is now installed (`throughline --version`, using the newly installed executable).
 
 ### Install or update by hand
 
-With [uv](https://docs.astral.sh/uv/) (recommended):
+Download `throughline-<os>-<arch>` (or `throughline-windows-<arch>.exe`) and `SHA256SUMS` from the [GitHub Releases](https://github.com/keweijun/throughline/releases) page, check the SHA-256 digest, stop any running Throughline (`throughline stop`), place the executable at `~/.local/bin/throughline` (macOS/Linux, `chmod +x`) or `%LOCALAPPDATA%\Programs\Throughline\throughline.exe` (Windows), and run `throughline setup` (add `--language zh-CN` for the Chinese welcome guide). If you are upgrading by hand from a 0.x Python install, remove the old package with `uv tool uninstall throughline` (or `pipx uninstall throughline`, and `codex-guided-learning` for versions before 0.5.1).
 
-```sh
-throughline stop                 # when updating; skip on a first install
-uv tool install --reinstall-package throughline "throughline[pdf] @ git+https://github.com/keweijun/throughline@stable"
-throughline setup                # add --language zh-CN for the Chinese welcome guide
-```
+Each release is tagged on GitHub with its changes in [CHANGELOG.md](CHANGELOG.md), so you can download a specific version from its release tag. Going back to an older version cannot open courses that a newer one has already converted. See [app/install/README.md](app/install/README.md) for Windows SmartScreen / Defender notes and clearing macOS quarantine on manual browser downloads. Run `throughline --version` to see what you have, and `throughline doctor` to check that Codex is found and answers (it sends one tiny message to a small model).
 
-With pipx, replace the second line with `pipx install --force "throughline[pdf] @ git+https://github.com/keweijun/throughline@stable"`. Both forms fetch the latest release, so the same three lines install and update. `stable` always points at the latest release; each release is also tagged, with its changes in [CHANGELOG.md](CHANGELOG.md), so `@v0.45.0` in place of `@stable` installs that version. Going back to an older version can leave courses that a newer one has already updated unreadable to it. Run `throughline --version` to see what you have, and `throughline doctor` to check that Codex is found and answers (it sends one tiny message to a small model).
-
-Updating from a version before 0.5.1, when the package was named `codex-guided-learning`: run `uv tool uninstall codex-guided-learning` (or `pipx uninstall codex-guided-learning`) after `throughline stop`, then continue as above.
-
-To uninstall, run `throughline stop`, then `uv tool uninstall throughline` (or `pipx uninstall throughline`), and delete `~/.agents/skills/throughline` and the launcher. Your courses stay in your Throughline folder until you delete it.
+To uninstall, run `throughline stop`, delete `~/.local/bin/throughline` and `~/.local/bin/guided-learning` (or `%LOCALAPPDATA%\Programs\Throughline` on Windows), and delete `~/.agents/skills/throughline` and the launcher. Your courses stay in your Throughline folder until you delete it.
 
 ## Create your first course
 

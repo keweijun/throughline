@@ -1,0 +1,13 @@
+{
+  "sidequestion": "Because the phase cancels in $|\\psi|^2$.\n<course-memory>{\"entries\": [], \"cleared\": []}</course-memory>\n<teaching-decision>{\"depth\": \"short\", \"category\": \"local\", \"rationale\": \"local detail\", \"suggest_supplement\": false, \"supplement_goal\": \"\"}</teaching-decision>",
+  "followup": "Yes, any unit complex number works.",
+  "practice-generate": "{\"questions\": [{\"question\": \"Show that $e^{i\\\\theta}|\\\\psi\\\\rangle$ gives the same probabilities.\\n- (a) for one outcome\\n- (b) for all outcomes\", \"parts\": [{\"label\": \"(a)\", \"text\": \"one outcome\"}, {\"label\": \"(b)\", \"text\": \"all outcomes\"}], \"origin\": \"self_created\", \"source_refs\": []}]}",
+  "practice-assess": "{\"feedback\": \"Part (a) is right; part (b) misses the sum.\", \"parts\": [\"correct\", \"not_yet\"], \"memory\": {\"entries\": [], \"cleared\": []}}",
+  "practice-help": "{\"feedback\": \"Write the probability as a squared magnitude first.\", \"memory\": {\"entries\": [], \"cleared\": []}}",
+  "preparation": "Prepared: the Born rule, with one example.",
+  "memory": "{\"reply\": \"I will keep examples short.\", \"remember\": [\"Keep worked examples short\"], \"forget\": []}",
+  "consolidation": "{\"merge\": [], \"prune\": []}",
+  "key_points": "<key-points>{\"points\": [{\"statement\": \"A global phase changes no probability.\", \"lesson\": 1}]}</key-points>",
+  "chapter_sheet": "<chapter-sheet>{\"connection\": \"Phases matter only relative to each other.\"}</chapter-sheet>",
+  "drill": "Try these.\n<drill-questions>{\"questions\": [{\"kind\": \"recall\", \"question\": \"Does a global phase change probabilities?\", \"idea\": \"global phase\", \"options\": [{\"text\": \"No\", \"explanation\": \"It cancels.\"}, {\"text\": \"Yes\", \"explanation\": \"It does not.\"}], \"correct\": 0, \"tests_concept_ids\": [\"states\"]}]}</drill-questions>"
+}

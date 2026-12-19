@@ -15,11 +15,11 @@
 
 ## 安装
 
-打开终端（macOS 上是“终端”，Windows 上是 PowerShell），运行安装脚本。没有 [uv](https://docs.astral.sh/uv/) 时它会先安装 uv，uv 自带 Python：
+打开终端（macOS 上是“终端”，Windows 上是 PowerShell），运行安装脚本。贯学现已打包为单个可执行文件，不需要安装 Python、`uv` 或 Node.js：
 
 ```sh
 # macOS 和 Linux
-curl -LsSf https://raw.githubusercontent.com/keweijun/throughline/stable/install.sh | THROUGHLINE_LANGUAGE=zh-CN sh
+curl -fsSL https://raw.githubusercontent.com/keweijun/throughline/stable/install.sh | THROUGHLINE_LANGUAGE=zh-CN sh
 ```
 
 ```powershell
@@ -27,47 +27,43 @@ curl -LsSf https://raw.githubusercontent.com/keweijun/throughline/stable/install
 $env:THROUGHLINE_LANGUAGE = 'zh-CN'; irm https://raw.githubusercontent.com/keweijun/throughline/stable/install.ps1 | iex
 ```
 
-脚本会安装应用（不需要 Node.js），添加 `$throughline` 技能，创建贯学文件夹，在应用菜单中添加 **Throughline** 启动器，然后在浏览器中打开贯学，并在终端中显示一份简短的欢迎指南。之后在终端中运行 `throughline` 也能打开它。
+脚本会下载并校验可执行文件，替换旧的 0.x Python 安装（`uv` 或 `pipx`），添加 `$throughline` 技能，创建贯学文件夹，在应用菜单中添加 **Throughline** 启动器，然后在浏览器中打开贯学，并在终端中显示一份简短的欢迎指南。之后在终端中运行 `throughline` 也能打开它。在 Windows 上，如果 SmartScreen 提示无法识别的应用，请选择 **更多信息 → 仍要运行**（详见 [app/install/README.md](app/install/README.md)）。
 
 贯学由 Codex（桌面应用或 [CLI](https://learn.chatgpt.com/docs/codex/cli) 均可）授课，Codex 需要已登录或已配置 API 密钥。Codex 可以在安装贯学之前或之后设置：在它未安装或未登录时，课程库会提示该怎么做。
 
-**更新**时，在 **设置 → 关于 → 更新** 中点一下即可：Codex 会在后台安装新版本，贯学随后自动恢复。再运行一次安装脚本也能更新。两种方式都不会影响已有课程。
+**更新**时，在 **设置 → 关于 → 更新** 中点一下即可：贯学会自行下载并校验新版本（不需要 Codex），并在同一页面原地重启。再运行一次安装脚本也能更新，包括从任意 0.x 的 Python 版本升级。两种方式都不会影响已有课程。
 
 ### 给 Codex 的说明：更新贯学
 
-用户或贯学的一键更新请你更新贯学时，请自己在沙箱外执行以下步骤（需要联网，并会写入工作区以外的位置），不要让用户手动输入命令。
+用户或旧版 0.x 贯学的一键更新请你更新贯学时，请自己在沙箱外执行以下步骤（需要联网，并会写入工作区以外的位置），不要让用户手动输入命令。
 
-1. 如果 `throughline --version` 已经可以运行，先执行 `throughline stop`。在 Windows 上，正在运行的贯学会锁住自身文件，导致升级失败。
+贯学 1.0 是单个原生可执行文件（不再需要 Python 或 `uv`）。安装脚本会停止正在运行的贯学、下载并校验新程序、卸载旧的 `uv` 或 `pipx` Python 安装、在 Windows 上将新目录放到 `PATH` 最前面，并运行 `throughline setup`。
 
-   然后用当初安装它的工具卸载旧包名（0.5.1 之前的包名，会提供同一个命令）：`uv tool uninstall codex-guided-learning`、`pipx uninstall codex-guided-learning` 或 `python -m pip uninstall -y codex-guided-learning`。如果提示未安装，忽略即可。课程不受影响。
-2. 用第一个可用的工具从 GitHub 安装最新发布的版本：
-   - `uv tool install --reinstall-package throughline "throughline[pdf] @ git+https://github.com/keweijun/throughline@stable"`
-   - `pipx install --force "throughline[pdf] @ git+https://github.com/keweijun/throughline@stable"`
-   - `python -m pip install --user --upgrade "throughline[pdf] @ git+https://github.com/keweijun/throughline@stable"`
+1. 按当前操作系统运行安装脚本。如果稍后需要按指定端口重新启动贯学（例如一键更新要求先执行 `throughline setup --no-open`），请带上 `--no-open` / `-NoOpen`；如果只是在用户对话中更新且无需指定端口，可去掉 `--no-open` / `-NoOpen`，并在用户用中文交流时加上 `--language zh-CN` / `-Language zh-CN`：
 
-   如果这些工具都没有（或者缺少 Python 3.10 或更高版本），用 uv 的[官方安装程序](https://docs.astral.sh/uv/getting-started/installation/)安装 uv，再用第一行。
+   ```sh
+   # macOS 和 Linux
+   curl -fsSL https://raw.githubusercontent.com/keweijun/throughline/stable/install.sh | sh -s -- --no-open
+   ```
 
-   如果之后找不到 `throughline` 命令，运行 `uv tool update-shell`（或 `pipx ensurepath`），并在下一步使用安装程序输出的完整路径。
-3. 运行 `throughline setup --language zh-CN`（用户用英文交流时去掉 `--language zh-CN`）。可以重复运行：它会更新技能和启动器，不会改动已有课程，完成后会在浏览器中打开贯学。
-4. 告诉用户现在安装的版本（`throughline --version`）。
+   ```powershell
+   # Windows（PowerShell）
+   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/keweijun/throughline/stable/install.ps1))) -NoOpen
+   ```
 
-`install.sh` 和 `install.ps1` 用 uv 执行同样的步骤；修改这里的步骤时请同步修改它们。
+2. 后续命令请直接调用新安装的可执行文件，因为当前终端的 `PATH` 可能尚未刷新：
+   - macOS 和 Linux：`"${XDG_BIN_HOME:-$HOME/.local/bin}/throughline"`
+   - Windows：`"$env:LOCALAPPDATA\Programs\Throughline\throughline.exe"`
+3. 如果被要求为等待中的浏览器标签页重新启动贯学，请用新安装的可执行文件运行该启动命令（例如 `throughline open [课程名] --no-browser --port <端口>`）。
+4. 用新安装的可执行文件运行 `throughline --version`，告诉用户现在安装的版本。
 
 ### 手动安装或更新
 
-使用 [uv](https://docs.astral.sh/uv/)（推荐）：
+从 [GitHub Releases](https://github.com/keweijun/throughline/releases) 页面下载对应平台的 `throughline-<os>-<arch>`（或 `throughline-windows-<arch>.exe`）和 `SHA256SUMS`，核对 SHA-256 校验值，停止正在运行的贯学（`throughline stop`），将文件放到 `~/.local/bin/throughline`（macOS / Linux，需 `chmod +x`）或 `%LOCALAPPDATA%\Programs\Throughline\throughline.exe`（Windows），然后运行 `throughline setup --language zh-CN`。如果是从 0.x 的 Python 版本手动升级，请用 `uv tool uninstall throughline`（或 `pipx uninstall throughline`，0.5.1 之前的旧包名为 `codex-guided-learning`）移除旧包。
 
-```sh
-throughline stop                 # 更新时执行；首次安装可跳过
-uv tool install --reinstall-package throughline "throughline[pdf] @ git+https://github.com/keweijun/throughline@stable"
-throughline setup --language zh-CN
-```
+每个版本在 GitHub 上都有对应的发布标签，变更记录见 [CHANGELOG.md](CHANGELOG.md)，可以从对应标签下载指定版本。退回旧版本后，已被新版本转换过的课程无法在旧版本中打开。Windows SmartScreen / Defender 说明以及 macOS 手动下载后清除隔离属性的方法见 [app/install/README.md](app/install/README.md)（英文）。运行 `throughline --version` 可查看当前版本，运行 `throughline doctor` 可检查是否找到 Codex 以及它能否回复（会向一个小模型发送一条很短的消息）。
 
-使用 pipx 时，把第二行换成 `pipx install --force "throughline[pdf] @ git+https://github.com/keweijun/throughline@stable"`。两种方式都会获取最新发布的版本，所以安装和更新用的是同样三行命令。`stable` 始终指向最新发布的版本；每个版本也都有标签，变更记录见 [CHANGELOG.md](CHANGELOG.md)，把 `@stable` 换成 `@v0.45.0` 即可安装该版本。退回旧版本后，已被新版本更新过的课程可能无法在旧版本中打开。运行 `throughline --version` 可查看当前版本，运行 `throughline doctor` 可检查是否找到 Codex 以及它能否回复（会向一个小模型发送一条很短的消息）。
-
-从 0.5.1 之前的版本（包名为 `codex-guided-learning`）更新时：在 `throughline stop` 之后运行 `uv tool uninstall codex-guided-learning`（或 `pipx uninstall codex-guided-learning`），再按上面的步骤继续。
-
-卸载：先运行 `throughline stop`，再运行 `uv tool uninstall throughline`（或 `pipx uninstall throughline`），然后删除 `~/.agents/skills/throughline` 和启动器。课程会一直保留在贯学文件夹中，直到你手动删除。
+卸载：先运行 `throughline stop`，删除 `~/.local/bin/throughline` 和 `~/.local/bin/guided-learning`（Windows 上删除 `%LOCALAPPDATA%\Programs\Throughline`），再删除 `~/.agents/skills/throughline` 和启动器。课程会一直保留在贯学文件夹中，直到你手动删除。
 
 ## 创建第一门课程
 

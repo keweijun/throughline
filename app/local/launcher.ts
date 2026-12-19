@@ -8,7 +8,7 @@
 // Add to Dock pins it in macOS's Dock or GNOME's favourites. Windows lets no program pin itself.
 
 import { accessSync, chmodSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, win32 } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -76,10 +76,6 @@ export interface WindowsShortcutEntry extends WindowsShortcut {
 }
 
 const PYTHON_EXE = /^pythonw?(?:\d+(?:\.\d+)*)?\.exe$/;
-
-function asciiJson(value: unknown): string {
-  return JSON.stringify(value).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
-}
 
 function normalizeWindowsPath(path: string): string {
   const trimmed = path.trim().replace(/^"+|"+$/g, '').replaceAll('/', '\\');
@@ -165,61 +161,97 @@ export function windowsShortcutCandidates(excludePath: string, options: { appDat
   return unique;
 }
 
-function runPowerShellJson<T>(script: string, payload: unknown): T | null {
+function cleanPowerShellEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    // PowerShell 7's PSModulePath can break Windows PowerShell 5.1 module loading.
+    if (key.toLowerCase() === 'psmodulepath') continue;
+    env[key] = value;
+  }
+  return Object.assign(env, extra);
+}
+
+function runPowerShellLines(script: string, inputLines: string[], extraEnv: Record<string, string> = {}): string[] | null {
+  const stem = join(tmpdir(), `throughline-lnk-${process.pid}-${crypto.randomUUID()}`);
+  const inFile = `${stem}-in.txt`;
+  const outFile = `${stem}-out.txt`;
   try {
-    const done = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], {
-      input: asciiJson(payload),
+    writeFileSync(inFile, inputLines.join('\n'), 'utf8');
+    const done = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-InputFormat', 'None', '-Command', script], {
+      env: cleanPowerShellEnv({ ...extraEnv, TL_IN: inFile, TL_OUT: outFile }),
       encoding: 'utf8',
       timeout: 30_000,
       windowsHide: true,
     });
-    if (done.status !== 0) return null;
-    const encoded = done.stdout.replace(/\s+/g, '');
-    if (!encoded) return null;
-    return JSON.parse(Buffer.from(encoded, 'base64').toString('utf8')) as T;
+    if (done.status !== 0 || !existsSync(outFile)) return null;
+    const text = readFileSync(outFile, 'utf8').replace(/^\uFEFF/, '');
+    return text.split(/\r?\n/).filter(Boolean);
   } catch {
     return null;
+  } finally {
+    rmSync(inFile, { force: true });
+    rmSync(outFile, { force: true });
   }
 }
 
 function readWindowsShortcuts(paths: string[]): WindowsShortcutEntry[] {
   if (!paths.length) return [];
   const script =
-    '$raw = [Console]::In.ReadToEnd();' +
-    '$paths = @($raw | ConvertFrom-Json);' +
     '$shell = New-Object -ComObject WScript.Shell;' +
-    '$out = New-Object System.Collections.ArrayList;' +
-    'foreach ($p in $paths) { if (-not $p) { continue }; try {' +
-    '  $s = $shell.CreateShortcut([string]$p);' +
-    '  [void]$out.Add([pscustomobject]@{ path = [string]$p; targetPath = [string]$s.TargetPath; arguments = [string]$s.Arguments })' +
-    '} catch { } };' +
-    "$json = if ($out.Count -eq 0) { '[]' } else { ConvertTo-Json -InputObject $out.ToArray() -Compress -Depth 3 };" +
-    '[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))';
-  const parsed = runPowerShellJson<WindowsShortcutEntry | WindowsShortcutEntry[]>(script, paths);
-  if (!parsed) return [];
-  return Array.isArray(parsed) ? parsed : [parsed];
+    "$out = New-Object 'System.Collections.Generic.List[string]';" +
+    '$utf8 = New-Object System.Text.UTF8Encoding($false);' +
+    'foreach ($p in [IO.File]::ReadAllLines($env:TL_IN, $utf8)) {' +
+    '  if (-not $p) { continue };' +
+    '  try {' +
+    '    $s = $shell.CreateShortcut($p);' +
+    '    $a = [Convert]::ToBase64String($utf8.GetBytes([string]$p));' +
+    '    $b = [Convert]::ToBase64String($utf8.GetBytes([string]$s.TargetPath));' +
+    '    $c = [Convert]::ToBase64String($utf8.GetBytes([string]$s.Arguments));' +
+    "    $out.Add($a + '|' + $b + '|' + $c)" +
+    '  } catch { }' +
+    '};' +
+    '[IO.File]::WriteAllLines($env:TL_OUT, $out.ToArray(), $utf8)';
+  const lines = runPowerShellLines(script, paths);
+  if (!lines) return [];
+  const entries: WindowsShortcutEntry[] = [];
+  for (const line of lines) {
+    const parts = line.split('|');
+    if (parts.length !== 3) continue;
+    try {
+      entries.push({
+        path: Buffer.from(parts[0], 'base64').toString('utf8'),
+        targetPath: Buffer.from(parts[1], 'base64').toString('utf8'),
+        arguments: Buffer.from(parts[2], 'base64').toString('utf8'),
+      });
+    } catch {
+      // malformed line
+    }
+  }
+  return entries;
 }
 
 function writeWindowsShortcuts(paths: string[], target: string, args: string, icon: string): string[] {
   if (!paths.length) return [];
   const script =
-    '$req = [Console]::In.ReadToEnd() | ConvertFrom-Json;' +
     '$shell = New-Object -ComObject WScript.Shell;' +
-    '$done = New-Object System.Collections.ArrayList;' +
-    'foreach ($p in @($req.paths)) { if (-not $p) { continue }; try {' +
-    '  $s = $shell.CreateShortcut([string]$p);' +
-    '  $s.TargetPath = [string]$req.target;' +
-    '  $s.Arguments = [string]$req.args;' +
-    "  $s.IconLocation = ([string]$req.icon) + ',0';" +
-    "  if ($s.WorkingDirectory -and -not (Test-Path -LiteralPath $s.WorkingDirectory)) { $s.WorkingDirectory = '' };" +
-    '  $s.Save();' +
-    '  [void]$done.Add([string]$p)' +
-    '} catch { } };' +
-    "$json = if ($done.Count -eq 0) { '[]' } else { ConvertTo-Json -InputObject $done.ToArray() -Compress -Depth 2 };" +
-    '[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))';
-  const parsed = runPowerShellJson<string | string[]>(script, { paths, target, args, icon });
-  if (!parsed) return [];
-  return Array.isArray(parsed) ? parsed : [parsed];
+    "$done = New-Object 'System.Collections.Generic.List[string]';" +
+    '$utf8 = New-Object System.Text.UTF8Encoding($false);' +
+    'foreach ($p in [IO.File]::ReadAllLines($env:TL_IN, $utf8)) {' +
+    '  if (-not $p) { continue };' +
+    '  try {' +
+    '    $s = $shell.CreateShortcut($p);' +
+    '    $s.TargetPath = $env:TL_EXE;' +
+    '    $s.Arguments = $env:TL_ARGS;' +
+    "    $s.IconLocation = $env:TL_ICON + ',0';" +
+    "    if ($s.WorkingDirectory -and -not [IO.Directory]::Exists($s.WorkingDirectory)) { $s.WorkingDirectory = '' };" +
+    '    $s.Save();' +
+    '    $done.Add([Convert]::ToBase64String($utf8.GetBytes([string]$p)))' +
+    '  } catch { }' +
+    '};' +
+    '[IO.File]::WriteAllLines($env:TL_OUT, $done.ToArray(), $utf8)';
+  const lines = runPowerShellLines(script, paths, { TL_EXE: target, TL_ARGS: args, TL_ICON: icon });
+  if (!lines) return [];
+  return lines.map((line) => Buffer.from(line, 'base64').toString('utf8'));
 }
 
 /** Repoints copies of older Throughline shortcuts (taskbar pins, Start Menu copies, Desktop copies) to the current

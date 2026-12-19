@@ -124,6 +124,28 @@ describe('the operation entry point', () => {
     expect(result.status).toBe(0);
     expect(JSON.parse(result.stdout).result.course.title).toBe('T');
   });
+
+  test('an answer longer than a pipe holds arrives whole', () => {
+    // A pipe takes 64 KiB at once on Linux; the program used to exit with the rest unwritten, so Codex read half an
+    // answer from a large course. The reader here is slow on purpose: it starts reading after the program has filled
+    // the pipe. The long answer is the refusal of an operation with a very long name, which names it back.
+    const folder = join(tempDir(), 'c');
+    const init = spawnSync('bun', ['local/cli.ts', '--workspace', folder], { cwd: APP, input: '{"op":"course.init","title":"T"}', encoding: 'utf8' });
+    expect(init.status).toBe(0);
+    const long = 'x'.repeat(400_000);
+    const request = join(tempDir(), 'request.json');
+    writeFileSync(request, JSON.stringify({ op: 'nope.' + long }));
+    const result = spawnSync('sh', ['-c', `bun local/cli.ts --workspace "$1" --request "$2" | (sleep 0.3; cat)`, 'sh', folder, request], {
+      cwd: APP,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    expect(result.stdout.length).toBeGreaterThan(400_000);
+    expect(result.stdout.endsWith('}\n')).toBe(true);
+    const answer = JSON.parse(result.stdout);
+    expect(answer.error.code).toBe('unknown_operation');
+    expect(answer.error.message).toContain(long);
+  });
 });
 
 describe('the registered operations', () => {

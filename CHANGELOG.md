@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.0.1
+
+- **Studio no longer reads half an answer from a large course.** When Codex asked a large course for its whole plan, the answer could arrive cut off, so Studio's first step failed and it had to work around it. Answers of any length now arrive whole.
+
 ## 1.0.0
 
 - **Faster everywhere, especially on large courses.** Opening a course, moving between sections, starting a lesson, answering checks and switching views now respond right away, even in courses with hundreds of lessons. Courses convert to a faster format the first time you open them, with a full backup of the earlier file kept in `backups/` first; listing your library no longer converts courses ahead of time.

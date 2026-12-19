@@ -164,7 +164,7 @@
           {#if s === 'language'}
             <div class="brand">
               {@render logo(56)}
-              <span class="wordmark">Throughline <span class="sep">·</span> 贯学</span>
+              <span class="wordmark">Throughline</span>
             </div>
           {:else if s === 'workflow'}
             <svg class="thread" viewBox="0 0 600 120" preserveAspectRatio="none">
@@ -349,10 +349,6 @@
     font: 600 1.25rem/1 var(--serif);
     letter-spacing: 0.01em;
     color: var(--accent);
-  }
-  .wordmark .sep {
-    margin: 0 0.15em;
-    color: var(--pencil);
   }
 
   /* The workflow: the logo's thread runs through the three stages. */

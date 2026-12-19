@@ -42,6 +42,12 @@ export const SKIPS: SpecSkip[] = [
 /** Narrow replacements for specs that assume the earlier navigation, a Python-only endpoint, error name, or binary. */
 export const REWRITES: SpecRewrite[] = [
   {
+    spec: 'launcher.spec.ts',
+    reason: 'The product is Throughline in every language; the Chinese interface no longer calls it 贯学.',
+    find: "toContainText('贯学在应用菜单中。')",
+    replace: "toContainText('Throughline 在应用菜单中。')",
+  },
+  {
     spec: 'reader.spec.ts',
     reason: "A citation's card quotes a page's reading and shows any other page as a picture; these tests check the excerpt, so their page is a reading.",
     find: "json: { ...(await response.json()), text } }",

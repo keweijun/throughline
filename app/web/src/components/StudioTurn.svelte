@@ -208,7 +208,7 @@
           {#each parseReply(input.text) ?? [] as reply (reply.questionItemId)}<dt>{reply.question}</dt><dd>{reply.answer}</dd>{/each}
         </dl>
       {:else if input.type === 'text'}
-        <p class="said">{#each segments(input) as part, j (j)}{#if part.chip}<span class="chip">{part.text}</span>{:else}{host.studio.text?.('said', part.text) ?? part.text}{/if}{/each}</p>
+        <p class="said">{#each segments(input) as part, j (j)}{#if part.chip}<span class="token">{part.text}</span>{:else}{host.studio.text?.('said', part.text) ?? part.text}{/if}{/each}</p>
       {:else if input.type === 'localImage'}
         <span class="attachment"><Icon icon={Image} size={16} /> {base(input.path)}</span>
       {:else if input.type === 'mention' && !content.some((c) => c.type === 'text' && c.text.includes(input.name))}
@@ -363,7 +363,8 @@
     font-weight: 600;
   }
 
-  .chip {
+  /* A skill or file named in the learner's message, as Codex reads it: set in mono, apart from the words around it. */
+  .token {
     padding: 0.02rem 0.3rem;
     border-radius: var(--radius-s);
     background: var(--raised);

@@ -108,7 +108,7 @@
   <HoverCard anchor={rect} size="wide" interactive label={node.name} onpointerenter={() => timer.stay()} onpointerleave={() => !pinned && timer.leave()}>
     <div class="body" bind:this={card}>
       <p class="hc-eyebrow">
-        {#if trail.length}<button class="back" onclick={back}>‹ {t('Go back')}</button><span aria-hidden="true">·</span>{/if}
+        {#if trail.length}<button class="link" onclick={back}>‹ {t('Go back')}</button><span aria-hidden="true">·</span>{/if}
         <span class="level" class:core={node.level === 'core'}>{node.level === 'core' ? t('Core idea') : t('Supporting idea')}</span>
         {#if section}<span aria-hidden="true">·</span><span class="where">{t('Chapter {number}', { number: chapterNumber(node.section) })} · {section.title}</span>{/if}
       </p>
@@ -154,15 +154,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .back {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    cursor: pointer;
   }
 
   .summary {

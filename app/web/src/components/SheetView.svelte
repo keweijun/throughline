@@ -59,7 +59,7 @@
 <article class="sheet-view" data-sheet={sheet.id} aria-labelledby="sheet-{sheet.id}">
   <header use:contextMenu={sheetMenu}>
     <div>
-      <h2 id="sheet-{sheet.id}">{sheet.title}</h2>
+      <h2 class="title-dialog" id="sheet-{sheet.id}">{sheet.title}</h2>
       <p class="meta">{covers} · {when}</p>
     </div>
     <div class="actions">
@@ -95,12 +95,6 @@
     border-bottom: 1px solid var(--rule);
   }
 
-  h2 {
-    font-family: var(--serif);
-    font-size: var(--step-2);
-    font-weight: 600;
-    line-height: 1.2;
-  }
 
   .meta {
     margin-top: 0.3rem;

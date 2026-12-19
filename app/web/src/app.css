@@ -197,6 +197,36 @@ a {
   color: var(--accent);
 }
 
+/* The app's headings, by what they head, so the same kind looks the same everywhere:
+   - `title-dialog`: a dialog's or a full page panel's title (Help, Settings, a sheet);
+   - `title-card`: a card's or a section's heading inside a page (Key points, Mistakes, Sources);
+   - `title-group`: a small label over a group of rows (in panels, menus and lists);
+   - `label-field`: a small label naming a control or a part of an answer.
+   Components keep only their layout (margins, flex) beside these. */
+.title-dialog {
+  font: 600 var(--step-2) / 1.2 var(--serif);
+  color: var(--ink);
+}
+
+.title-card {
+  font-size: var(--step-0);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.title-group {
+  font-size: var(--step--1);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--pencil);
+}
+
+.label-field {
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -344,6 +374,38 @@ a {
   background: var(--rule);
   border-color: var(--rule);
   color: var(--pencil);
+}
+
+/* A button that reads as a link in running text: the accent colour, no frame, underlined on hover, in the size and
+   weight of the text around it. `link-small` is the small type of meta lines; `link-strong` stands out a little. */
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.link-small {
+  font-size: var(--step--1);
+}
+
+.link-strong {
+  font-weight: 600;
+}
+
+/* A number beside a label (a tab, a scope, a heading): lighter than the label in its own colour, so it follows a
+   selected tab's colour, and with even-width digits so counts do not jiggle as they change. */
+.count {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.72;
 }
 
 /* Links that leave the app for Codex say so with an arrow. */
@@ -836,6 +898,12 @@ button.card:enabled:hover {
   color: var(--ink);
 }
 
+/* An empty state that is the whole page (no course yet, nothing to review): at reading width, in the middle. */
+.empty-state.centered {
+  max-width: var(--measure);
+  margin-inline: auto;
+}
+
 dialog,
 .popover {
   box-shadow: var(--shadow);
@@ -849,11 +917,27 @@ dialog::backdrop {
   background: var(--scrim);
 }
 
+/* A close (×) button. Every one is a quiet icon button in pencil grey that turns accent on hover; `btn-close` sizes it
+   for a card or a row (small), and `dialog-close` puts a full-size one in the top-right corner of a dialog or panel,
+   over whatever scrolls beneath it. */
+.btn-close {
+  color: var(--pencil);
+}
+
+.btn-close:hover {
+  color: var(--accent);
+}
+
 .dialog-close {
   position: absolute;
   top: 0.75rem;
   right: 0.75rem;
-  z-index: 1;
+  z-index: 2;
+  color: var(--pencil);
+}
+
+.dialog-close:hover {
+  color: var(--accent);
 }
 
 .dialog-close:not(:hover) {
@@ -1451,6 +1535,12 @@ textarea {
   animation: enter-fade var(--settle) var(--ease-out);
 }
 
+/* Two ways to say something is under way, each for one kind of wait:
+   - `.opening-line`, a pulsing line on the edge of what is coming: the page is loading content to show here (a
+     course list, a source, a section's overview); it waits a moment before showing, so a quick load shows nothing;
+   - `.live-dot`, beside words that say what is happening: work that takes a while somewhere else (Codex working, a
+     chapter being built, a lesson being written), shown at once and for as long as it runs.
+   A quick save says so in plain words ("Saving…", "Saved"), with neither. */
 /* An indeterminate line on the edge of content that is being loaded. */
 .opening-line::before {
   content: '';

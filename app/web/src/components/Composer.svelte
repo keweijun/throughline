@@ -201,7 +201,7 @@
     <div class="head">
       <div class="target">{@render header?.()}</div>
       {#if onclose}
-        <button type="button" class="icon btn btn-quiet btn-small btn-round" onclick={onclose} aria-label={closeLabel} title={closeLabel}>
+        <button type="button" class="icon btn btn-quiet btn-small btn-round btn-close" onclick={onclose} aria-label={closeLabel} title={closeLabel}>
           <Icon icon={X} size={16} />
         </button>
       {/if}
@@ -365,19 +365,6 @@
     gap: 0.6rem;
     font-size: var(--step--1);
     color: var(--pencil);
-  }
-
-  .link {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .link:hover {
-    text-decoration: underline;
   }
 
   .preview {

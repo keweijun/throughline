@@ -18,8 +18,10 @@
   const timer = new HoverTimer(() => (rect = null));
 
   const v = $derived(verification(view?.verification));
-  // A page with little text (a slide, a figure, a table) is better seen than quoted: its picture leads the card.
-  const pictured = $derived(!!view?.image_url && (view.text ?? '').replace(/\s+/g, ' ').trim().length < 160);
+  // What the card quotes: Codex's reading of the page reads cleanly, formulas and all; text extracted straight from a PDF
+  // garbles formulas and layout, so a page without a reading is shown as the page itself instead.
+  const clean = $derived(!!view && (view.reading || view.text_origin === 'visually_reviewed_transcription'));
+  const pictured = $derived(!!view?.image_url && !clean);
   const image = $derived(view?.image_url ? site(view.image_url) : null);
   let imageLoaded = $state(false);
   $effect(() => {
@@ -73,23 +75,18 @@
     {:else if !view}
       <p class="hc-muted">{t("Looking up the source…")}</p>
     {:else}
-      <div class="top" class:with-thumb={image && !pictured}>
-        <p class="hc-eyebrow head">
-          <span class="hc-title title">{view.title}</span>
-          <span class="where">{view.locator?.page ? t('p. {page}', { page: view.locator.page }) : t('line {line}', { line: view.locator?.line ?? '' })}</span>
-        </p>
-        {#if image && !pictured}
-          <span class="thumb" class:loading={!imageLoaded} style:--aspect={view.aspect ?? 0.7727}>
-            <img src={image} alt="" decoding="async" onload={() => (imageLoaded = true)} />
-          </span>
-        {/if}
-      </div>
+      <p class="hc-eyebrow head">
+        <span class="hc-title title">{view.title}</span>
+        <span class="where">{view.locator?.page ? t('p. {page}', { page: view.locator.page }) : t('line {line}', { line: view.locator?.line ?? '' })}</span>
+      </p>
       {#if image && pictured}
         <span class="page-picture" class:loading={!imageLoaded} style:--aspect={view.aspect ?? 0.7727}>
           <img src={image} alt={t('Page {page} of {title}', { page: view.locator?.page ?? '', title: view.title })} decoding="async" onload={() => (imageLoaded = true)} />
         </span>
       {/if}
-      {#if excerpt}<blockquote class="hc-quote prose" use:markdown={{ passage: false, language: locale.language, text: excerpt }}></blockquote>{:else if !pictured}<p class="hc-muted">{t("No text was extracted at this location.")}</p>{/if}
+      {#if pictured}
+        <!-- the page itself stands in for its text -->
+      {:else if excerpt}<blockquote class="hc-quote prose" use:markdown={{ passage: false, language: locale.language, text: excerpt }}></blockquote>{:else}<p class="hc-muted">{t("No text was extracted at this location.")}</p>{/if}
       <p class="hc-foot foot">
         <span class="chip chip-{v.tone}">{t(v.label)}</span>
         <span>{t("Click to open in the reader")}</span>
@@ -99,19 +96,6 @@
 {/if}
 
 <style>
-  /* The source line, and a thumbnail of the page beside it when the excerpt leads. */
-  .top {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.6rem;
-  }
-
-  .top.with-thumb {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-  }
-
-  .thumb,
   .page-picture {
     display: block;
     aspect-ratio: var(--aspect);
@@ -121,22 +105,16 @@
     overflow: hidden;
   }
 
-  .thumb {
-    width: 3.4rem;
-  }
-
-  /* A page with little text: its picture as wide as the card, no taller than about a third of the window. */
+  /* A page without a reading: the page as wide as the card, no taller than about half the window. */
   .page-picture {
-    width: min(100%, calc(18rem * var(--aspect)));
+    width: min(100%, calc(min(24rem, 50vh) * var(--aspect)));
     margin-inline: auto;
   }
 
-  .thumb.loading,
   .page-picture.loading {
     background: var(--ground);
   }
 
-  .thumb img,
   .page-picture img {
     display: block;
     width: 100%;

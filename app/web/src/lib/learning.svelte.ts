@@ -305,7 +305,7 @@ class Learning {
       this.sheetList = [];
       this.#reviewLoadedFor = null;
     });
-    reader.tabs = ['questions', 'source', 'notes'];
+    reader.tabs = ['source', 'questions', 'notes'];
     reader.bookmarks = { find: (section, ref) => this.bookmark(section, ref), toggle: (section, ref) => void this.toggleBookmark(section, ref) };
     // A changed exercise or side question reloads its section's bodies (history and replies are bodies).
     live.onRow((table, row) => {

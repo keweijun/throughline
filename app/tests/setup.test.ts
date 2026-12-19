@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join, relative } from 'node:path';
 import { SKILL_FILES } from '../local/assets';
 import { LIBRARY_MARKER, installSkill, migrate, welcome, writeLibraryAgents } from '../local/setup';
-import { Launcher, installLauncher } from '../local/launcher';
+import { Launcher, installLauncher, isOldThroughlineShortcut, repairWindowsShortcuts, windowsShortcutCandidates } from '../local/launcher';
 import { CodexStatus, result } from '../local/checks';
 import { archived, setArchived } from '../local/library/library';
 import { fixtureCourse, REPO, tempDir } from './fixtures';
@@ -125,6 +125,157 @@ describe('the launcher card', () => {
     }
     expect(new Launcher({ path: join(folder, 'none'), kind: 'linux' }).status().exists).toBe(false);
     expect(() => new Launcher({ path: join(folder, 'none'), kind: 'linux' }).addToDesktop()).toThrow('no launcher');
+  });
+});
+
+describe('Windows shortcut repair', () => {
+  const installed = 'C:\\Users\\Alice\\AppData\\Local\\Programs\\Throughline\\throughline.exe';
+
+  test('matches 0.x Python module shortcuts and old throughline.exe shortcuts', () => {
+    const mustMatch = [
+      { targetPath: 'C:\\Users\\Alice\\AppData\\Roaming\\uv\\tools\\throughline\\Scripts\\pythonw.exe', arguments: '-m throughline open' },
+      { targetPath: 'C:\\Users\\Alice\\AppData\\Roaming\\uv\\tools\\throughline\\Scripts\\python.exe', arguments: '-m throughline open' },
+      { targetPath: 'C:\\Python313\\PYTHONW3.13.EXE', arguments: '  -m   throughline   open  ' },
+      { targetPath: 'C:/Python312/python3.exe', arguments: '-m throughline open' },
+      { targetPath: 'C:\\Users\\Alice\\AppData\\Roaming\\uv\\tools\\codex-guided-learning\\Scripts\\pythonw.exe', arguments: '-m guided_learning open' },
+      { targetPath: 'C:\\Users\\Alice\\.local\\bin\\throughline.exe', arguments: '' },
+      { targetPath: 'C:\\Users\\Alice\\.local\\bin\\THROUGHLINE.EXE', arguments: 'open' },
+      { targetPath: 'D:\\OldThroughline\\throughline.exe', arguments: '  open  ' },
+    ];
+    for (const shortcut of mustMatch) {
+      expect(isOldThroughlineShortcut(shortcut, installed)).toBe(true);
+    }
+  });
+
+  test('refuses shortcuts already targeting the installed executable, unrelated Python apps, and custom commands', () => {
+    const mustNotMatch = [
+      // Already points at the installed executable (same path, different case/slashes/quotes).
+      { targetPath: installed, arguments: 'open' },
+      { targetPath: installed.toUpperCase(), arguments: '' },
+      { targetPath: '"' + installed.replaceAll('\\', '/') + '"', arguments: 'open' },
+      // Unrelated Python shortcuts.
+      { targetPath: 'C:\\Users\\Alice\\AppData\\Roaming\\uv\\tools\\throughline\\Scripts\\pythonw.exe', arguments: '-m http.server 8000' },
+      { targetPath: 'C:\\Python313\\pythonw.exe', arguments: '-m other open' },
+      { targetPath: 'C:\\Python313\\pythonw.exe', arguments: '-m throughline_other open' },
+      { targetPath: 'C:\\Python313\\pythonw.exe', arguments: '-m throughline' },
+      { targetPath: 'C:\\Python313\\pythonw.exe', arguments: '-m throughline courses' },
+      { targetPath: 'C:\\Python313\\pythonw.exe', arguments: '-m throughline open quantum' },
+      { targetPath: 'C:\\Python313\\python.exe', arguments: 'app.py' },
+      { targetPath: 'C:\\Python313\\pythonw.exe', arguments: '' },
+      // Non-Python target with matching arguments.
+      { targetPath: 'C:\\Windows\\System32\\cmd.exe', arguments: '-m throughline open' },
+      { targetPath: 'C:\\Tools\\mypythonw.exe', arguments: '-m throughline open' },
+      // Another throughline.exe with custom arguments.
+      { targetPath: 'C:\\Users\\Alice\\.local\\bin\\throughline.exe', arguments: 'stop' },
+      { targetPath: 'C:\\Users\\Alice\\.local\\bin\\throughline.exe', arguments: 'open quantum' },
+      { targetPath: 'C:\\Users\\Alice\\.local\\bin\\throughline.exe', arguments: '--version' },
+      // Empty target (virtual shell item) or unrelated executable.
+      { targetPath: '', arguments: '-m throughline open' },
+      { targetPath: 'C:\\Tools\\not-throughline.exe', arguments: 'open' },
+    ];
+    for (const shortcut of mustNotMatch) {
+      expect(isOldThroughlineShortcut(shortcut, installed)).toBe(false);
+    }
+  });
+
+  test('scans pinned, Start Menu, Quick Launch, and top-level Desktop folders while excluding the primary shortcut', () => {
+    const root = tempDir();
+    const appData = join(root, 'AppData', 'Roaming');
+    const userProfile = join(root, 'Profile');
+    const touch = (rel: string, base = appData) => {
+      const full = join(base, rel);
+      mkdirSync(join(full, '..'), { recursive: true });
+      writeFileSync(full, 'lnk');
+      return full;
+    };
+
+    const primary = touch(join('Microsoft', 'Windows', 'Start Menu', 'Programs', 'Throughline.lnk'));
+    const taskbar = touch(join('Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar', 'Throughline (2).lnk'));
+    const implicit = touch(join('Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'ImplicitAppShortcuts', 'a1b2c3d4', 'Throughline.lnk'));
+    const legacyStart = touch(join('Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'StartMenu', 'Throughline.lnk'));
+    const startCopy = touch(join('Microsoft', 'Windows', 'Start Menu', 'Programs', 'Study', 'Throughline.lnk'));
+    const desktop = touch(join('Desktop', 'Throughline.lnk'), userProfile);
+    const oneDriveDesktop = touch(join('OneDrive - Personal', 'Desktop', 'Throughline.lnk'), userProfile);
+    // Ignored: non-.lnk files and nested subfolders on Desktop.
+    touch(join('Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar', 'notes.txt'));
+    touch(join('Desktop', 'Subfolder', 'Throughline.lnk'), userProfile);
+
+    const found = windowsShortcutCandidates(primary, { appData, userProfile }).sort();
+    expect(found).toEqual([taskbar, implicit, legacyStart, startCopy, desktop, oneDriveDesktop].sort());
+  });
+
+  test('repairs only matching shortcuts and never throws when reading or writing fails', () => {
+    const writes: { paths: string[]; target: string; args: string; icon: string }[] = [];
+    const repaired = repairWindowsShortcuts({
+      exclude: 'C:\\Start\\Throughline.lnk',
+      target: installed,
+      args: 'open',
+      icon: 'C:\\Users\\Alice\\AppData\\Local\\Programs\\Throughline\\throughline.ico',
+      candidates: ['C:\\TaskBar\\Throughline (2).lnk', 'C:\\TaskBar\\Other.lnk', 'C:\\TaskBar\\Current.lnk'],
+      read: () => [
+        { path: 'C:\\TaskBar\\Throughline (2).lnk', targetPath: 'C:\\uv\\pythonw.exe', arguments: '-m throughline open' },
+        { path: 'C:\\TaskBar\\Other.lnk', targetPath: 'C:\\uv\\pythonw.exe', arguments: '-m http.server' },
+        { path: 'C:\\TaskBar\\Current.lnk', targetPath: installed, arguments: 'open' },
+      ],
+      write: (paths, target, args, icon) => {
+        writes.push({ paths, target, args, icon });
+        return paths;
+      },
+    });
+    expect(repaired).toEqual(['C:\\TaskBar\\Throughline (2).lnk']);
+    expect(writes).toEqual([
+      {
+        paths: ['C:\\TaskBar\\Throughline (2).lnk'],
+        target: installed,
+        args: 'open',
+        icon: 'C:\\Users\\Alice\\AppData\\Local\\Programs\\Throughline\\throughline.ico',
+      },
+    ]);
+
+    // Nothing matching -> writer is not called at all.
+    let writerCalled = false;
+    expect(
+      repairWindowsShortcuts({
+        exclude: 'C:\\Start\\Throughline.lnk',
+        target: installed,
+        args: 'open',
+        icon: 'C:\\icon.ico',
+        candidates: ['C:\\TaskBar\\Other.lnk'],
+        read: () => [{ path: 'C:\\TaskBar\\Other.lnk', targetPath: 'C:\\Python\\pythonw.exe', arguments: '-m other' }],
+        write: () => {
+          writerCalled = true;
+          return [];
+        },
+      }),
+    ).toEqual([]);
+    expect(writerCalled).toBe(false);
+
+    // Failures in read or write are swallowed.
+    expect(
+      repairWindowsShortcuts({
+        exclude: 'C:\\Start\\Throughline.lnk',
+        target: installed,
+        args: 'open',
+        icon: 'C:\\icon.ico',
+        candidates: ['C:\\TaskBar\\Broken.lnk'],
+        read: () => {
+          throw new Error('access denied');
+        },
+      }),
+    ).toEqual([]);
+    expect(
+      repairWindowsShortcuts({
+        exclude: 'C:\\Start\\Throughline.lnk',
+        target: installed,
+        args: 'open',
+        icon: 'C:\\icon.ico',
+        candidates: ['C:\\TaskBar\\Locked.lnk'],
+        read: () => [{ path: 'C:\\TaskBar\\Locked.lnk', targetPath: 'C:\\uv\\pythonw.exe', arguments: '-m throughline open' }],
+        write: () => {
+          throw new Error('read-only');
+        },
+      }),
+    ).toEqual([]);
   });
 });
 

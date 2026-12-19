@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.1.1
+
+- **Pinned Windows shortcuts keep working after updating from 0.x.** Updating from an earlier Python install removes the old Python environment, which left taskbar-pinned, Start menu and desktop copies of the Throughline shortcut pointing at a missing file. Setup now updates those copies to open the installed app while leaving other shortcuts untouched.
+
 ## 1.1.0
 
 - **Each course gets its own colour.** Courses in your library now take a colour none of your other courses wears, from ten colours instead of six, so their covers tell apart at a glance. A course keeps the colour it is given, including through the trash and back; a course whose colour was already its own keeps it.

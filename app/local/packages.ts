@@ -101,10 +101,35 @@ export function stripMemory(text: string): string {
   return (text || '').replace(TEACHER_BLOCKS, '');
 }
 
+/** The file name of a Unix or Windows path: `path.basename` on Linux does not split on backslashes. */
+function fileName(raw: string): string {
+  const trimmed = raw.replace(/[/\\]+$/, '');
+  const slash = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
+  return slash >= 0 ? trimmed.slice(slash + 1) : trimmed;
+}
+
+/** Keeps only the file name in a source or source-revision record's `path` and `converted_from.path`, so a package
+ * never carries folders from the sender's computer (ADR 0020). */
+function stripSourcePaths(doc: unknown): unknown {
+  if (!isDoc(doc)) return doc;
+  const out: Doc = { ...doc };
+  if (typeof out.path === 'string') out.path = fileName(out.path);
+  if (isDoc(out.converted_from) && typeof out.converted_from.path === 'string') {
+    out.converted_from = { ...out.converted_from, path: fileName(out.converted_from.path) };
+  }
+  return out;
+}
+
 /** The records a course carries at a share level, from its (namespace, key, value) rows, values as JSON text. With
  * `notes`, the sender's learner annotations and answered side questions come too, marked as theirs (`from_sender`). */
 export function share(rows: Iterable<Row>, level: Level, notes = false): Row[] {
-  if (level === 'everything') return [...rows];
+  if (level === 'everything') {
+    return [...rows].map(([namespace, key, value]) =>
+      namespace === 'sources' || namespace === 'source_revisions'
+        ? [namespace, key, pyDumps(stripSourcePaths(JSON.parse(value)))]
+        : [namespace, key, value],
+    );
+  }
   const rank = LEVELS.indexOf(level);
   const kept = new Map<string, Records>();
   let profile: unknown = null;
@@ -113,7 +138,8 @@ export function share(rows: Iterable<Row>, level: Level, notes = false): Row[] {
     const own = namespace === 'course' ? (Object.hasOwn(COURSE_KEYS, key) ? COURSE_KEYS[key] : 'everything') : Object.hasOwn(NAMESPACES, namespace) ? NAMESPACES[namespace] : 'everything';
     if (LEVELS.indexOf(own) <= rank || (notes && (namespace === 'annotations' || namespace === 'web_branches'))) {
       if (!kept.has(namespace)) kept.set(namespace, new Map());
-      kept.get(namespace)!.set(key, JSON.parse(value));
+      const parsed = JSON.parse(value);
+      kept.get(namespace)!.set(key, (namespace === 'sources' || namespace === 'source_revisions' ? stripSourcePaths(parsed) : parsed) as Doc);
     }
   }
   const pop = (namespace: string): Records => {
@@ -311,7 +337,7 @@ export async function exportCourse(folder: string, destination: string, level: s
   let manifest: Doc;
   try {
     const all = snapshot(folder, work);
-    const rows = level === 'everything' ? all : share(all, level as Level);
+    const rows = share(all, level as Level);
     writeDocuments(copy, rows);
     // Listed after the snapshot: a source registered meanwhile wrote its file before its record, so every source the
     // snapshot holds has its file here.
@@ -347,7 +373,7 @@ export async function exportCourse(folder: string, destination: string, level: s
       sources: rows
         .filter(([namespace]) => namespace === 'sources')
         .map(([, , value]) => JSON.parse(value) as Doc)
-        .map((s) => ({ id: s.id, revision: s.revision, name: basename(String(s.path)) })),
+        .map((s) => ({ id: s.id, revision: s.revision, name: fileName(String(s.path)) })),
     };
     const zip = new ZipWriter(partial);
     try {
@@ -575,7 +601,7 @@ function damagedSources(rows: Row[], folder: string): string[] {
         return true; // Python's _intact raises on a missing file; missingSources has refused that already
       }
     })
-    .map((s) => basename(pyStr(s.path || s.source_id)));
+    .map((s) => fileName(pyStr(s.path || s.source_id)));
 }
 
 /** The attached images that records name, wherever in a record they do. */
@@ -591,7 +617,7 @@ function missingSources(rows: Iterable<Row>, present: Set<string>): string[] {
   for (const [namespace, , value] of rows) {
     if (namespace !== 'source_revisions') continue;
     const s = JSON.parse(value) as Doc;
-    if (!present.has(`sources/${pyStr(s.source_id)}/${pyStr(s.revision)}`)) missing.push(basename(pyStr(s.path || s.source_id)));
+    if (!present.has(`sources/${pyStr(s.source_id)}/${pyStr(s.revision)}`)) missing.push(fileName(pyStr(s.path || s.source_id)));
   }
   return missing;
 }

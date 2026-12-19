@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pref } from '../lib/storage';
   import { courseColour } from '../lib/courseColour';
   import { courseList } from '../lib/courseList';
   import { LayoutGrid, CircleHelp, Settings, PanelLeftClose, PanelLeftOpen } from 'lucide';
@@ -13,7 +14,7 @@
   expanded = read();
   function read() {
     try {
-      return localStorage.getItem('sidebar-expanded') === '1';
+      return pref.get('sidebar-expanded') === '1';
     } catch {
       return false;
     }
@@ -28,7 +29,7 @@
     filter = '';
     expanded = value;
     try {
-      localStorage.setItem('sidebar-expanded', value ? '1' : '0');
+      pref.set('sidebar-expanded', value ? '1' : '0');
     } catch {
       // Kept for this visit.
     }

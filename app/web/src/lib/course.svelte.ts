@@ -22,6 +22,7 @@ import { reader } from './reader.svelte';
 import { scrollStage } from './stage';
 import type { Library, Settings, UpdateCheck, UpdateInstall, UpdateProgress } from './types';
 import { host, type Offer } from './host.svelte';
+import { mine, pref } from './storage';
 
 export type TurnStatus = 'running' | 'completed' | 'paused' | 'interrupted' | 'failed';
 export type Section = {
@@ -121,8 +122,8 @@ const byKey = <T>(rows: Iterable<Row>) => [...rows] as unknown as T[];
 /** Each course owns its language; the last one used also labels the library before a course opens. */
 export function rememberLanguage(language?: Language): Language | null {
   try {
-    if (language) localStorage.setItem('language', language);
-    const stored = localStorage.getItem('language');
+    if (language) pref.set('language', language);
+    const stored = pref.get('language');
     return stored === 'en' || stored === 'zh-CN' ? stored : null;
   } catch {
     return null;
@@ -147,8 +148,8 @@ export function rememberLanguage(language?: Language): Language | null {
 /** The version an update installed, kept across the reload that shows it, and read once. */
 function takeUpdated(): string | null {
   try {
-    const version = sessionStorage.getItem('updated-to');
-    sessionStorage.removeItem('updated-to');
+    const version = mine.get('updated-to', 'session');
+    mine.set('updated-to', null, 'session');
     return version;
   } catch {
     return null;
@@ -454,7 +455,7 @@ class Course {
    * opening it, where it waits in session storage until the course has loaded. */
   askCourseStudio(name: string, prompt: string, thread: string | null = null) {
     try {
-      sessionStorage.setItem('studio-handoff', JSON.stringify({ course: name, prompt, thread }));
+      mine.set('studio-handoff', JSON.stringify({ course: name, prompt, thread }), 'session');
     } catch {
       // Without session storage the course still opens; the request is not filled in.
     }
@@ -469,11 +470,11 @@ class Course {
   /** The request (or the chat, for a course a library chat made) stashed for this course, taken once. */
   takeStudioHandoff(): { prompt: string; thread: string | null } | null {
     try {
-      const stashed = JSON.parse(sessionStorage.getItem('studio-handoff') ?? 'null') as
+      const stashed = JSON.parse(mine.get('studio-handoff', 'session') ?? 'null') as
         | { course: string; prompt: string; thread?: string | null }
         | null;
       if (!stashed || stashed.course !== this.libraryCourse?.name) return null;
-      sessionStorage.removeItem('studio-handoff');
+      mine.set('studio-handoff', null, 'session');
       return { prompt: stashed.prompt, thread: stashed.thread ?? null };
     } catch {
       return null;
@@ -548,7 +549,7 @@ class Course {
           move('done');
           show();
           try {
-            sessionStorage.setItem('updated-to', about.version);
+            mine.set('updated-to', about.version, 'session');
           } catch {
             // Only the confirmation in About is lost.
           }
@@ -696,7 +697,7 @@ class Course {
     if (this.stageNarrow || this.phone) return;
     this.routeFolded = !this.routeFolded;
     try {
-      localStorage.setItem('route-folded', this.routeFolded ? 'yes' : '');
+      pref.set('route-folded', this.routeFolded ? 'yes' : '');
     } catch {
       // The choice still applies for this visit.
     }
@@ -1175,7 +1176,7 @@ class Course {
 
 function storedFold() {
   try {
-    return localStorage.getItem('route-folded') === 'yes';
+    return pref.get('route-folded') === 'yes';
   } catch {
     return false;
   }

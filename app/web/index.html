@@ -8,11 +8,14 @@
     <!-- Restore reading preferences before styles paint, even on a cold reload. -->
     <script>
       try {
-        const palette = localStorage.getItem('palette');
+        // Throughline's preferences (src/lib/storage.ts); before their first move, their old names.
+        const moved = localStorage.getItem('throughline:moved') === '1';
+        const pref = (name) => localStorage.getItem('throughline:' + name) ?? (moved ? null : localStorage.getItem(name));
+        const palette = pref('palette');
         if (palette === 'folio' || palette === 'plum') document.documentElement.dataset.palette = palette;
-        const theme = localStorage.getItem('theme');
+        const theme = pref('theme');
         if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
-        const reading = localStorage.getItem('reading');
+        const reading = pref('reading');
         if (reading === 'small' || reading === 'large' || reading === 'larger') document.documentElement.dataset.reading = reading;
       } catch {
         // Storage can be unavailable in private windows; the system theme still applies.

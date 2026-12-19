@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { mine } from '../lib/storage';
   import { AddFilesIcon, ArchiveIcon, DeleteIcon, GoIcon, RenameIcon, ShareIcon, UnarchiveIcon } from '../lib/menu-icons';
   import Icon from './Icon.svelte';
   import { Ellipsis, X } from 'lucide';
@@ -181,8 +182,8 @@
   let done = $state<Done | null>(null);
   onMount(() => {
     try {
-      done = JSON.parse(sessionStorage.getItem('library-done') ?? 'null');
-      sessionStorage.removeItem('library-done');
+      done = JSON.parse(mine.get('library-done', 'session') ?? 'null');
+      mine.set('library-done', null, 'session');
     } catch {
       // Without session storage there is no notice; Deleted courses still lists the course.
     }
@@ -282,8 +283,7 @@
 
   function stash(value: Done | null) {
     try {
-      if (value) sessionStorage.setItem('library-done', JSON.stringify(value));
-      else sessionStorage.removeItem('library-done');
+      mine.set('library-done', value ? JSON.stringify(value) : null, 'session');
     } catch {
       // The course is in the trash either way; only the notice is lost.
     }

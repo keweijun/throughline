@@ -177,9 +177,14 @@ async function open(page: Page, module: string, children: ChildProcess[], option
   if (!options.intro) {
     await page.route('**/api/seen', async (route) => {
       if (route.request().method() !== 'GET') return route.fallback();
-      const response = await route.fetch();
-      const body = response.ok() ? await response.json() : {};
-      await route.fulfill({ response, status: 200, json: { ...body, seen: [...(body.seen ?? []), 'studio-intro', 'welcome'] } });
+      try {
+        const response = await route.fetch();
+        const body = response.ok() ? await response.json() : {};
+        await route.fulfill({ response, status: 200, json: { ...body, seen: [...(body.seen ?? []), 'studio-intro', 'welcome'] } });
+      } catch {
+        // The page reloaded or the test ended while this was on its way, so nobody waits for the answer.
+        await route.abort().catch(() => {});
+      }
     });
   }
   await page.goto(base);
@@ -190,6 +195,8 @@ export const test = base.extend<{ course: (module: string, options?: { intro?: b
   course: async ({ page }, use) => {
     const children: ChildProcess[] = [];
     await use((module, options) => open(page, module, children, options));
+    // A request still being answered as the test ends must not fail the whole run.
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
     for (const child of children) child.kill();
   },
 });

@@ -108,6 +108,47 @@ export const REWRITES: SpecRewrite[] = [
     replace: "toHaveText('Make a course for my exam on 15 January')",
   },
   {
+    spec: 'studio.spec.ts',
+    reason: "Codex's questions are asked one at a time, and the card goes once they are answered.",
+    find: `  await expect(card.getByRole('group', { name: 'What is the goal?' })).toBeVisible();
+  await expect(card.locator('.katex')).toBeVisible();
+  const own = card.getByRole('textbox', { name: 'What is the goal?' });
+  await expect(own).toHaveCount(0);
+  await card.getByLabel('Other').check();
+  await own.fill('For my lab');
+  await card.getByLabel('Exam (recommended)').check();
+  await expect(own).toHaveCount(0);
+  await card.getByRole('textbox', { name: 'How deep?' }).fill('Rigorous');
+  await card.getByRole('button', { name: 'Answer' }).click();
+  // Codex reads the answers in the form its own app sends; the transcript shows them as answers, and the card closes.
+  await expect(panel.locator('.said-by-codex').last()).toHaveText('answers: What is the goal?=Exam (recommended); How deep?=Rigorous');
+  await expect(panel.locator('.replies')).toContainText('Rigorous');
+  await expect(card.getByRole('button', { name: 'Answer' })).toHaveCount(0);
+  await expect(card).toContainText('Exam (recommended)');
+`,
+    replace: `  await expect(card.getByRole('group', { name: 'What is the goal?' })).toBeVisible();
+  await expect(card.getByRole('group')).toHaveCount(1);
+  await expect(card.locator('.katex')).toBeVisible();
+  const own = card.getByRole('textbox', { name: 'What is the goal?' });
+  await expect(own).toHaveCount(0);
+  await card.getByLabel('Other').check();
+  await expect(own).toBeFocused();
+  await own.fill('For my lab');
+  // Clicking an option moves to the next question; the arrow comes back to it with what was picked.
+  await card.getByText('Exam (recommended)').click();
+  await expect(card.getByRole('group', { name: 'How deep?' })).toBeVisible();
+  await card.getByRole('button', { name: 'Previous question' }).click();
+  await expect(card.getByLabel('Exam (recommended)')).toBeChecked();
+  await expect(own).toHaveCount(0);
+  await card.getByRole('button', { name: 'Next', exact: true }).click();
+  await card.getByRole('textbox', { name: 'How deep?' }).fill('Rigorous');
+  await card.getByRole('button', { name: 'Answer' }).click();
+  await expect(panel.locator('.said-by-codex').last()).toHaveText('answers: What is the goal?=Exam (recommended); How deep?=Rigorous');
+  await expect(panel.locator('.replies')).toContainText('Rigorous');
+  await expect(card).toHaveCount(0);
+`,
+  },
+  {
     spec: 'annotations.spec.ts',
     reason: 'The note box no longer adds "· only you see this" to its label (the owner found it odd).',
     find: ' · only you see this',

@@ -90,6 +90,24 @@ export const REWRITES: SpecRewrite[] = [
     replace: "  await expect(panel.locator('.user .token')).toHaveText('$throughline');",
   },
   {
+    spec: 'studio.spec.ts',
+    reason: 'Studio attaches the skill itself; its requests no longer name $throughline.',
+    find: "toMatch(/^\\$throughline .*Waves/)",
+    replace: "toMatch(/^[A-Z].*Waves/)",
+  },
+  {
+    spec: 'studio.spec.ts',
+    reason: 'Studio attaches the skill itself; its requests no longer name $throughline.',
+    find: "toContainText('$throughline add these files to the course waves:')",
+    replace: "toContainText('Add these files to the course waves:')",
+  },
+  {
+    spec: 'studio.spec.ts',
+    reason: 'Studio attaches the skill itself; its requests no longer name $throughline.',
+    find: "toContainText('$throughline Make a course for my exam on 15 January')",
+    replace: "toHaveText('Make a course for my exam on 15 January')",
+  },
+  {
     spec: 'annotations.spec.ts',
     reason: 'The note box no longer adds "· only you see this" to its label (the owner found it odd).',
     find: ' · only you see this',

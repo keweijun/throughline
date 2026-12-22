@@ -24,7 +24,7 @@ Studio should feel like Codex, because the learner already knows Codex. It cover
 
 **Composer.**
 
-- `$` opens a skill picker from `skills/list`; the message carries `skill` inputs. `$throughline` is preselected and shown as a chip.
+- `$` opens a skill picker from `skills/list`; the message carries `skill` inputs. The `throughline` skill is attached to the first message of every new chat without being named in it (since 1.1.4; it was filled in as `$throughline` before), since all course work runs on it. Requests that open a chat in Codex itself still begin with `$throughline`.
 - `@` searches the course's files and sources (`fuzzyFileSearch`) and inserts `mention` inputs.
 - Images pasted or dropped are saved and sent as `localImage`, as answer images are today.
 - Files dropped or attached are copied into the course's intake folder (for a new course, a new folder in the library) and mentioned, so the skill registers them from inside the library.

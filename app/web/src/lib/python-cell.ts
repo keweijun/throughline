@@ -98,7 +98,7 @@ const STYLE = `
     background: transparent; color: var(--ink); font: 0.9em/1.5 var(--mono, monospace); tab-size: 4; white-space: pre; overflow-x: auto; }
   textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .actions { display: flex; flex-wrap: wrap; gap: 0.3rem; padding: 0.4rem; border-top: 1px solid var(--rule); }
-  button { font: inherit; font-size: 0.85em; padding: 0.25rem 0.7rem; border: 1px solid var(--rule); border-radius: var(--radius-pill, 999px);
+  button { font: inherit; font-size: 0.85em; padding: 0.25rem 0.7rem; border: 1px solid var(--rule); border-radius: var(--radius, 8px);
     background: var(--sheet); color: var(--ink); cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--pencil); }
   button:disabled { opacity: 0.5; cursor: default; }

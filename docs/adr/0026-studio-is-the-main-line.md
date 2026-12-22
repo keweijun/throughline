@@ -15,7 +15,7 @@ Both are a box you type into, and nothing shows how far apart they are. New user
 
 What a fast view cannot do is **handed off** to Studio, always through the same path (`app.handOff`, `StudioHandoff`). The request goes out as a new Studio chat:
 
-- **The message** is `$throughline <request>`. The request is written as the learner would ask, complete on its own.
+- **The message** is the request, with the `throughline` skill attached to it (ADR 0016). The request is written as the learner would ask, complete on its own.
 - **The context note** says where the request came from (ADR 0016's `Context from Throughline: …`): the place, what it covers, and in a drill, the questions so far and how they went.
 - **The record.** The course keeps the hand-off (`handoff.save`, namespace `studio_handoffs`) with where it was asked and the chat it started.
 

@@ -2,6 +2,13 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.1.4
+
+- **No more empty strip across the top of the library.** Scrolling your courses cut them off below a blank bar; they now scroll all the way to the top of the window, with Help and Settings still in the corner.
+- **A cleaner writing box.** The row under what you write now holds only controls, in every writing box: the line above it is gone, and Enter to send, Shift+Enter for a new line shows when you point at the send button. Studio's access and model menus have no frame, just an arrow; Full access still shows in amber.
+- **The last capsule buttons match the rest.** The related ideas on an idea's card, and the buttons on Python cells in lessons, now have the same corners as every other button.
+- **Studio's requests read as plain sentences.** Suggestions and buttons that start a request no longer put `$throughline` in front of it. Studio now tells Codex to use the Throughline skill by itself, including when you write your own first message.
+
 ## 1.1.3
 
 - **Throughline keeps its browser data to itself.** Your theme, text size, drafts and where you left off are now stored under Throughline's own name in the browser, so they can't clash with other sites on the same address (as on a university server). They move over by themselves the first time you open 1.1.3; nothing to do.

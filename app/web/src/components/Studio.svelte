@@ -82,7 +82,7 @@
     // The suggestion names the course by its title, as the learner knows it; the chat's own instructions already say
     // which folder the course is in, so Codex is never unsure which course is meant.
     const request = t(idea.request, { course: title || course });
-    return { label: t(idea.label), icon: idea.icon, text: `$throughline ${request}${/[.。]$/.test(request) ? '' : ' '}` };
+    return { label: t(idea.label), icon: idea.icon, text: `${request}${/[.。]$/.test(request) ? '' : ' '}` };
   }));
 
   const atWordStart = (context: CompletionContext, from: number) => from === 0 || /\s/.test(context.state.sliceDoc(from - 1, from));

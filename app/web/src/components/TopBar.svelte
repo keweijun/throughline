@@ -27,7 +27,7 @@
   const place = $derived(app.courseOpen ? 'studio' : reviewShown() ? 'review' : 'study');
 </script>
 
-<header class="topbar" class:studying>
+<header class="topbar" class:studying class:over={app.listShown}>
   <div class="start">
     {#if host.slots.barStart}<host.slots.barStart />{/if}
     {#if studying && host.offer.library}
@@ -128,6 +128,19 @@
   .topbar.studying {
     border-bottom: 1px solid var(--rule);
     background: var(--sheet);
+  }
+
+  /* The library list has nothing to put in the bar, so the list scrolls under it to the window's top (App.svelte pads
+     the stage by the bar's height) rather than being cut off along an empty strip. */
+  .topbar.over {
+    position: absolute;
+    inset: 0 0 auto;
+    pointer-events: none;
+  }
+
+  /* Only the bar's empty space lets the pointer through: a notice, or what a host adds, still takes it. */
+  .topbar.over :is(.start, .actions) > :global(*) {
+    pointer-events: auto;
   }
 
   .start {

@@ -219,7 +219,7 @@
     gap: 0.3rem;
     padding: 0.1rem 0.45rem;
     border: 1px solid var(--rule);
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius);
     background: var(--raised);
     color: var(--ink);
     font: inherit;

@@ -88,6 +88,8 @@ test('the library list scrolls to the top of the window, under Help and Settings
 });
 
 test('a new course chat starts right under the top bar', async ({ page, course }) => {
+  // A computer without Codex, as in CI, shows a warning above the chat.
+  await page.route('**/api/checks', (route) => route.fulfill({ json: { checks: [], checking: false } }));
   const { errors } = await course('studio_browser_fixture');
   await page.locator('#switch-course').click();
   await page.getByRole('button', { name: 'New course', exact: true }).click();

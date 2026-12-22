@@ -6,6 +6,7 @@ What changed for learners in each release of Throughline, newest first. Each rel
 
 - **"Not checked yet" on a source opens a small pop-up** that says what it means and offers to check the place in Studio, instead of unfolding above the page and pushing it down.
 - **Help no longer has a help entry inside it.** The introduction to Throughline is now **Replay the introduction**, a link at the bottom of Help.
+- **The next step's title lines up with Continue** at the end of a lesson step, instead of sitting a little below it.
 
 ## 1.2.0
 

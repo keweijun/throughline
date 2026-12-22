@@ -351,7 +351,7 @@
 
 <!-- The stage scrolls on its own. -->
 <div class="workspace">
-<div id="stage" class="stage" bind:this={stage}>
+<div id="stage" class="stage" class:under-bar={app.listShown} bind:this={stage}>
 <div class="layout" class:folded={app.folded && !app.libraryOpen} class:own-width={app.courseOpen || app.libraryOpen || learning.reviewOpen}>
   {#if app.quit}
     <main id="main" class="loading" role="status">
@@ -447,6 +447,11 @@
     overflow-y: auto;
     scrollbar-gutter: stable;
     scroll-padding-top: 1rem;
+  }
+
+  /* The library list starts below the empty top bar and scrolls under it. */
+  .stage.under-bar {
+    padding-top: var(--topbar);
   }
 
   /* The route stays at the left edge as the reading sheet centres in the remaining space. */

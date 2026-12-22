@@ -194,10 +194,16 @@
     max-width: 16rem;
     overflow: hidden;
     display: block;
+    height: var(--control-small);
+    padding: 0 0.6rem;
     border: var(--frame-border);
+    border-radius: var(--radius);
     background: none;
     color: var(--pencil);
     font-size: var(--step--2);
+    font-weight: 500;
+    line-height: 1.5;
+    white-space: nowrap;
     text-overflow: ellipsis;
     cursor: pointer;
   }

@@ -7,7 +7,7 @@ import { learning } from './learning.svelte';
 import { drafts } from './drafts.svelte';
 import { notify } from './notify.svelte';
 import { reader } from './reader.svelte';
-import { studio, type StudioOrigin } from './studio.svelte';
+import { studio, studioRequest, type StudioOrigin } from './studio.svelte';
 
 /** Whether Studio is on screen; with `showStudio`, the one place that knows where Studio is mounted (ADR 0016). */
 export function studioShown() {
@@ -36,7 +36,7 @@ export function startCourse(prompt = '') {
   app.libraryView = 'new';
   studio.setScope('library');
   studio.newThread();
-  drafts.set('studio:library:new', prompt);
+  drafts.set('studio:library:new', studioRequest(prompt));
   studio.focusRequest++;
 }
 
@@ -60,7 +60,7 @@ export async function askStudio(origin: StudioOrigin | null, prompt = '') {
 }
 
 /**
- * Hands a request to Studio (issue #229): a new Studio chat is sent `$throughline <request>` with `context` saying where
+ * Hands a request to Studio (issue #229): a new Studio chat is sent the request with `context` saying where
  * it came from, and the course records it, so the card that sent it can follow the chat. The learner stays where they
  * are. Returns an error message when Studio cannot run here, after copying the request so it can be pasted into Codex,
  * and `thread` once Studio took the request, even when the course could not record it for the card to follow.
@@ -85,7 +85,7 @@ export async function handOff(value: Omit<Handoff, 'thread_id' | 'created_at'>, 
   studio.handoff('', { ...context, text: `${context.text} · hand-off ${value.id}` });
   let sent: { thread: string };
   try {
-    sent = await studio.send(studio.messageFor(`$throughline ${value.request}`));
+    sent = await studio.send(studio.messageFor(value.request));
   } catch (e) {
     // Studio stays on the chat the learner had open.
     studio.origin = previous.origin;

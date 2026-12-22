@@ -71,6 +71,22 @@ test('Help and Settings stay in the top-right corner in a course and in the libr
   expect(await gear.boundingBox()).toEqual(inCourse);
 });
 
+test('the library list scrolls to the top of the window, under Help and Settings', async ({ page, course }) => {
+  await page.setViewportSize({ width: 1000, height: 420 });
+  await course('library_browser_fixture');
+  const title = page.getByRole('heading', { name: 'All courses', level: 1 });
+  await expect(title).toBeVisible();
+  const stage = page.locator('#stage');
+  expect((await stage.boundingBox())!.y).toBe(0);
+  // Unscrolled, the page still starts below the bar.
+  expect((await title.boundingBox())!.y).toBeGreaterThan(56);
+  await stage.evaluate((el) => el.scrollTo({ top: 150, behavior: 'instant' }));
+  // What is drawn in the bar's height is the list itself, and it takes the pointer there.
+  expect(await page.evaluate(() => !!document.elementFromPoint(300, 20)?.closest('#stage'))).toBe(true);
+  await page.locator('#open-settings').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
 test('a failed install takes precedence over an available update on the Settings gear', async ({ page, course }) => {
   await page.route('**/api/health', (route) => route.fulfill({ json: { pid: 1 } }));
   await page.route('**/api/update', (route) => route.fulfill({ json: { available: true, latest: '1.0.1' } }));

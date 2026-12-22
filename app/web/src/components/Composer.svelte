@@ -445,10 +445,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem 0.35rem;
-    padding: 0.5rem 0.65rem 0.6rem;
-    background: var(--sheet);
-    border-top: 1px solid var(--rule);
-    border-radius: 0 0 var(--radius-l) var(--radius-l);
+    padding: 0.15rem 0.65rem 0.6rem;
   }
 
   .keys {

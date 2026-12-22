@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { BookOpen, ChevronsUpDown, CircleHelp, Files, Menu, MessagesSquare, RotateCcw, Search, Settings, Sparkles, SquarePen, X, type IconNode } from 'lucide';
+  import { BookOpen, ChevronsUpDown, Files, Menu, MessagesSquare, RotateCcw, Search, Settings, Sparkles, SquarePen, X, type IconNode } from 'lucide';
   import Icon from './Icon.svelte';
   import { t, type MessageKey } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
@@ -47,7 +47,6 @@
         ? { icon: ChevronsUpDown, title: 'All courses', text: 'Click the course name to switch courses or start a new one.', target: '#switch-course' }
         : { icon: BookOpen, title: 'All courses', text: 'Open a course or make a new one.', target: '#open-courses' },
       { icon: Settings, title: 'Settings', text: 'Change the language, appearance or teacher model.', target: '#open-settings' },
-      { icon: CircleHelp, title: 'How Throughline works', text: 'Replay the introduction to learning, review and Studio.', open: () => (app.welcomeAgain = true) },
     ],
   });
   const levels = $derived(studying ? [...courseLevels, appLevel] : [appLevel]);
@@ -62,11 +61,13 @@
     } else if (!app.helpOpen && dialog.open) dialog.close();
   });
 
-  function show(item: Item) {
+  // Wait for the dialog to close, so what follows is not drawn under its backdrop.
+  function leave(then: () => void) {
     app.helpOpen = false;
-    // Wait for the dialog to close, so the ring is not drawn under its backdrop.
-    requestAnimationFrame(() => (item.open ? item.open() : spotlight(item.target)));
+    requestAnimationFrame(then);
   }
+
+  const show = (item: Item) => leave(() => (item.open ? item.open() : spotlight(item.target)));
 </script>
 
 <dialog bind:this={dialog} use:lightDismiss onclose={() => (app.helpOpen = false)} aria-labelledby="help-title">
@@ -98,9 +99,10 @@
     </section>
   {/each}
 
-  {#if studying}
-    <footer>{t('Right-click a chapter, section, exercise, note, Studio chat or selected text for more options.')}</footer>
-  {/if}
+  <footer>
+    {#if studying}<p>{t('Right-click a chapter, section, exercise, note, Studio chat or selected text for more options.')}</p>{/if}
+    <button class="link link-strong" onclick={() => leave(() => (app.welcomeAgain = true))}>{t('Replay the introduction')}</button>
+  </footer>
 </dialog>
 
 <style>
@@ -177,10 +179,20 @@
   }
 
   footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
     margin-top: 0.75rem;
     padding-top: 1rem;
     border-top: var(--frame-border);
     color: var(--pencil);
+  }
+
+  footer p {
+    flex: 1 1 24rem;
+    margin: 0;
   }
 
   @media (max-width: 44rem) {

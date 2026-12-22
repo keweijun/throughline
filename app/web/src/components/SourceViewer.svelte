@@ -1,8 +1,8 @@
 <script lang="ts">
   import { site } from '../lib/base';
   import Icon from './Icon.svelte';
-  import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronLeft, ExternalLink, X } from 'lucide';
-  import { t, diagnostic, type MessageKey } from '../lib/i18n.svelte';
+  import { Bookmark, BookmarkCheck, Check, ChevronLeft, ExternalLink, X } from 'lucide';
+  import { t, diagnostic } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
   import { reader, type AnnotationSource } from '../lib/reader.svelte';
   import { host } from '../lib/host.svelte';
@@ -11,15 +11,13 @@
   import PdfReader from './PdfReader.svelte';
   import MarkdownReader from './MarkdownReader.svelte';
   import SourceList from './SourceList.svelte';
+  import SourceStatus from './SourceStatus.svelte';
 
   /** On the Overview's Sources tab the list stands beside the reader, so the reader never swaps to it. */
   let { page: inPage = false }: { page?: boolean } = $props();
 
   const s = $derived(reader.source);
   const listed = $derived(!inPage && (reader.sourceList || (!s && !reader.sourceLoading)));
-  // Why an unchecked location needs care, and the way to have it checked, unfold from its status.
-  let details = $state(false);
-  const v = $derived(verification(s?.verification));
   const page = $derived(s?.locator?.page);
   let shown = $state(1);
   $effect(() => {
@@ -48,8 +46,9 @@
   // Bookmarks are annotations (lane A's notes): offered once that lane supplies `reader.bookmarks`.
   const marked = $derived(!!(concept && pageRef && reader.bookmarks?.find(concept, pageRef)));
 
-  function verification(value: string | undefined): { label: MessageKey; tone: string } {
-    return value === 'verified' ? { label: 'Checked', tone: 'good' } : { label: 'Not checked yet', tone: 'caution' };
+  function checkInStudio(at: NonNullable<typeof s>) {
+    const request = t('$throughline review {location} (source {source}, unit {unit}) in the course {course}', { location: label, source: at.source_id, unit: at.unit_id, course: app.title });
+    reader.studio?.(request, { label, text: `source ${at.source_id}, unit ${at.unit_id} (${label})` });
   }
 </script>
 
@@ -77,15 +76,14 @@
         <!-- A PDF's toolbar says which page is open, and the cited page is marked on it. -->
         {#if !(s.pdf_url && page)}<span class="where">{where}</span>{/if}
         {#if s.verification !== 'verified'}
-          <button class="chip chip-{v.tone} status" aria-expanded={details} onclick={() => (details = !details)}>
-            {t(v.label)}
-            <Icon icon={ChevronDown} size={16} />
-          </button>
+          {#key `${s.source_id}/${s.revision}/${s.unit_id}`}
+            <SourceStatus oncheck={reader.studio && host.offer.learn && host.offer.studio !== false ? () => checkInStudio(s) : undefined} />
+          {/key}
         {:else}
           <!-- Checked is the quiet, expected state; only a location that still needs care stands out. -->
           <span class="checked">
             <Icon icon={Check} size={16} />
-            {t(v.label)}
+            {t('Checked')}
           </span>
         {/if}
         {#if s.converted_from}<span class="chip" title={t("Converted so it can be shown here. The original is kept in the course.")}>{t("From {name}", { name: s.converted_from })}</span>{/if}
@@ -97,18 +95,6 @@
           </button>
         {/if}
       </div>
-      {#if details && s.verification !== 'verified'}
-        <div class="details">
-          <p class="muted">{t("Not yet checked against the original. Compare formulas and figures with the page itself. Select text to ask about it.")}</p>
-          {#if reader.studio && host.offer.learn && host.offer.studio !== false}
-            <p class="muted">
-              <button class="btn btn-link" onclick={() => reader.studio?.(t('$throughline review {location} (source {source}, unit {unit}) in the course {course}', { location: label, source: s.source_id, unit: s.unit_id, course: app.title }), { label, text: `source ${s.source_id}, unit ${s.unit_id} (${label})` })}>
-                {t('Check this location in Studio')}
-              </button>
-            </p>
-          {/if}
-        </div>
-      {/if}
     </header>
 
     {#if s.pdf_url && page}
@@ -235,22 +221,6 @@
     color: var(--good);
   }
 
-  .status {
-    border: 0;
-    font: inherit;
-    font-size: var(--step--1);
-    font-weight: 500;
-    cursor: pointer;
-  }
-
-  .status :global(.lucide) {
-    transition: transform var(--quick) var(--ease-out);
-  }
-
-  .status[aria-expanded='true'] :global(.lucide) {
-    transform: rotate(180deg);
-  }
-
   .end {
     display: flex;
     align-items: center;
@@ -266,15 +236,6 @@
     margin-left: 0;
   }
 
-  .details {
-    display: grid;
-    gap: 0.25rem;
-  }
-
-  .details p {
-    margin: 0;
-  }
-
   .switching {
     align-self: flex-start;
   }
@@ -288,11 +249,6 @@
   .bookmark[aria-pressed='true'] {
     color: var(--mine);
     font-weight: 600;
-  }
-
-  .muted {
-    font-size: var(--step--1);
-    color: var(--pencil);
   }
 
   pre {

@@ -2,7 +2,7 @@
   import { host } from '../lib/host.svelte';
   import Icon from './Icon.svelte';
   import { Check, Image } from 'lucide';
-  import { markdown, type FileLink } from '../lib/markdown';
+  import { markdown, questionText, type FileLink } from '../lib/markdown';
   import StudioQuestions from './StudioQuestions.svelte';
   import { locale, t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
@@ -129,9 +129,13 @@
   type Row = { kind: 'item'; item: StudioItem } | { kind: 'tools'; id: string; items: StudioItem[] };
 
   const working = $derived(turn.status === 'inProgress');
+  const asks = (item: StudioItem) => isMessage(item) && !!item.questions?.length;
   // The answer is the last message Codex marked final; in a finished turn saved without phases, its last plain message.
+  // Codex marks a message that asks questions final too, yet works on after it, so that one is the answer only when the
+  // turn ended with it.
   const answer = $derived.by(() => {
-    const messages = turn.items.filter(isMessage).filter((m) => m.text || m.questions?.length).reverse();
+    const end = working ? undefined : turn.items.filter((i) => i.type !== 'reasoning').at(-1);
+    const messages = turn.items.filter(isMessage).filter((m) => (asks(m) ? m === end : m.text)).reverse();
     return messages.find((m) => m.phase === 'final_answer') ?? (working ? undefined : messages.find((m) => m.phase !== 'commentary'));
   });
   // The learner's message opens the turn; the work follows in order, its consecutive tool calls folded into one row.
@@ -203,10 +207,19 @@
         {@const origin = host.studio.text?.('said', input.text.slice(CONTEXT.length)) ?? input.text.slice(CONTEXT.length)}
         <span class="origin" title={origin}>{origin}</span>
       {:else if input.type === 'text' && parseReply(input.text)}
-        <!-- Answers to Codex's questions, sent in the form Codex reads, shown as what the learner answered. -->
-        <dl class="replies">
-          {#each parseReply(input.text) ?? [] as reply (reply.questionItemId)}<dt>{reply.question}</dt><dd>{reply.answer}</dd>{/each}
-        </dl>
+        {@const replies = parseReply(input.text) ?? []}
+        <!-- Answers to Codex's questions, sent in the form Codex reads, shown as what the learner answered; more than a
+             couple fold, so they do not push the work that follows out of view. -->
+        {#snippet answers()}
+          <dl class="replies">
+            {#each replies as reply (reply.questionItemId)}<dt use:questionText={reply.question}></dt><dd use:questionText={reply.answer}></dd>{/each}
+          </dl>
+        {/snippet}
+        {#if replies.length > 2}
+          <details class="answered"><summary>{t('Answered {count} questions', { count: replies.length })}</summary>{@render answers()}</details>
+        {:else}
+          {@render answers()}
+        {/if}
       {:else if input.type === 'text'}
         <p class="said">{#each segments(input) as part, j (j)}{#if part.chip}<span class="token">{part.text}</span>{:else}{host.studio.text?.('said', part.text) ?? part.text}{/if}{/each}</p>
       {:else if input.type === 'localImage'}
@@ -300,6 +313,9 @@
     {:else if row.kind === 'item' && row.item.type === 'userMessage'}
       <!-- What the learner added while Codex worked stays in view when the work folds, as in Codex. -->
       {@render said(row.item)}
+    {:else if row.kind === 'item' && last && asks(row.item)}
+      <!-- Questions still open stay in view too. -->
+      {@render message(row.item as Extract<StudioItem, { type: 'agentMessage' }>)}
     {/if}
   {/each}
 
@@ -346,6 +362,10 @@
     margin: 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  .answered .replies {
+    margin-top: 0.5rem;
   }
 
   .replies {

@@ -5,6 +5,7 @@
 // running until it is steered or interrupted, "busy" works through a long turn with lots of output until the test ends
 // it, "go silent" starts a turn and then stops answering anything, "ignore stop"
 // keeps running and answers `turn/interrupt` without ever ending the turn, "interview" asks two questions in its answer,
+// "intake" asks three the same way and works on, before and after they are answered, until it is stopped, as Codex does,
 // "links" answers with links to files; anything else replies "done". A turn with an output schema writes a chat's title
 // from the first words of its prompt. With `old` it lacks `turn/steer`, as an older Codex would.
 import { appendFileSync, existsSync } from 'node:fs';
@@ -181,6 +182,26 @@ async function handle(request: Doc) {
       note('item/completed', { threadId: tid, turnId: turn, item: entry });
       turns[turn].items.push(entry);
       finish(tid, turn);
+    } else if (text.includes('intake')) {
+      const step = (entry: Doc) => {
+        note('item/completed', { threadId: tid, turnId: turn, item: entry });
+        turns[turn].items.push(entry);
+      };
+      const read = (n: number) => step({ type: 'commandExecution', id: `${turn}-x${n}`, command: `cat chapter-${n}.md`, status: 'completed', commandActions: [{ type: 'read', command: `cat chapter-${n}.md`, name: `chapter-${n}.md`, path: `chapter-${n}.md` }], aggregatedOutput: '', exitCode: 0 });
+      read(1);
+      step({
+        type: 'agentMessage',
+        id: `${turn}-m`,
+        phase: 'final_answer',
+        delivery: 'async',
+        text: 'Your notes cover five chapters. Three questions before I plan the course.',
+        questions: [
+          { title: 'How long until the exam?', options: ['About a week (recommended)', 'Two weeks or more'] },
+          { title: 'How well do you know phase and oscillation graphs?', options: ['I know the basics (recommended)', 'I need them from the start'] },
+          { title: 'How should lessons and practice be mixed?', options: ['A worked example, then problems (recommended)', 'Problems first'] },
+        ],
+      });
+      read(2);
     } else if (text.includes('links')) {
       message(tid, turn, 'Updated [outline.md](waves/outline.md) from [the reading](waves/inputs/reading.md:3); see [Codex](https://example.com/codex) and [the top](#top).');
       finish(tid, turn);
@@ -216,6 +237,13 @@ async function handle(request: Doc) {
   } else if (method === 'turn/steer') {
     const turn = params.expectedTurnId;
     const text = params.input.find((i: Doc) => i.type === 'text')?.text ?? '';
+    if (text.includes('<send_user_message_question_reply>')) {
+      const said = { type: 'userMessage', id: `${turn}-reply`, content: params.input };
+      send({ id: rid, result: { turnId: turn } });
+      note('item/completed', { threadId: turns[turn].thread, turnId: turn, item: said });
+      turns[turn].items.push(said);
+      return;
+    }
     message(turns[turn].thread, turn, 'steered: ' + text, 's');
     send({ id: rid, result: { turnId: turn } });
     finish(turns[turn].thread, turn);

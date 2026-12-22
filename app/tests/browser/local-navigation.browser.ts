@@ -87,6 +87,22 @@ test('the library list scrolls to the top of the window, under Help and Settings
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
+test('a new course chat starts right under the top bar', async ({ page, course }) => {
+  const { errors } = await course('studio_browser_fixture');
+  await page.locator('#switch-course').click();
+  await page.getByRole('button', { name: 'New course', exact: true }).click();
+  const importing = page.getByRole('button', { name: 'Import a course' });
+  await expect(importing).toBeVisible();
+  await page.locator('#studio-input').pressSequentially('hello');
+  await page.keyboard.press('Control+Enter');
+  await expect(page.locator('.studio-part .said-by-codex')).toHaveText('done');
+  await expect(importing).toHaveCount(0);
+  const top = async (selector: string) => (await page.locator(selector).boundingBox())!;
+  const bar = await top('.topbar');
+  expect((await top('.studio-part .frame')).y - (bar.y + bar.height)).toBeLessThan(16);
+  expect(errors).toEqual([]);
+});
+
 test('a failed install takes precedence over an available update on the Settings gear', async ({ page, course }) => {
   await page.route('**/api/health', (route) => route.fulfill({ json: { pid: 1 } }));
   await page.route('**/api/update', (route) => route.fulfill({ json: { available: true, latest: '1.0.1' } }));

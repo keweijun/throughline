@@ -149,6 +149,12 @@ export const REWRITES: SpecRewrite[] = [
 `,
   },
   {
+    spec: 'welcome.spec.ts',
+    reason: 'Help replays the introduction from a link under its list, not from a help row of its own.',
+    find: "  await help.getByRole('listitem').filter({ hasText: 'How Throughline works' }).getByRole('button', { name: 'Open' }).click();",
+    replace: "  await help.getByRole('button', { name: 'Replay the introduction' }).click();",
+  },
+  {
     spec: 'annotations.spec.ts',
     reason: 'The note box no longer adds "· only you see this" to its label (the owner found it odd).',
     find: ' · only you see this',

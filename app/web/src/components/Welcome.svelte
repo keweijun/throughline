@@ -54,7 +54,7 @@
     else if (pointer) untrack(() => open(['launcher']));
   });
 
-  // Help → "How Throughline works" shows the big picture again, from anywhere.
+  // Help → "Replay the introduction" shows the big picture again, from anywhere.
   $effect(() => {
     if (!app.welcomeAgain) return;
     app.welcomeAgain = false;

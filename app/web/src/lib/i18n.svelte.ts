@@ -693,7 +693,7 @@ const messages = {
   "Click the course name to switch courses or start a new one.": "点击左上角的课程名，切换或新建课程。",
   "Open a course or make a new one.": "打开已有课程或新建课程。",
   "Change the language, appearance or teacher model.": "更改语言、外观或老师使用的模型。",
-  "Replay the introduction to learning, review and Studio.": "重看入门介绍，了解如何学习、复习和使用课程工坊。",
+  "Replay the introduction": "重看入门介绍",
   "Right-click a chapter, section, exercise, note, Studio chat or selected text for more options.": "右键点击章节、练习、笔记、课程工坊中的对话或选中的文字，查看更多操作。",
   "Check for updates": "检查更新",
   "Codex is getting ready to install version {version}…": "Codex 正在准备安装 {version} 版…",

@@ -2,6 +2,11 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.2.1
+
+- **"Not checked yet" on a source opens a small pop-up** that says what it means and offers to check the place in Studio, instead of unfolding above the page and pushing it down.
+- **Help no longer has a help entry inside it.** The introduction to Throughline is now **Replay the introduction**, a link at the bottom of Help.
+
 ## 1.2.0
 
 - **The course route no longer says each chapter's number twice.** The circle beside a chapter already shows its number, so the title now stands by itself instead of after "Chapter 3 ·".

@@ -398,12 +398,13 @@
     display: flow-root;
   }
 
-  /* The steps still to come on the left, Continue at the bottom right, where the eye ends up after reading them. */
+  /* The steps still to come on the left, Continue at the bottom right, where the eye ends up after reading them: its
+     label on the line of the last one, so a single step stands level with it. */
   .next {
     animation: enter-rise var(--settle) var(--ease-out);
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: last baseline;
     justify-content: space-between;
     gap: 0.75rem 1.5rem;
     margin-top: 1.75rem;

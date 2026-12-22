@@ -2,6 +2,11 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.2.0
+
+- **The course route no longer says each chapter's number twice.** The circle beside a chapter already shows its number, so the title now stands by itself instead of after "Chapter 3 ·".
+- **Clearer outlines for new courses.** Codex now leaves lecture and chapter numbers out of chapter titles, and groups sections by topic across your lectures instead of following each slide deck.
+
 ## 1.1.5
 
 - **Codex's questions come one at a time.** When Studio asks about your goal, background and so on, you see one question: click an answer to go to the next, go back with the arrows, or skip one. Once sent, a longer set of answers folds to one line, so the work that follows stays in view.

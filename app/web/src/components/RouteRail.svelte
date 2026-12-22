@@ -200,7 +200,8 @@
                 onclick={() => app.viewChapter(chapter.id)}
                 use:contextMenu={() => chapterMenu(chapter, number)}
               >
-                <span class="name">{app.chapterName(chapter, number)}</span>
+                <!-- The badge beside it shows the number; only a screen reader needs it said here. -->
+                <span class="name">{#if !app.wholeCourse}<span class="visually-hidden">{t("Chapter {number}", { number: number + 1 })} · </span>{/if}{app.wholeCourse ? app.chapterName(chapter, number) : chapter.title}</span>
                 <span class="meta">
                   {#if total}
                     <span>{t("{studied}/{total} sections studied", { studied: done, total })}</span>

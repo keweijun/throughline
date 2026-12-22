@@ -395,7 +395,7 @@
   {#snippet actions()}
     {#if !host.studio.hosted}<StudioControls part="model" />{/if}
     {#if stopping}
-      <button type="button" class="btn btn-small btn-round" onclick={() => void studio.stop()} aria-label={t("Stop")} title={t("Stop Codex")}>
+      <button type="button" class="btn btn-small btn-round btn-danger" onclick={() => void studio.stop()} aria-label={t("Stop")} title={t("Stop Codex")}>
         <span class="square" aria-hidden="true"></span>
       </button>
     {/if}

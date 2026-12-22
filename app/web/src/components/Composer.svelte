@@ -291,10 +291,11 @@
       ><Icon icon={Sigma} size={16} /></button>
     {/if}
     {@render tools?.()}
-    <span class="keys" id={hintId}>{t("Enter to send, Shift+Enter for a new line")}</span>
+    <!-- The keys are read out with the box and shown on the send button's tip, so the row holds only controls. -->
+    <span class="keys"><span class="visually-hidden" id={hintId}>{t("Enter to send, Shift+Enter for a new line")}</span></span>
     {@render actions?.()}
     {#if submit}
-      <button class="btn btn-small btn-primary btn-round send" type="submit" aria-busy={uploading > 0} disabled={!ready} aria-label={submitLabel} title={submitLabel}>
+      <button class="btn btn-small btn-primary btn-round send" type="submit" aria-busy={uploading > 0} disabled={!ready} aria-label={submitLabel} title={`${submitLabel} · ${t('Enter to send, Shift+Enter for a new line')}`}>
         <Icon icon={mark === 'save' ? Check : ArrowUp} size={16} />
       </button>
     {/if}
@@ -440,7 +441,6 @@
   }
 
   .bar {
-    container: composer-bar / inline-size;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -448,30 +448,10 @@
     padding: 0.15rem 0.65rem 0.6rem;
   }
 
+  /* Pushes what follows it (Studio's model, Send) to the right. */
   .keys {
+    position: relative;
     margin-left: auto;
-    padding-inline: 0.25rem;
-    font-size: var(--step--1);
-    color: var(--pencil);
-    opacity: 0;
-    transition: opacity var(--quick) var(--ease-out);
-  }
-
-  /* A narrow box (Studio with a document beside it) needs its room for the chips and Send, so the hint goes first. */
-  @container composer-bar (max-width: 40rem) {
-    .keys {
-      display: none;
-    }
-
-    /* What stood after the hint keeps to the right, as it did. */
-    .keys + :global(*) {
-      margin-left: auto;
-    }
-  }
-
-  /* The keys matter while writing; at rest the bar shows only what can be done. */
-  .composer:focus-within .keys {
-    opacity: 1;
   }
 
   .send {

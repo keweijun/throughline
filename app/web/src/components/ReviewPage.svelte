@@ -700,15 +700,6 @@
     color: inherit;
   }
 
-  /* How to go over it, chosen inside the box. It shares the box's one row with Start, so the key hint steps aside. */
-  .home :global(.composer .keys) {
-    display: none;
-  }
-
-  .home :global(.composer .send) {
-    margin-left: auto;
-  }
-
   /* What Studio would make leaves Review, so it is a line of links rather than more buttons. */
   .studio-ways {
     display: flex;

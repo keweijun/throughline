@@ -78,7 +78,12 @@ export class StudioError extends Error {
   }
 }
 
+// Codex lets one process at a time write to a chat, and keeps it from the others for as long as it has the chat loaded.
+const HELD = /already has an active writer/;
+
 const fail = (error: unknown): never => {
+  if (error instanceof AgentError && HELD.test(error.message))
+    throw new StudioError('studio_chat_held', 'This chat is open in another Codex, such as the Codex app. Quit it there to carry on here, or start a new chat.');
   if (error instanceof AgentError) throw new StudioError(error.code === 'studio_unanswered' ? 'studio_failed' : error.code, error.message);
   throw error;
 };
@@ -220,6 +225,8 @@ export class Studio implements StudioService {
   private named = new Set<string>();
   /** waiters for a turn to end or the session to stop (Stop) */
   private turnWaiters = new Set<() => void>();
+  /** chats Codex does not list even after reading every saved session, such as ones archived in the Codex app */
+  private unlisted = new Set<string>();
   /** why this agent cannot run Studio, once known */
   private missing: string | null = null;
   /** true when Windows has no ready sandbox, so Library access cannot run (ADR 0016) */
@@ -635,16 +642,26 @@ export class Studio implements StudioService {
     this.settle();
     const ids = this.ids(course);
     if (!ids.length) return [];
-    const listed = await (await this.server()).call('thread/list', { cwd: this.cwd(course), limit: 100 }).catch(fail);
-    const found = new Map<string, Thread>(((listed.data as Thread[]) ?? []).map((t) => [t.id, t]));
+    const session = await this.server();
+    const list = async (params: Record<string, unknown> = {}) => {
+      const listed = await session.call('thread/list', { cwd: this.cwd(course), limit: 100, ...params }).catch(fail);
+      return new Map<string, Thread>(((listed.data as Thread[]) ?? []).map((t) => [t.id, t]));
+    };
+    // Codex's own index answers at once; without it Codex first reads through every session saved on this computer,
+    // which takes seconds once there are many. That is worth it only for a chat the index lacks, and once.
+    let found = await list({ useStateDbOnly: true });
+    const lacking = (t: string) => !found.has(t) && !this.owned.has(t) && !this.unlisted.has(t);
+    if (ids.some(lacking)) {
+      found = await list();
+      for (const t of ids.filter(lacking)) this.unlisted.add(t);
+    }
     return ids.filter((t) => found.has(t)).map((t) => summary(found.get(t)!, this.active.has(t)));
   }
 
   async history(course: string, thread: string) {
     // The library page may still show a chat the host has just filed under the course it made, until it follows.
     const began = course === LIBRARY ? this.began(thread) : null;
-    const session = await this.load(began !== null ? this.home(thread) : course, thread);
-    const page = await session.call('thread/turns/list', { threadId: thread, itemsView: 'full', sortDirection: 'desc', limit: HISTORY }).catch(fail);
+    const page = await this.turns(began !== null ? this.home(thread) : course, thread);
     return {
       id: thread,
       turns: [...((page.data as unknown[]) ?? [])].reverse(),
@@ -652,6 +669,24 @@ export class Studio implements StudioService {
       pending: [...this.pending.values()].map(([, e]) => e).filter((e) => e.params.threadId === thread),
       courses_before: began,
     };
+  }
+
+  /** A chat's latest turns, read without resuming it: resuming makes this session the chat's only writer, so a chat
+   * open in the Codex app could not be read here, and one only looked at here could not be continued there. */
+  private async turns(course: string, thread: string): Promise<Record<string, any>> {
+    const read = (session: AgentSession) => session.call('thread/turns/list', { threadId: thread, itemsView: 'full', sortDirection: 'desc', limit: HISTORY });
+    const session = await this.server();
+    if (!this.owned.has(thread)) {
+      this.owns(course, thread);
+      try {
+        const page = await read(session);
+        if (page.data?.length) return page;
+      } catch (error) {
+        if (!(error instanceof AgentError) || error.code !== 'studio_failed') fail(error);
+      }
+      // A chat this Codex reads only once it is loaded.
+    }
+    return read(await this.load(course, thread)).catch(fail);
   }
 
   private async start(course: string): Promise<string> {
@@ -822,8 +857,9 @@ export class Studio implements StudioService {
   }
 
   async rename(course: string, thread: string, name: string) {
+    this.owns(course, thread);
     this.named.add(thread);
-    await (await this.load(course, thread)).call('thread/name/set', { threadId: thread, name: Array.from(name.trim()).slice(0, 120).join('') }).catch(fail);
+    await (await this.server()).call('thread/name/set', { threadId: thread, name: Array.from(name.trim()).slice(0, 120).join('') }).catch(fail);
     this.publish('studio/threads', {});
     return { thread };
   }

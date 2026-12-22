@@ -7,7 +7,7 @@ import { learning } from './learning.svelte';
 import { drafts } from './drafts.svelte';
 import { notify } from './notify.svelte';
 import { reader } from './reader.svelte';
-import { studio, studioRequest, type StudioOrigin } from './studio.svelte';
+import { studio, studioProblem, studioRequest, type StudioOrigin } from './studio.svelte';
 
 /** Whether Studio is on screen; with `showStudio`, the one place that knows where Studio is mounted (ADR 0016). */
 export function studioShown() {
@@ -52,10 +52,10 @@ export function showLearn() {
 }
 
 /** Opens Studio on a new chat about `origin`, its box focused with `prompt` typed in for the learner to finish. */
-export async function askStudio(origin: StudioOrigin | null, prompt = '') {
+export function askStudio(origin: StudioOrigin | null, prompt = '') {
   studio.setScope('course');
-  await studio.load();
-  if (studio.available) drafts.set('studio:new', studio.handoff(prompt, origin));
+  // Shown at once, while Codex may still be starting, so the click is seen to work; the box takes the request meanwhile.
+  if (studio.available !== false) drafts.set('studio:new', studio.handoff(prompt, origin));
   showStudio({ focus: true });
 }
 
@@ -90,7 +90,7 @@ export async function handOff(value: Omit<Handoff, 'thread_id' | 'created_at'>, 
     // Studio stays on the chat the learner had open.
     studio.origin = previous.origin;
     if (previous.thread) void studio.open(previous.thread);
-    return { problem: e instanceof Error ? e.message : String(e) };
+    return { problem: studioProblem(e) };
   }
   void studio.loadActivity();
   // Studio has the request now; record it for the card, trying once more before saying it could not.
@@ -133,7 +133,7 @@ studio.onNotice = async (kind, thread) => {
 
 /** Lets the reader's "Check this location in Studio" open a new chat with the request and where it came from. */
 export function connectReader() {
-  reader.studio = (request, origin) => void askStudio(origin, request);
+  reader.studio = (request, origin) => askStudio(origin, request);
   reader.inStudio = () => app.courseOpen;
   reader.leaveStudio = () => (app.courseOpen = false);
 }

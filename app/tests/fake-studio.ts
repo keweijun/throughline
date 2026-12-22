@@ -7,8 +7,9 @@
 // keeps running and answers `turn/interrupt` without ever ending the turn, "interview" asks two questions in its answer,
 // "intake" asks three the same way and works on, before and after they are answered, until it is stopped, as Codex does,
 // "links" answers with links to files; anything else replies "done". A turn with an output schema writes a chat's title
-// from the first words of its prompt. With `old` it lacks `turn/steer`, as an older Codex would.
-import { appendFileSync, existsSync } from 'node:fs';
+// from the first words of its prompt. Thread ids in a file `held` beside the log are open in another Codex, which alone
+// may write to them; those in `unindexed` are missing from Codex's index of its threads. With `old` it lacks `turn/steer`, as an older Codex would.
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const [logPath, mode = ''] = process.argv.slice(2);
@@ -25,6 +26,10 @@ let silent = false;
 const send = (message: Doc) => process.stdout.write(JSON.stringify(message) + '\n');
 const note = (method: string, params: Doc) => send({ method, params });
 const now = () => Date.now() / 1000;
+const named = (file: string, tid: string) => {
+  const path = join(dirname(logPath), file);
+  return existsSync(path) && readFileSync(path, 'utf8').split('\n').includes(tid);
+};
 
 function thread(tid: string, extra: Doc = {}) {
   return { id: tid, name: null, preview: '', createdAt: 1, updatedAt: Math.floor(now()), status: { type: 'idle' }, turns: [], ...(threads[tid] ?? {}), ...extra };
@@ -131,6 +136,10 @@ async function handle(request: Doc) {
     else send({ id: rid, error: { code: -32600, message: 'thread not found' } });
     return;
   }
+  if ((method === 'thread/resume' || method === 'thread/archive') && named('held', params.threadId)) {
+    send({ id: rid, error: { code: -32600, message: `thread ${params.threadId} already has an active writer` } });
+    return;
+  }
   if (method === 'thread/start') {
     const tid = `t${Object.keys(threads).length + 1}`;
     threads[tid] = { cwd: params.cwd, ephemeral: !!params.ephemeral };
@@ -141,7 +150,7 @@ async function handle(request: Doc) {
     threads[params.threadId] ??= { cwd: params.cwd, ephemeral: false };
     reply = { thread: thread(params.threadId) };
   } else if (method === 'thread/list') {
-    reply = { data: Object.keys(threads).filter((t) => !threads[t].archived && !threads[t].ephemeral).map((t) => thread(t, { preview: threads[t].preview ?? '' })) };
+    reply = { data: Object.keys(threads).filter((t) => !threads[t].archived && !threads[t].ephemeral && !(params.useStateDbOnly && named('unindexed', t))).map((t) => thread(t, { preview: threads[t].preview ?? '' })) };
   } else if (method === 'thread/turns/list') {
     const mine = Object.values(turns).filter((t) => t.thread === params.threadId);
     reply = { data: mine.reverse().map(({ thread: _t, ...rest }) => rest), nextCursor: null };

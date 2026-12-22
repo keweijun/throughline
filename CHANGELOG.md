@@ -2,6 +2,12 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.2.3
+
+- **Studio opens much faster when you have used Codex a lot.** Listing a course's chats made Codex read through every session saved on your computer first, which could take several seconds each time. Chats now show almost at once.
+- **A chat that is also open in the Codex app can be read in Studio.** It used to show only "already has an active writer", even after restarting Throughline. Codex lets one app at a time write to a chat, so to carry on in Studio, quit the Codex app first; Studio now says so if you send a message.
+- **Check this location in Studio responds at once**, as do Studio's entries in the right-click menus. They used to do nothing visible until Codex had started. An error about one chat also no longer stays on screen when you open another.
+
 ## 1.2.2
 
 - **Continue is centred in its box** at the end of a lesson step, instead of sitting at the bottom right beside the last step to come.

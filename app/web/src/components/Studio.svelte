@@ -10,7 +10,7 @@
   import { course as app } from '../lib/course.svelte';
   import { drafts } from '../lib/drafts.svelte';
   import { untrack } from 'svelte';
-  import { studio, type StudioMessage, type StudioScope } from '../lib/studio.svelte';
+  import { studio, studioProblem, type StudioMessage, type StudioScope } from '../lib/studio.svelte';
   import { ADD_FILES, COURSE_IDEAS, COURSE_STARTS } from '../lib/starts';
   import { duration, easing } from '../lib/motion';
   import type { Snippet } from 'svelte';
@@ -164,7 +164,7 @@
     } catch (e) {
       // Without Windows' sandbox, the choice to make shows in the transcript rather than as an error.
       if (e instanceof ApiError && e.code === 'studio_needs_sandbox') void studio.loadAccess();
-      else app.error = e instanceof Error ? e.message : String(e);
+      else app.error = studioProblem(e);
       if (!drafts.get(key)) drafts.set(key, text);
       if (!drafts.images(key).length) drafts.setImages(key, attached);
     }

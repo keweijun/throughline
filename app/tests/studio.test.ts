@@ -253,6 +253,52 @@ describe('Studio', () => {
     expect(replies(await h.history(thread, (x) => replies(x).length > 0))).toEqual(['done']);
   }, 20000);
 
+  /** The session forgets it loaded the chat, as after Throughline restarts, while the fake Codex still has it saved. */
+  const unload = (h: Harness) => (h.studio as unknown as { owned: Set<string> }).owned.clear();
+
+  test('a chat open in the Codex app can be read and renamed here, and says why it takes no message', async () => {
+    const h = await harness();
+    const { thread } = await h.send('hello');
+    await h.history(thread, (x) => replies(x).length > 0 && !x.active_turn);
+    await h.named(thread);
+    unload(h);
+    writeFileSync(join(h.root, 'held'), thread);
+    const read = await h.call(h.at(`/api/studio/threads/${thread}`));
+    expect(read.status).toBe(200);
+    expect(replies((await read.json()) as Doc)).toEqual(['done']);
+    expect(h.received('thread/resume')).toEqual([]);
+    expect((await h.post(`/api/studio/threads/${thread}`, { name: 'Mine' }, 'PUT')).status).toBe(200);
+    for (const refused of [await h.post('/api/studio/messages', { text: 'more', thread_id: thread }), await h.post(`/api/studio/threads/${thread}`, {}, 'DELETE')]) {
+      const { error } = (await refused.json()) as Doc;
+      expect([refused.status, error.code]).toEqual([409, 'studio_chat_held']);
+      expect(error.message).toContain('Codex app');
+    }
+    expect((await h.get('/api/studio')).threads.map((t: Doc) => [t.id, t.name])).toEqual([[thread, 'Mine']]);
+    // Once the Codex app lets go of it, the chat carries on here.
+    rmSync(join(h.root, 'held'));
+    expect((await h.send('more', { thread_id: thread })).thread).toBe(thread);
+    expect(h.received('thread/resume').at(-1)!.threadId).toBe(thread);
+  }, 20000);
+
+  test("chats are listed from Codex's index; every saved session is read only for a chat it lacks, and once", async () => {
+    const h = await harness();
+    const { thread } = await h.send('hello');
+    await h.history(thread, (x) => replies(x).length > 0 && !x.active_turn);
+    await h.named(thread);
+    const scans = () => h.received('thread/list').filter((p) => !p.useStateDbOnly).length;
+    unload(h);
+    expect((await h.get('/api/studio')).threads.length).toBe(1);
+    expect(scans()).toBe(0);
+    writeFileSync(join(h.root, 'unindexed'), thread);
+    expect((await h.get('/api/studio')).threads.length).toBe(1);
+    expect(scans()).toBe(1);
+    // A chat Codex no longer lists at all, such as one archived in the Codex app, is looked for once.
+    h.studio['record'](resolve(h.course), 'gone');
+    rmSync(join(h.root, 'unindexed'));
+    for (let i = 0; i < 3; i++) expect((await h.get('/api/studio')).threads.map((t: Doc) => t.id)).toEqual([thread]);
+    expect(scans()).toBe(2);
+  }, 20000);
+
   test('a new chat is titled from its first message on a side thread never saved', async () => {
     const h = await harness();
     const { thread } = await h.send('$throughline add a chapter on interference please', { context: 'Chapter 2' });

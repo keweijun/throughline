@@ -184,6 +184,20 @@
     cursor: pointer;
   }
 
+  /* The library list scrolls under these: a disc of the page's ground keeps them readable over a cover, and between
+     them the page and its scrollbar still take the pointer. */
+  .library .utilities {
+    pointer-events: none;
+  }
+
+  .library .view {
+    pointer-events: auto;
+  }
+
+  .library .view:not(:hover) {
+    background: radial-gradient(circle closest-side, var(--ground) 80%, transparent 84%);
+  }
+
   .view.activated:not(:focus-visible)::after {
     display: none;
   }

@@ -4,6 +4,8 @@
   import { course as app } from '../lib/course.svelte';
   import { studio } from '../lib/studio.svelte';
   import { pop } from '../lib/motion';
+  import { ChevronDown } from 'lucide';
+  import Icon from './Icon.svelte';
 
   /**
    * How Studio runs, chosen where it is used, as in Codex (ADR 0016): its model and reasoning effort, the teacher's
@@ -97,7 +99,7 @@
     aria-expanded={open === 'model'}
     title={t("Studio's model and reasoning effort")}
     onclick={() => void toggle('model')}
-  >{modelName(model)} · {effortLabel}</button>
+  ><span class="value">{modelName(model)} · {effortLabel}</span><Icon icon={ChevronDown} size={12} /></button>
   {/if}
   {#if part !== 'model'}
   <button
@@ -114,7 +116,7 @@
         : t("Codex can change files anywhere and runs commands without asking.")
       : t("Codex writes only inside your Throughline folder and asks before anything else.")}
     onclick={() => void toggle('access')}
-  >{studio.access?.full_access ? t('Full access') : t('Library access')}</button>
+  ><span class="value">{studio.access?.full_access ? t('Full access') : t('Library access')}</span><Icon icon={ChevronDown} size={12} /></button>
   {/if}
 
   {#if open === 'model'}
@@ -192,25 +194,44 @@
     flex: 0 1 auto;
     min-width: 3rem;
     max-width: 16rem;
-    overflow: hidden;
-    display: block;
-    border: var(--frame-border);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    height: var(--control-small);
+    padding: 0 0.5rem;
+    border: 0;
+    border-radius: var(--radius);
     background: none;
-    color: var(--pencil);
-    font-size: var(--step--2);
-    text-overflow: ellipsis;
+    color: var(--ink-soft);
+    font-size: var(--step--1);
+    font-weight: 500;
+    /* A whole number of pixels, so the label stays level with the icons. */
+    line-height: 1.25rem;
     cursor: pointer;
   }
 
+  .value {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* Quiet like the icons beside them: these are set once and rarely changed, so at rest they take no frame, only the
+     arrow that says they open. */
   .picker:hover,
   .picker[aria-expanded='true'] {
-    border-color: var(--pencil);
-    color: var(--ink-soft);
+    background: var(--accent-wash);
+    color: var(--accent);
   }
 
   .picker.full {
-    border-color: var(--caution);
     color: var(--caution);
+  }
+
+  .picker.full:hover,
+  .picker.full[aria-expanded='true'] {
+    background: var(--caution-wash);
   }
 
   .picker.shared {

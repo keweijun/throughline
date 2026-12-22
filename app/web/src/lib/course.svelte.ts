@@ -391,6 +391,11 @@ class Course {
     await this.#act('/preferences', { language }, edit, 'PUT');
   }
 
+  /** The library's list of courses is on screen, rather than New course or a course. */
+  get listShown() {
+    return this.libraryOpen && this.libraryView === 'list';
+  }
+
   showLibrary() {
     // A host whose people have no library (host.offer.library false) never shows it.
     if (!host.offer.library) return;

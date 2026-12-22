@@ -133,6 +133,15 @@ export type StudioMessage = {
   context?: string;
 };
 
+/** The skill course work runs on. Studio attaches it to each new chat itself, so its messages need not name it. */
+const SKILL = 'throughline';
+
+/** A request written for a Codex chat (`$throughline add …`) as Studio's box shows it: without the skill's name. */
+export function studioRequest(prompt: string) {
+  const request = prompt.replace(/^\s*\$throughline\s+/, '');
+  return request === prompt ? prompt : request.charAt(0).toUpperCase() + request.slice(1);
+}
+
 /** Where a hand-off came from: a chapter, section or source location. The chip shows `label`; Codex gets `text`. */
 export type StudioOrigin = { label: string; text: string };
 
@@ -382,7 +391,7 @@ class StudioStore {
   handoff(prompt: string, origin: StudioOrigin | null = null) {
     this.newThread();
     this.origin = origin;
-    return `${prompt.trim()} `;
+    return `${studioRequest(prompt).trim()} `;
   }
 
   /** The thread to show when the learner follows the Studio notice: one Codex waits on, else one it works in. */
@@ -507,13 +516,23 @@ class StudioStore {
   /** Sends a message: a new turn, or while Codex works, more for the running turn (Codex calls it steering). */
   async send(message: StudioMessage) {
     this.#chosen = true;
+    const thread = this.threadId;
+    const origin = this.origin;
+    const url = this.url('/api/studio/messages');
+    // A new chat starts with the skill, which then stays in the chat's context.
+    let skills = message.skills;
+    if (!thread) {
+      if (!this.skills.length) await this.loadSkills();
+      const skill = this.skills.find((s) => s.name === SKILL);
+      if (skill && !skills.some((s) => s.name === SKILL)) skills = [{ name: skill.name, path: skill.path }, ...skills];
+    }
     // A read already on its way may describe the thread from before this message: drop it, and read again after.
     const stale = this.#readsOut > 0;
     this.#reading++;
-    const origin = this.origin;
-    const result = await api.post<{ thread: string; turn: string; steered: boolean }>(this.url('/api/studio/messages'), {
-      thread_id: this.threadId,
+    const result = await api.post<{ thread: string; turn: string; steered: boolean }>(url, {
+      thread_id: thread,
       ...message,
+      skills,
       ...(origin ? { context: origin.text } : {}),
     });
     if (this.origin === origin) this.origin = null;

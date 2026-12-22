@@ -2,6 +2,13 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.1.5
+
+- **Codex's questions come one at a time.** When Studio asks about your goal, background and so on, you see one question: click an answer to go to the next, go back with the arrows, or skip one. Once sent, a longer set of answers folds to one line, so the work that follows stays in view.
+- **Studio shows that Codex is working after it has asked you something.** The Working… line went missing as soon as Codex asked its questions, and stayed away after you answered.
+- **Studio's Stop button is red**, so it stands apart from Send, whose place it takes while Codex works.
+- **More room for the chat that makes a new course.** The large New course heading and the Import a course button above it are gone once the chat has begun, so the chat starts right under the top of the window. Importing is still offered before a new chat begins and on All courses.
+
 ## 1.1.4
 
 - **No more empty strip across the top of the library.** Scrolling your courses cut them off below a blank bar; they now scroll all the way to the top of the window, with Help and Settings still in the corner.

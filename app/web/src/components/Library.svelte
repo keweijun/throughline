@@ -341,14 +341,8 @@
   <input class="picker" type="file" accept=".throughline" bind:this={picker} onchange={picked} tabindex="-1" aria-hidden="true" />
   <header>
     {#if making}
-      <div>
-        <h1 id="library-title" class:visually-hidden={starting}>{t('New course')}</h1>
-      </div>
-      {#if library?.root && !starting}
-        <div class="header-actions">
-          <button class="btn" onclick={() => picker?.click()}>{t('Import a course')}</button>
-        </div>
-      {/if}
+      <!-- Read out but not shown: the page asks its question, then the chat names itself, so the height is the chat's. -->
+      <h1 id="library-title" class="visually-hidden">{t('New course')}</h1>
     {:else}
       <h1 id="library-title">{t('All courses')}</h1>
       <div class="header-actions">
@@ -628,6 +622,15 @@
     max-width: 76rem;
     height: calc(100dvh - var(--topbar));
     padding-bottom: 1.25rem;
+  }
+
+  /* Once the chat has begun its frame starts right under the top bar. */
+  .library.making:not(.starting) {
+    padding-top: 0.5rem;
+  }
+
+  .making:not(.starting) > header {
+    margin: 0;
   }
 
   .making .studio-part {

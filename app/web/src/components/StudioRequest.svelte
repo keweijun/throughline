@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { questionText } from '../lib/markdown';
   import { t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
+  import { QuestionProgress, type PagedQuestion } from '../lib/questionProgress.svelte';
   import { studio, type StudioRequest } from '../lib/studio.svelte';
+  import QuestionPager from './QuestionPager.svelte';
 
   /**
    * Something Codex is waiting on: an approval (a command, file changes, more access) or questions. As in Codex, Enter
@@ -14,8 +15,12 @@
   let pending = $state<Decision | 'reply' | null>(null);
   const busy = $derived(pending !== null);
   let approve = $state<HTMLButtonElement>();
-  const chosen: Record<string, string> = $state({});
-  const other: Record<string, string> = $state({});
+  const progress = new QuestionProgress();
+  const questions = $derived(
+    request.method === 'item/tool/requestUserInput'
+      ? request.params.questions.map((q): PagedQuestion => ({ id: q.id, header: q.header, title: q.question, options: q.options ?? [], other: q.isOther, secret: q.isSecret }))
+      : [],
+  );
 
   $effect(() => {
     if (focus && approve) approve.focus();
@@ -42,12 +47,11 @@
     pending = null;
   }
 
-  async function reply(event: SubmitEvent) {
-    event.preventDefault();
-    if (busy || request.method !== 'item/tool/requestUserInput') return;
+  async function reply() {
+    if (busy) return;
     const answers: Record<string, string[]> = {};
-    for (const question of request.params.questions) {
-      const answer = chosen[question.id] === '__other' ? other[question.id]?.trim() : chosen[question.id];
+    for (const question of questions) {
+      const answer = progress.answer(question);
       answers[question.id] = answer ? [answer] : [];
     }
     pending = 'reply';
@@ -72,39 +76,7 @@
 <section class="request studio-prompt" aria-label={title} onkeydown={keys} role="group">
   <h3>{title}</h3>
   {#if request.method === 'item/tool/requestUserInput'}
-    <form onsubmit={reply}>
-      {#each request.params.questions as question (question.id)}
-        <fieldset>
-          <legend use:questionText={question.header || question.question}></legend>
-          {#if question.header}<p use:questionText={question.question}></p>{/if}
-          {#each question.options ?? [] as option (option.label)}
-            <label class="option">
-              <input type="radio" name={`q-${request.id}-${question.id}`} value={option.label} bind:group={chosen[question.id]} />
-              <span><span use:questionText={option.label}></span>{#if option.description}<small use:questionText={option.description}></small>{/if}</span>
-            </label>
-          {/each}
-          {#if question.isOther || !question.options?.length}
-            {#if question.options?.length}
-              <label class="option">
-                <input type="radio" name={`q-${request.id}-${question.id}`} value="__other" bind:group={chosen[question.id]} />
-                <span>{t("Other")}</span>
-              </label>
-            {/if}
-            {#if !question.options?.length || chosen[question.id] === '__other'}
-              <input
-                class="answer"
-                type={question.isSecret ? 'password' : 'text'}
-                aria-label={question.question}
-                placeholder={t("Your answer")}
-                bind:value={other[question.id]}
-                oninput={() => (chosen[question.id] = '__other')}
-              />
-            {/if}
-          {/if}
-        </fieldset>
-      {/each}
-      <div class="actions"><button class="btn btn-small btn-primary" aria-busy={busy} disabled={busy}>{t("Answer")}</button></div>
-    </form>
+    <QuestionPager {questions} {progress} {busy} allowEmpty onsubmit={() => void reply()} />
   {:else}
     {#if request.params.reason}<p>{request.params.reason}</p>{/if}
     {#if request.method === 'item/commandExecution/requestApproval' && request.params.command}
@@ -138,39 +110,6 @@
     font-size: var(--step--2);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-  }
-
-  form,
-  fieldset {
-    display: grid;
-    gap: 0.4rem;
-  }
-
-  fieldset {
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-
-  legend {
-    padding: 0;
-    font-weight: 600;
-  }
-
-  .option {
-    display: flex;
-    align-items: baseline;
-    gap: 0.45rem;
-    cursor: pointer;
-  }
-
-  .option small {
-    display: block;
-    color: var(--pencil);
-  }
-
-  .answer {
-    font-size: var(--step--1);
   }
 
   .actions {

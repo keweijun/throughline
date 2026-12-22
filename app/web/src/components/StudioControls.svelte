@@ -196,7 +196,7 @@
     display: block;
     height: var(--control-small);
     padding: 0 0.6rem;
-    border: var(--frame-border);
+    border: 0;
     border-radius: var(--radius);
     background: none;
     color: var(--pencil);
@@ -208,15 +208,20 @@
     cursor: pointer;
   }
 
+  /* Quiet like the icons beside them: these are set once and rarely changed, so they take no frame at rest. */
   .picker:hover,
   .picker[aria-expanded='true'] {
-    border-color: var(--pencil);
-    color: var(--ink-soft);
+    background: var(--accent-wash);
+    color: var(--accent);
   }
 
   .picker.full {
-    border-color: var(--caution);
     color: var(--caution);
+  }
+
+  .picker.full:hover,
+  .picker.full[aria-expanded='true'] {
+    background: var(--caution-wash);
   }
 
   .picker.shared {

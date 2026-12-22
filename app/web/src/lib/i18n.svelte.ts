@@ -253,6 +253,7 @@ const messages = {
   "Codex itself, working on this course: ask for any change you can describe.": "这里就是 Codex，正在处理这门课程：任何你能说清楚的修改，都可以提。",
   "Codex made the course {course}.": "Codex 建好了课程 {course}。",
   "Codex stopped answering, so Throughline restarted it. Send a message to carry on.": "Codex 没有响应，Throughline 已重启它。发送消息即可继续。",
+  "This chat is open in another Codex, such as the Codex app. Quit it there to carry on here, or start a new chat.": "此对话正在另一个 Codex（例如 Codex 应用）中打开。请先退出那边的 Codex 再在这里继续，或新建对话。",
   "Codex stopped. Send a message to start it again.": "Codex 已停止。发送消息即可重新启动。",
   "Codex wants to change files": "Codex 想修改文件",
   "Codex wants to run a command": "Codex 想运行一条命令",

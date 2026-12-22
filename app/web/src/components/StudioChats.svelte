@@ -3,7 +3,7 @@
   import { ArchiveIcon, GoIcon, RenameIcon } from '../lib/menu-icons';
   import { t } from '../lib/i18n.svelte';
   import { ago } from '../lib/format';
-  import { studio } from '../lib/studio.svelte';
+  import { studio, studioProblem } from '../lib/studio.svelte';
   import { course as app } from '../lib/course.svelte';
   import { contextMenu, type MenuSpec } from '../lib/menu.svelte';
 
@@ -28,7 +28,7 @@
     try {
       await action();
     } catch (error) {
-      app.error = error instanceof Error ? error.message : String(error);
+      app.error = studioProblem(error);
     }
   }
 

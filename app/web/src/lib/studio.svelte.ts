@@ -161,6 +161,13 @@ type Activity = { running: string[]; waiting: StudioRequest[]; chats?: number };
 /** Where Studio works: the open course, or the library page before a course is open (#109). */
 export type StudioScope = 'course' | 'library';
 
+/** What to tell the learner about a request to Studio that failed. */
+export function studioProblem(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'studio_chat_held')
+    return t('This chat is open in another Codex, such as the Codex app. Quit it there to carry on here, or start a new chat.');
+  return error instanceof Error ? error.message : String(error);
+}
+
 class StudioStore {
   /** Told when a turn ends or Codex asks the learner something, in any of the scope's chats, for a notification. */
   onNotice: ((kind: 'finished' | 'waiting', thread: string) => void) | null = null;
@@ -249,6 +256,12 @@ class StudioStore {
     this.skills = [];
     this.coursesBefore = null;
     this.known = null;
+    this.#clearError();
+  }
+
+  /** An error about one chat goes when another is shown; why Studio cannot run at all stays. */
+  #clearError() {
+    if (this.available !== false) this.error = '';
   }
 
   get running() {
@@ -476,6 +489,7 @@ class StudioStore {
     this.#chosen = true;
     if (id !== this.threadId) this.coursesBefore = null;
     this.threadId = id;
+    this.#clearError();
     await this.read(id);
   }
 
@@ -496,7 +510,7 @@ class StudioStore {
     } catch (e) {
       // A read Codex's restart cut off: the restart already says so.
       if (e instanceof ApiError && e.code === 'studio_restarted') return;
-      if (reading === this.#reading) this.error = e instanceof Error ? e.message : String(e);
+      if (reading === this.#reading) this.error = studioProblem(e);
     } finally {
       this.#readsOut--;
     }
@@ -511,6 +525,7 @@ class StudioStore {
     this.activeTurn = null;
     this.pending = [];
     this.context = null;
+    this.#clearError();
   }
 
   /** Sends a message: a new turn, or while Codex works, more for the running turn (Codex calls it steering). */

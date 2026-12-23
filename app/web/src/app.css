@@ -852,7 +852,7 @@ summary:focus-visible {
   translate: none;
 }
 
-body:has(#panel-rail .utilities) .topbar .actions {
+body:has(#panel-rail .utilities) .topbar > .actions {
   margin-inline-end: calc(2 * var(--tool-size) + 1rem);
 }
 

@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.2.4
+
+- **The bottom of the course switcher fills the menu.** The line above **All courses** and **New course** stopped short of the right edge, and the two buttons were squeezed to the left or onto two lines.
+
 ## 1.2.3
 
 - **Studio opens much faster when you have used Codex a lot.** Listing a course's chats made Codex read through every session saved on your computer first, which could take several seconds each time. Chats now show almost at once.

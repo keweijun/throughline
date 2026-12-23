@@ -15,6 +15,15 @@ test('the switcher can start a new library chat and return to the open course', 
   expect(errors).toEqual([]);
 });
 
+test("the switcher's footer spans the menu, like its list", async ({ page, course }) => {
+  await course('studio_browser_fixture');
+  await page.locator('#switch-course').click();
+  const picker = page.locator('#course-picker');
+  await expect(picker.getByRole('button', { name: 'New course', exact: true })).toBeVisible();
+  const width = (selector: string) => picker.locator(selector).evaluate((el) => (el as HTMLElement).offsetWidth);
+  expect(await width('.actions')).toBe(await width('.course-list'));
+});
+
 test('course search preserves the open panel and its controls stay clear of tooltips', async ({ page, course }) => {
   await course('navigation_browser_fixture');
   const questions = page.locator('#toggle-questions');

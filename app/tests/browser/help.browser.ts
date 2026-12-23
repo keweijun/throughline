@@ -43,6 +43,7 @@ test('Help fits on a desktop in English and Chinese', async ({ page, course }) =
     await page.locator('#open-help').click();
     const help = page.getByRole('dialog', { name: language === 'en' ? 'Help' : '帮助' });
     await expect(help).toBeVisible();
+    await expect(help).not.toContainText(/only you|只有你|仅你可见/i);
     await page.evaluate(() => document.fonts.ready);
     for (const [width, height] of [[1440, 900], [1024, 768]]) {
       await page.setViewportSize({ width, height });
@@ -79,4 +80,17 @@ test('Not checked yet opens a pop-up over the source, which stays where it is', 
   await about.getByRole('button', { name: 'Check this location in Studio' }).click();
   await expect(page.locator('#studio-input')).toContainText('Review ');
   await expect(page.locator('#course-studio .origin')).toBeVisible();
+});
+
+test('Notes and bookmark tips explain how to use them in both languages', async ({ page, course }) => {
+  await course('navigation_browser_fixture');
+  for (const language of ['en', 'zh-CN'] as const) {
+    if (language === 'zh-CN') await chooseLanguage(page, language);
+    await expect(page.locator('#main [title="Find bookmarks in Notes."], #main [title="在“笔记”中查看书签。"]')).toBeVisible();
+    await page.locator('#toggle-notes').click();
+    await expect(page.locator('#panel-notes .panel-intro')).toHaveText(language === 'en'
+      ? 'Select text in a lesson or source to highlight it or add a note.'
+      : '在讲解或来源中选中文字，即可高亮或添加笔记。');
+    await page.locator('#toggle-notes').click();
+  }
 });

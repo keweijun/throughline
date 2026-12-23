@@ -148,7 +148,7 @@
             aria-label={bookmarked ? t("Bookmarked") : t("Bookmark section")}
             aria-pressed={bookmarked}
             onclick={() => learning.toggleBookmark(concept.id)}
-            title={t("Bookmarks are yours. The teacher does not see them.")}
+            title={t("Find bookmarks in Notes.")}
           >
             <Icon icon={bookmarked ? BookmarkCheck : Bookmark} size={16} />
             <span>{bookmarked ? t("Bookmarked") : t("Bookmark section")}</span>

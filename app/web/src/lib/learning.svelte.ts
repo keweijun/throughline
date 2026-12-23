@@ -834,7 +834,8 @@ class Learning {
   // ---- key points ----
 
   sectionKeyPoints(sectionId: string | null | undefined): SectionKeyPoints | undefined {
-    if (!sectionId) return undefined;
+    // A package can include the sender's key points before the learner has taken the lesson (ADR 0024).
+    if (!sectionId || !course.studied(sectionId)) return undefined;
     const points = this.keyPoints.get(sectionId);
     return points ? { concept_id: sectionId, points } : undefined;
   }

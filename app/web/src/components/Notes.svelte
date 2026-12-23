@@ -154,7 +154,7 @@
     <div class="panel-bar"><h2 id="notes-title">{t("Notes")}</h2></div>
     <!-- How to make notes is said until there is one; the filter shows once it would change the list. -->
     {#if !total}
-      <p class="panel-intro">{t("Select text in a lesson or source to highlight it or add a note. Only you see these; the teacher does not.")}</p>
+      <p class="panel-intro">{t("Select text in a lesson or source to highlight it or add a note.")}</p>
     {/if}
     {#if narrows(counts)}
       <PanelScope bind:scope {counts} label={t("Show notes from")} onchoose={() => (scopeChosen = true)} />

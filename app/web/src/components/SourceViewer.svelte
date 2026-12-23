@@ -139,7 +139,7 @@
       aria-pressed={marked}
       aria-label={marked ? t("Bookmarked") : page ? t("Bookmark page") : t("Bookmark line")}
       onclick={() => reader.bookmarks?.toggle(concept, pageRef)}
-      title="{marked ? t('Bookmarked') : page ? t('Bookmark page') : t('Bookmark line')}. {t('Bookmarks are yours. The teacher does not see them.')}"
+      title="{marked ? t('Bookmarked') : page ? t('Bookmark page') : t('Bookmark line')}. {t('Find bookmarks in Notes.')}"
     >
       <Icon icon={marked ? BookmarkCheck : Bookmark} size={16} />
     </button>

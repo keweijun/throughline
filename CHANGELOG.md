@@ -2,6 +2,11 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.2.5
+
+- A shared course now waits until you finish a section before showing its key points, even when the package already contains them.
+- Notes explain how to mark a passage. Bookmark tips tell you where to find saved pages and sections.
+
 ## 1.2.4
 
 - **The bottom of the course switcher fills the menu.** The line above **All courses** and **New course** stopped short of the right edge, and the two buttons were squeezed to the left or onto two lines.

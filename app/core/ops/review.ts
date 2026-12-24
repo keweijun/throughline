@@ -165,7 +165,8 @@ function context({ records: r, plan }: OpContext, request: Doc): Doc {
     .sort((a, b) => ((get(a, 'created_at', 0) as number) ?? 0) - ((get(b, 'created_at', 0) as number) ?? 0));
   const lessons = new Map<string, Doc>();
   for (const lesson of r.list<Doc>('lessons').sort((a, b) => ((get(a, 'created_at', 0) as number) ?? 0) - ((get(b, 'created_at', 0) as number) ?? 0))) {
-    lessons.set(lesson.concept_id as string, lesson);
+    // A lesson none of whose steps was shown yet is not one the learner took.
+    if ((lesson.steps as Doc[]).some((s) => truthy(get(s, 'turn_id')))) lessons.set(lesson.concept_id as string, lesson);
   }
   const result: Doc[] = [];
   for (const cid of sections) {

@@ -18,6 +18,7 @@ import { STEP_REPLY, taggedObject } from './reply';
 import { resolveDeferred } from '../ops/teaching';
 import { streamResume } from '../ops/streaming';
 import { Learning } from './learning';
+import { capture } from '../ops/preparation';
 
 
 type Worker = { controller: AbortController; done: Promise<void>; channel: string };
@@ -28,6 +29,9 @@ type Begun = { result: Doc; launch: Doc | null; completed?: string | null };
 /** The hidden turn of the lesson's next step when a course package brought it written (ADR 0020). */
 const nextWritten = (lesson: Doc) => ((lesson.steps as Doc[]).find((s) => !s.turn_id)?.written as string | undefined) ?? null;
 
+/** A lesson none of whose steps the learner has seen: its first step is written ahead, or came in a course package. */
+const unstarted = (lesson: Doc) => !lesson.replaced_by && !(lesson.steps as Doc[]).some((s) => s.turn_id);
+
 /** A channel served outside the lesson flow (a chapter build, and lane A's background work): its own prompt and its
  * own hook when a turn completes. Registered with `teacher.channel(name, handler)`. */
 export type ChannelHandler = {
@@ -37,6 +41,9 @@ export type ChannelHandler = {
 
 export class Teacher {
   persistInterval = 250;
+  /** How long a course's first section must stay unchanged before its first step is written ahead again: while Codex
+   * builds a course with the page open, each change would otherwise cost a step. */
+  settleMs = 30_000;
   private channels = new Map<string, ChannelHandler>();
   /** Called after any turn ends (completed, failed or paused): background loops start their next piece of work. A
    * single slot kept for lane B's build loop; other listeners use `whenIdle`. */
@@ -138,21 +145,30 @@ export class Teacher {
       const taught = r.briefTurns().some((t) => t.channel === 'mainline' && t.concept_id === conceptId && !t.chapter_id);
       if (taught && body.kind !== 'new') return this.startTurn({ id, concept_id: conceptId, channel: 'mainline', prompt: prompt || W.DEFAULT_LESSON_REQUEST });
       this.ensureSingleMainline(id, 'Pause the current lesson before starting another');
-      // A course package brought this section's first step written (ADR 0020): a plain Start shows it, with no teacher
-      // turn. A request of the learner's own gets a new lesson instead.
-      const shared = taught || prompt ? undefined : r.lessons(conceptId).find((l) => !l.replaced_by && !(l.steps as Doc[])[0]?.turn_id && nextWritten(l));
-      if (shared) return this.reveal(r, plan, shared, nextWritten(shared)!, id);
-      const ctx = ops.context(r, plan, conceptId);
-      const outline = this.overviewSteps(r, plan, ctx)
-        .filter((s): s is string => typeof s === 'string' && !!s.trim())
-        .map((s) => s.trim().slice(0, 200))
-        .slice(0, ops.MAX_STEPS);
+      // The section's first step may be written already, by a course package (ADR 0020) or ahead of Start (ADR 0009): a
+      // plain Start shows it, with no teacher turn. A request of the learner's own gets a new lesson instead.
+      if (!taught && !prompt)
+        for (const lesson of r.lessons(conceptId).filter(unstarted)) {
+          const ready = this.ready(r, plan, lesson);
+          if (ready) return this.reveal(r, plan, lesson, ready, id);
+        }
+      this.dropPrepared(); // before the new lesson begins, so it does not replace one the learner never saw
       const request = prompt || W.STEP_LESSON_REQUEST;
-      ops.lessonBegin(r, plan, { id, concept_id: conceptId, request, steps: [((ctx.concept as Doc).title as string).slice(0, 200)], outline });
+      this.beginLesson(r, plan, id, conceptId, request);
       ops.lessonStep(r, plan, { id, turn_id: id });
       return this.startTurn({ id, concept_id: conceptId, channel: 'mainline', prompt: request });
     });
     return this.begun(created);
+  }
+
+  /** lesson.begin for a stepped lesson: its plan starts as the section's title, until step 1's reply plans it. */
+  private beginLesson(r: Course['records'], plan: ops.Plan, id: string, conceptId: string, request: string): void {
+    const ctx = ops.context(r, plan, conceptId);
+    const outline = this.overviewSteps(r, plan, ctx)
+      .filter((s): s is string => typeof s === 'string' && !!s.trim())
+      .map((s) => s.trim().slice(0, 200))
+      .slice(0, ops.MAX_STEPS);
+    ops.lessonBegin(r, plan, { id, concept_id: conceptId, request, steps: [((ctx.concept as Doc).title as string).slice(0, 200)], outline });
   }
 
   /** Shows a hidden turn, a step written ahead or one a course package brought, as the lesson's next step. */
@@ -199,7 +215,7 @@ export class Teacher {
       const done = (lesson.steps as Doc[]).find((s) => s.request_id === id);
       if (done) return { result: { turn: r.turn(done.turn_id as string), created: false }, launch: null };
       this.ensureSingleMainline(id, 'Pause the current lesson before starting another');
-      const ready = nextWritten(lesson) ?? (this.prepared(r, lesson)?.id as string | undefined);
+      const ready = this.ready(r, plan, lesson);
       if (ready) return this.reveal(r, plan, lesson, ready, id);
       this.dropPrepared();
       ops.lessonStep(r, plan, { id: lessonId, turn_id: id });
@@ -229,7 +245,8 @@ export class Teacher {
         if (!plan.route.includes(conceptId)) throw new OperationError('unknown_concept', 'That section is not on the route');
         if (conceptId === position.concept_id) return { position, replayed: true };
       }
-      this.dropPrepared();
+      // Before any position the learner is at the route's first section, so entering it leaves nothing behind.
+      if (position.concept_id || conceptId !== plan.route[0]) this.dropPrepared();
       for (const turn of r.briefTurns()) if (turn.channel === 'mainline' && turn.status === 'running') this.stopWorker(turn.id, ops.streamPause(r, turn.id));
       const ctx = ops.context(r, plan, conceptId);
       const chinese = ops.language(r) === 'zh-CN';
@@ -242,7 +259,7 @@ export class Teacher {
       });
     });
     if (!result.replayed) {
-      const unfinished = this.course.records.lessons(conceptId).find((l) => !l.replaced_by && (l.steps as Doc[]).some((s) => !s.turn_id));
+      const unfinished = this.course.records.lessons(conceptId).find((l) => !l.replaced_by && !unstarted(l) && (l.steps as Doc[]).some((s) => !s.turn_id));
       if (unfinished) this.prepare(unfinished.id as string);
     }
     return result;
@@ -255,8 +272,14 @@ export class Teacher {
     return { turn, created: false };
   }
 
-  /** The lesson's prepared step when its prompt still applies (Navigation._prepared). */
-  private prepared(r: Course['records'], lesson: Doc): Doc | null {
+  /** The hidden turn Start or Continue shows as the lesson's next step, or null when the teacher has to write it. */
+  private ready(r: Course['records'], plan: ops.Plan, lesson: Doc): string | null {
+    return nextWritten(lesson) ?? (this.prepared(r, plan, lesson)?.id as string | undefined) ?? null;
+  }
+
+  /** The lesson's prepared step when its prompt still applies (Navigation._prepared). A lesson's first step was written
+   * from the section's material alone, so it applies while that is unchanged. */
+  private prepared(r: Course['records'], plan: ops.Plan, lesson: Doc): Doc | null {
     if (!lesson.prepared) return null;
     const turn = r.turnWithSnapshots(lesson.prepared as string);
     if (!turn) return null;
@@ -265,10 +288,10 @@ export class Teacher {
     if (
       turn.channel === ops.PREPARED_STEP &&
       ['running', 'completed'].includes(turn.status as string) &&
-      taught.length &&
       ahead.number === taught.length + 1 &&
-      pyDumps(ahead.missed_check ?? null) === pyDumps(missedCheck(taught[taught.length - 1])) &&
-      (turn.language ?? 'en') === ops.language(r)
+      pyDumps(ahead.missed_check ?? null) === pyDumps(taught.length ? missedCheck(taught[taught.length - 1]) : null) &&
+      (turn.language ?? 'en') === ops.language(r) &&
+      (taught.length || ahead.material === capture(r, plan, lesson.concept_id as string).fingerprint)
     )
       return turn;
     return null;
@@ -311,6 +334,75 @@ export class Teacher {
     return started ? (started.id as string) : null;
   }
 
+  /** The section whose first step is written before Start: the route's first, while no lesson was taught in the course
+   * and the learner has not moved to another section. */
+  private firstSection(r: Course['records'], plan: ops.Plan): string | null {
+    const first = plan.route[0];
+    const position = (r.setting<Doc>('position') ?? {}).concept_id;
+    if (!first || (position && position !== first) || r.briefTurns().some((t) => t.channel === 'mainline')) return null;
+    return first;
+  }
+
+  /** What the first section's material was when last looked at, and since when it has stood still (0: since before the
+   * course was opened). */
+  private material: { fingerprint: string | null; language: string; since: number } | null = null;
+
+  /** Writes the first step of the course's first lesson ahead, hidden until Start reveals it (ADR 0009). The background
+   * loop calls it (learning.ts), so it runs only once someone who may learn has the course open. The lesson it belongs
+   * to is an ordinary record none of whose steps has a turn; dropping the step deletes it. */
+  prepareFirst(): string | null {
+    if (this.closing) return null;
+    const look = this.course.read((r, plan) => {
+      if (r.briefTurns().some((t) => t.channel === 'mainline')) return null; // the usual case, on every pass of the loop
+      const conceptId = this.firstSection(r, plan);
+      const hidden = r.lessons().find((l) => l.prepared && unstarted(l));
+      return {
+        conceptId,
+        material: conceptId ? capture(r, plan, conceptId).fingerprint as string : null,
+        language: ops.language(r),
+        stale: !!hidden && (hidden.concept_id !== conceptId || !this.prepared(r, plan, hidden)),
+      };
+    });
+    if (!look) return null;
+    const last = this.material;
+    if (!last || last.fingerprint !== look.material)
+      this.material = { fingerprint: look.material, language: look.language, since: !last || last.language !== look.language ? 0 : Date.now() };
+    if (look.stale) this.discardPrepared();
+    const { conceptId, material } = look;
+    if (!conceptId || Date.now() - this.material!.since < this.settleMs) return null;
+    const started = this.course.write((r, plan) => {
+      const turns = r.briefTurns();
+      if (r.lessons(conceptId).some((l) => !l.replaced_by)) return null; // written ahead already, or by a course package
+      if (turns.some((t) => (t.status === 'running' && t.channel !== 'build') || (t.channel === ops.PREPARED_STEP && this.workerAlive(t.id)))) return null;
+      // A failed attempt is not repeated for the same material; Start teaches the step as usual.
+      const failed = turns.filter((t) => t.channel === ops.PREPARED_STEP && t.concept_id === conceptId && t.status === 'failed');
+      if (failed.some((t) => ((r.turnWithSnapshots(t.id)!.prompt_snapshot as Doc | undefined)?.lesson_step as Doc | undefined)?.material === material)) return null;
+      const lessonId = crypto.randomUUID();
+      this.beginLesson(r, plan, lessonId, conceptId, W.STEP_LESSON_REQUEST);
+      const id = 'step:' + crypto.randomUUID();
+      const launched = this.startTurn({
+        id,
+        concept_id: conceptId,
+        channel: ops.PREPARED_STEP,
+        record_user: false,
+        prompt: W.STEP_LESSON_REQUEST,
+        lesson_step: { lesson_id: lessonId, number: 1, missed_check: null, material },
+      });
+      ops.lessonPrepare(r, lessonId, id);
+      return launched.launch;
+    });
+    if (started) this.launch(started);
+    return started ? (started.id as string) : null;
+  }
+
+  /** A learner's request goes before a first step still being written ahead: it is dropped, and written again once
+   * nothing else runs. Inside the caller's write. */
+  yieldFirst(): void {
+    const r = this.course.records;
+    const running = new Set(r.briefTurns().filter((t) => t.channel === ops.PREPARED_STEP && t.status === 'running').map((t) => t.id));
+    if (running.size && r.lessons().some((l) => unstarted(l) && running.has(l.prepared as string))) this.dropPrepared();
+  }
+
   /** Drops every prepared step, stopping any still being written. */
   discardPrepared(): void {
     this.course.write(() => this.dropPrepared());
@@ -320,7 +412,11 @@ export class Teacher {
    * told to stop (they stop after the write commits). */
   private dropPrepared(): void {
     const r = this.course.records;
-    for (const lesson of r.lessons()) if (lesson.prepared) ops.lessonPrepare(r, lesson.id as string, null);
+    for (const lesson of r.lessons()) {
+      if (!lesson.prepared) continue;
+      if (unstarted(lesson)) r.deleteLesson(lesson.id as string); // nothing of it was shown
+      else ops.lessonPrepare(r, lesson.id as string, null);
+    }
     for (const t of r.briefTurns()) if (t.channel === ops.PREPARED_STEP && t.status === 'running') this.stopWorker(t.id, ops.streamPause(r, t.id));
   }
 

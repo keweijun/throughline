@@ -223,7 +223,8 @@ const MAX_SOURCE_IMAGES = 12; // figures and pages sent with one turn, a sanity 
  * prepares the section itself, so it looks at the section's figures and problem pages (ADR 0019). */
 export function sendsImages(r: Records, turn: Doc): boolean {
   if (turn.channel === 'preparation') return true;
-  if (turn.channel !== 'mainline' || isRecap(turn) || chapterOwned(turn)) return false;
+  // A section's first step written ahead of Start sees them as well; a later step follows a taught one.
+  if (!['mainline', ops.PREPARED_STEP].includes(turn.channel as string) || isRecap(turn) || chapterOwned(turn)) return false;
   const taught = r.briefTurns().some((t) => t.id !== turn.id && t.channel === 'mainline' && t.concept_id === turn.concept_id && !chapterOwned(t));
   return !taught && material(r, turn) === null;
 }

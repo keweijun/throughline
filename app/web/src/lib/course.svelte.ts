@@ -891,8 +891,9 @@ class Course {
     return this.steppedLessons(sectionId).find((l) => !l.replaced_by && l.steps.length > 0 && !l.steps[0].turn_id);
   }
 
+  /** The section's lesson as the learner knows it, so not one whose first step is still hidden. */
   currentLesson(sectionId: string | null) {
-    return this.steppedLessons(sectionId).filter((l) => !l.replaced_by).at(-1) ?? null;
+    return this.steppedLessons(sectionId).filter((l) => !l.replaced_by && !!l.steps[0]?.turn_id).at(-1) ?? null;
   }
 
   /** A step of a replaced lesson, or a single reply from before the current lesson began (ADR 0023). */
@@ -1106,7 +1107,7 @@ class Course {
 
   /** Starts a lesson at the position: the first lesson of a section is stepped, a New lesson replaces the one there,
    * another pass is one more reply. The running step shows at once. A lesson whose first step is already written takes a
-   * plain Start (ADR 0020), so its placeholder stands on that step, as Continue's does. */
+   * plain Start (ADR 0009, ADR 0020), so its placeholder stands on that step, as Continue's does. */
   async startLesson(prompt: string, kind?: LessonKind) {
     performance.mark('click:start-lesson');
     const sectionId = this.currentId;

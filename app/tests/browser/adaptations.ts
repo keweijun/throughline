@@ -463,6 +463,12 @@ export const REWRITES: SpecRewrite[] = [
   await page.keyboard.press('Shift');`,
     replace: "  await page.keyboard.press('Control+k');",
   },
+  {
+    spec: 'questions.spec.ts',
+    reason: 'Start shows a first step written ahead, complete at once (ADR 0009), so the lesson can end before its text has loaded; wait for the text.',
+    find: "  await page.evaluate(() => {\n    const body = document.querySelector('.lesson-body')!;\n    const start =",
+    replace: "  await expect(page.locator('.lesson-body [data-tex]').first()).toBeAttached();\n  await page.evaluate(() => {\n    const body = document.querySelector('.lesson-body')!;\n    const start =",
+  },
 ];
 
 /** Applies every rewrite and skip registered for `spec` to its source text, throwing if any target no longer matches. */

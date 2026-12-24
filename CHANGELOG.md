@@ -2,6 +2,12 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.3.3
+
+- **Starting a new course's lesson right after opening it shows its text at once.** If you pressed Start lesson while the page was still loading, the part already written could stay hidden until more arrived.
+- **Opening Throughline twice at once on a new computer works.** The two launches could each make their own key, and Throughline then stopped itself and started again.
+- **Your own focus in a shared course is taught as a first lesson.** When you asked for a focus instead of opening the lesson that came with the course, the teacher was told you had already studied that section.
+
 ## 1.3.2
 
 - **Pictures and pop-up cards no longer flicker while a lesson is being written.** A source figure stays still, the card for a citation or a concept stays open, and text you have selected stays selected as more text arrives. The same goes for answers to your questions.

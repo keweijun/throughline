@@ -81,6 +81,7 @@ export class Learning {
   private beforeStart(request: Doc): void {
     if (BACKGROUND.includes((request.channel as string) ?? 'mainline')) return;
     const r = this.course.records;
+    if (request.channel !== PREPARED_STEP) this.teacher.yieldFirst();
     for (const turn of r.briefTurns()) {
       // KeyPoints: the learner's own requests go first; a paused job resumes when the host is idle again.
       // Preparation: a running preparation pauses.
@@ -652,7 +653,8 @@ export class Learning {
     return this.schedule(true);
   }
 
-  /** Starts the background loop: preparation, then missing key points, while the learner's own work is idle. */
+  /** Starts the background loop: the course's first step, preparation, then missing key points, while the learner's own
+   * work is idle. */
   start(delay = 500): void {
     this.stopped = false;
     this.timer = setTimeout(() => this.tick(), delay);
@@ -669,6 +671,8 @@ export class Learning {
     this.timer = null;
     if (this.stopped) return;
     try {
+      // A course nobody has started: its first lesson's first step comes before any other background work (ADR 0009).
+      this.teacher.prepareFirst();
       const result = this.schedule();
       // With nothing to prepare and nothing running, write missing key points (ADR 0024).
       if (['no_next_section', 'ready', 'failed', 'existing'].includes(result.reason as string) && this.keyPointsAhead) this.idleKeyPoints();

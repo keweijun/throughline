@@ -236,6 +236,11 @@ export class Records {
     return this.put('lessons', lesson.id as string, lesson);
   }
 
+  /** Deletes a lesson with its steps and checks (their rows cascade). */
+  deleteLesson(id: string): void {
+    this.db.run('DELETE FROM lessons WHERE id = ?', id);
+  }
+
   // ---- interactions ----
 
   interaction(id: string): Doc | null {

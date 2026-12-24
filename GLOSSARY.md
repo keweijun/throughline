@@ -37,7 +37,7 @@ _Avoid_: Unit overview step list, a whole lesson, a slide.
 **New lesson**: Another stepped lesson for a section that already has one, planned again from the section as it now stands and focused by the learner's request; it replaces the section's lesson, which stays with the section, read-only and marked as replaced (ADR 0023).
 _Avoid_: Another pass (one reply added to the lesson that is there), regenerating a step, a new section.
 
-**Prepared step**: The next lesson step, written while the learner reads the current one and hidden until Continue reveals it; it is not taught, shown or cited before then, and is written again when a check answer calls for a repair (ADR 0009).
+**Prepared step**: The next lesson step, written while the learner reads the current one and hidden until Continue reveals it, or the first step of a course's first section, written when a course nobody has started is opened and hidden until Start lesson reveals it. It is not taught, shown or cited before then. It is written again when a check answer calls for a repair or, for a first step, when the language or the section's material changes (ADR 0009).
 _Avoid_: Preparation (of the next section), prefetch, draft step.
 
 **Check question**: A multiple-choice question that may end a lesson step, with explanations for every option, used to catch a gap before the next step; it is never assessed and is not learning evidence.

@@ -183,7 +183,10 @@ function navigation(r: Records, turn: Doc, ctx: Doc): string {
   }
   const earlier = r.briefTurns().filter((t) => t.id !== turn.id && t.channel === 'mainline' && t.concept_id === turn.concept_id && t.status === 'completed' && !chapterOwned(t));
   const before = earlier.filter((t) => lesson && t.started_at < (lesson.created_at as number));
-  const replaced = lesson ? r.lessons(turn.concept_id as string).filter((l) => l.replaced_by && (l.created_at as number) < (lesson!.created_at as number)) : [];
+  // A replaced lesson none of whose steps was shown (one a course package brought) taught the learner nothing.
+  const replaced = lesson
+    ? r.lessons(turn.concept_id as string).filter((l) => l.replaced_by && (l.created_at as number) < (lesson!.created_at as number) && (l.steps as Doc[]).some((s) => s.turn_id))
+    : [];
   let text: string;
   if (earlier.length && !lesson) text = W.LESSON_CONTINUES;
   else if (number && number > 1) text = '';

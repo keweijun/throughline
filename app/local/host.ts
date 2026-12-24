@@ -8,7 +8,7 @@
 // The host started by `throughline open` records itself in `<library>/.throughline/host.json` ({pid, port, launch_id})
 // for `open` and `stop`, and logs to host.log (rotated at 2 MiB × 3) beside it.
 
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, linkSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Hono, MiddlewareHandler } from 'hono';
@@ -36,22 +36,41 @@ export function keepPrivate(path: string): void {
   }
 }
 
-/** The host key: 64 hex characters, kept across launches, readable only by this user. */
-export function hostKey(root?: string): string {
-  const path = join(stateDir(root), 'host.key');
+/** The key a file holds, or null when it is missing or not a key. */
+function storedKey(path: string): string | null {
   try {
     const key = readFileSync(path, 'ascii').trim();
-    if (/^[0-9a-f]{64}$/.test(key)) return key;
+    return /^[0-9a-f]{64}$/.test(key) ? key : null;
   } catch {
-    // made below
+    return null;
   }
+}
+
+/** The host key: 64 hex characters, kept across launches, readable only by this user. Two first launches at once agree
+ * on one: the finished file is linked into place, which fails when the other's is there already (issue #358). */
+export function hostKey(root?: string): string {
+  const path = join(stateDir(root), 'host.key');
+  const stored = storedKey(path);
+  if (stored) return stored;
   mkdirSync(dirname(path), { recursive: true });
   const key = randomBytes(32).toString('hex');
   const partial = `${path}.${process.pid}.partial`;
   writeFileSync(partial, '', { mode: 0o600 });
   keepPrivate(partial);
   writeFileSync(partial, key, 'ascii');
-  renameSync(partial, path);
+  try {
+    linkSync(partial, path);
+  } catch {
+    const other = storedKey(path);
+    if (!other) {
+      // A damaged key file, or a disk without hard links.
+      renameSync(partial, path);
+      return key;
+    }
+    rmSync(partial, { force: true });
+    return other;
+  }
+  rmSync(partial, { force: true });
   return key;
 }
 

@@ -53,3 +53,26 @@ test('a focus of the learner’s own gets its own lesson', async ({ page, course
   await expect(page.getByText('Each path carries a complex amplitude.')).toHaveCount(0);
   await expect(page.getByText('Earlier lesson')).toHaveCount(0);
 });
+
+test('starting before the section has loaded still shows what is written so far', async ({ page, course }) => {
+  // The section's texts, read before Start, arrive after it: they do not hold the step, which was hidden then.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let first = true;
+  await page.route('**/api/courses/*/sections/wave', async (route) => {
+    const response = await route.fetch();
+    if (first) {
+      first = false;
+      await held;
+    }
+    await route.fulfill({ response });
+  });
+  await course('first_step_browser_fixture');
+  await expect.poll(() => ahead(page)).toEqual(['running']);
+  await page.getByRole('button', { name: 'Start lesson' }).click();
+  const lesson = page.locator('[data-turn-id]');
+  await expect(lesson).toHaveAttribute('data-turn-id', /^step:/);
+  release();
+  await expect(lesson).toContainText('Each path carries a complex amplitude.', { timeout: 1000 });
+  await expect(lesson).toHaveAttribute('data-streaming', '');
+});

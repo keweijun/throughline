@@ -487,6 +487,9 @@ describe('a lesson a package brought written (ADR 0020)', () => {
     await teacher.idle();
     expect(course.records.lesson(lesson.id)!.replaced_by).toBe('mine');
     expect(model.prompts[0].request).toContain('Only the interference term');
+    // Nothing of the written lesson was shown, so this is the learner's first lesson here.
+    expect(model.prompts[0].request).toContain('This is the first lesson of the chapter');
+    expect(model.prompts[0].request).not.toContain('which they have studied before');
     await close();
   });
 });

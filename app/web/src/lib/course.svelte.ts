@@ -970,11 +970,16 @@ class Course {
           if (turn) this.#reached.set(turnId, { attempt: turn.attempt, sequence: turn.sequence });
           this.#release(turnId);
         }
+        // A step revealed since the bodies were read is not in them, and was not fetched while they loaded.
+        this.#loadingSections.delete(id);
+        for (const turn of this.lessons(id)) this.ensureText(turn.id);
       })
       .catch((e) => {
         this.error = (e as Error).message;
       })
-      .finally(() => this.#loadingSections.delete(id));
+      .finally(() => {
+        if (this.#loadingSections.get(id) === done) this.#loadingSections.delete(id);
+      });
     this.#loadingSections.set(id, done);
     return done;
   }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { Hono } from 'hono';
@@ -61,7 +61,28 @@ describe('the host guard', () => {
     expect(key).toMatch(/^[0-9a-f]{64}$/);
     expect(hostKey(root)).toBe(key);
     if (process.platform !== 'win32') expect((statSync(join(root, '.throughline', 'host.key')).mode & 0o777).toString(8)).toBe('600');
+    expect(readdirSync(join(root, '.throughline'))).toEqual(['host.key']);
   });
+
+  test('a damaged host key is replaced', () => {
+    const root = tempDir();
+    mkdirSync(join(root, '.throughline'));
+    writeFileSync(join(root, '.throughline', 'host.key'), 'damaged');
+    const key = hostKey(root);
+    expect(key).toMatch(/^[0-9a-f]{64}$/);
+    expect(hostKey(root)).toBe(key);
+  });
+
+  test('first launches at once all get the same host key', async () => {
+    for (let round = 0; round < 3; round++) {
+      const root = tempDir();
+      // Each process waits for the same moment, so they look for the key together.
+      const at = Date.now() + 700;
+      const script = `const { hostKey } = await import(${JSON.stringify(join(APP, 'local/host.ts'))}); while (Date.now() < ${at}); console.log(hostKey(${JSON.stringify(root)}));`;
+      const keys = await Promise.all(Array.from({ length: 6 }, () => new Response(Bun.spawn([process.execPath, '-e', script], { cwd: APP, stdout: 'pipe' }).stdout).text()));
+      expect([...new Set(keys.map((k) => k.trim()))]).toEqual([hostKey(root)]);
+    }
+  }, 30_000);
 });
 
 describe('throughline open and stop', () => {

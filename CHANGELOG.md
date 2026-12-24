@@ -2,6 +2,12 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.2.6
+
+- **The Studio tab stays on one line in Chinese** when a preference is waiting to be confirmed. The yellow dot now sits in the tab's corner instead of pushing the label onto two lines.
+- **Studio marks only the command that failed.** One failure used to turn the dot of every step beside it red. On Windows, Studio now shows the command itself instead of the path to PowerShell.
+- **Notes are easier to scan.** A section note shows its words without a repeated "Section note" heading, the green bar beside a highlight is straight, and pointing at a highlight tints it only faintly.
+
 ## 1.2.5
 
 - A shared course now waits until you finish a section before showing its key points, even when the package already contains them.

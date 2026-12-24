@@ -167,13 +167,18 @@
   </header>
 
   <div class="panel-list">
+    {#snippet noteText(item: Annotation)}
+      <div class="text prose" use:markdown={{ passage: false, language: locale.language, text: item.note, breaks: true }}></div>
+    {/snippet}
     {#snippet note(item: Annotation)}
       {@const where = locationLabel(item)}
+      <!-- A section's note is its words alone, as a highlight is its passage; the kind stays for screen readers. -->
+      {@const bare = item.kind === 'note' && !!item.note && editing !== item.id}
       {@const jump = item.kind !== 'note' && editing !== item.id && confirming !== item.id}
       <article id="annotation-{item.id}" class="item {item.kind}" class:flash={flash === item.id} use:contextMenu={() => noteMenu(item)}>
         <div class="entry">
           {#snippet caption()}
-            <span class="kind" class:visually-hidden={item.kind === 'highlight' && !!item.passage}>{label(item)}</span>
+            <span class="kind" class:visually-hidden={bare || (item.kind === 'highlight' && !!item.passage)}>{label(item)}</span>
             {#if where}<span>{where}</span>{/if}
             {#if item.from_sender}<span>{t("From the shared course")}</span>{/if}
           {/snippet}
@@ -205,6 +210,7 @@
               <blockquote class="passage prose" use:markdown={{ passage: false, language: locale.language, text: item.passage }}></blockquote>
             {/if}
           {/if}
+          {#if bare}{@render noteText(item)}{/if}
         </div>
         {#if editing === item.id}
           <Composer
@@ -225,7 +231,7 @@
             allowEmpty={item.kind !== 'note'}
           />
         {:else}
-          {#if item.note}<div class="text prose" use:markdown={{ passage: false, language: locale.language, text: item.note, breaks: true }}></div>{/if}
+          {#if item.note && !bare}{@render noteText(item)}{/if}
           <AttachedImages images={item.images ?? []} small />
           {#if confirming === item.id}
             <InlineConfirm compact danger message={t("Delete this note?")} confirmLabel={t("Delete")} onconfirm={() => remove(item)} oncancel={() => (confirming = null)} />
@@ -333,20 +339,19 @@
     user-select: text;
   }
 
-  /* Hovered, a passage fills in as the note box's quote does: the bar follows the rounded corners. */
+  /* Hovered, a passage takes a faint tint of its green: enough to say it can be clicked. */
   .passage.jump:hover,
   .passage.jump:focus-visible {
-    border-color: color-mix(in srgb, var(--mine) 30%, transparent);
-    border-left-color: var(--mine);
-    background: var(--mine-wash);
+    background: color-mix(in srgb, var(--mine) 7%, transparent);
   }
 
   .passage {
     margin: 0;
-    padding: 0.15rem 0.6rem;
-    border: 1px solid transparent;
+    padding: 0.2rem 0.65rem;
+    border: 0;
     border-left: 3px solid var(--mine);
-    border-radius: var(--radius);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    transition: background-color var(--quick) var(--ease-out);
     font-size: var(--step-0);
     max-height: 7rem;
     overflow: auto;

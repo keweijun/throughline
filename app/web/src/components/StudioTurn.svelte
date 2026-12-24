@@ -7,6 +7,7 @@
   import { locale, t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
   import { reader } from '../lib/reader.svelte';
+  import { innerCommand } from '../lib/command';
   import { CONTEXT, outputTail, parseReply, studio, type CommandAction, type StudioItem, type StudioTurn, type StudioUserInput } from '../lib/studio.svelte';
 
   /** One Studio turn as Codex draws it: the learner's message, then what Codex said and did, in order. */
@@ -52,12 +53,6 @@
 
   const base = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 
-  /** The command a shell wrapper runs (`zsh -lc '…'`), which is what Codex shows. */
-  function inner(command: string) {
-    const wrapped = command.match(/^\S*(?:bash|zsh|sh|pwsh|powershell)(?:\.exe)?\s+-\w*c\s+(['"]?)([\s\S]*)\1$/);
-    return wrapped ? wrapped[2] : command;
-  }
-
   /** What a command did in Codex's own words, from the actions it parsed: Read, Listed, Searched, or Ran. */
   function describe(item: Command) {
     const actions: CommandAction[] = item.commandActions ?? [];
@@ -69,7 +64,7 @@
       const action = actions[0];
       return action.query ? t('Searched for {query}', { query: action.query }) : t('Searched {path}', { path: action.path || '.' });
     }
-    return t('Ran {command}', { command: inner(item.command) });
+    return t('Ran {command}', { command: innerCommand(item.command) });
   }
 
   const failed = (item: Command) => item.status === 'failed' || item.status === 'declined' || (item.exitCode !== null && item.exitCode !== 0);
@@ -241,7 +236,7 @@
         {#if failed(command)}<span class="badge chip-danger">{command.status === 'declined' ? t("declined") : t("failed")}</span>{/if}
       </summary>
       {#if shown[item.id]}
-        <div class="output"><pre><code>$ {inner(command.command)}{command.aggregatedOutput ? '\n' + outputTail(command.aggregatedOutput) : ''}</code></pre></div>
+        <div class="output"><pre><code>$ {innerCommand(command.command)}{command.aggregatedOutput ? '\n' + outputTail(command.aggregatedOutput) : ''}</code></pre></div>
       {/if}
     </details>
   {:else if item.type === 'fileChange'}
@@ -278,7 +273,7 @@
   {:else if row.kind === 'tools'}
     {@const current = row.items.at(-1)!}
     <!-- Consecutive tool calls fold into one row; while Codex is still at them, the row names what it is doing now. -->
-    <details class="tool group" class:failed={row.items.some(itemFailed)}>
+    <details class="tool group" class:failed={live ? itemFailed(current) : row.items.some(itemFailed)}>
       <summary>
         <span class="dot" class:live-dot={live && running(current)} aria-hidden="true"></span>
         <span class="what">{live ? toolLabel(current) : groupLabel(row.items)}</span>
@@ -430,7 +425,7 @@
   .tool summary,
   .tool.line {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 0.45rem;
     min-width: 0;
     margin: 0;
@@ -440,6 +435,13 @@
 
   .tool.line {
     cursor: default;
+  }
+
+  /* A call with nothing to unfold keeps the chevron's space, so every dot in a run lines up. */
+  .calls > .tool.line::before {
+    content: '';
+    flex: none;
+    width: 1.05em;
   }
 
   .tool summary::-webkit-details-marker {
@@ -495,7 +497,6 @@
     height: 0.45rem;
     border-radius: 50%;
     background: var(--rule-strong);
-    transform: translateY(-0.05rem);
     /* A call that finishes or fails settles into its colour rather than snapping from the pulse. */
     transition: background-color var(--settle) var(--ease-out);
   }
@@ -504,7 +505,9 @@
     background: var(--accent);
   }
 
-  .failed .dot {
+  /* Only the call that failed, not the others in its run. */
+  .failed > .dot,
+  .failed > summary > .dot {
     background: var(--danger);
   }
 
@@ -607,7 +610,7 @@
   .ended {
     animation: enter-fade var(--settle) var(--ease-out);
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 0.45rem;
     margin: 0;
     font-size: 0.8rem;

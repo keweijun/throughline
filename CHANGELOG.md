@@ -2,6 +2,12 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.4.0
+
+- **Checking an answer is less rigid.** You can leave out work that only repeats what you already showed, such as the same calculation for another component, and just say so: the teacher accepts it and gives you the results you left out. If the part you skipped has something new in it, the teacher names that and asks only for it. A forgotten unit or a typo is pointed out without costing you the part.
+- **Doing only some parts of an exercise is fine.** The teacher says yes when you ask, and parts you leave open no longer make an exercise "need another try".
+- **The answer box says you can answer one part at a time** when an exercise has several.
+
 ## 1.3.3
 
 - **Starting a new course's lesson right after opening it shows its text at once.** If you pressed Start lesson while the page was still loading, the part already written could stay hidden until more arrived.

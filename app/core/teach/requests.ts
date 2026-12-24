@@ -156,7 +156,9 @@ export function practiceAsk(task: Doc, sources: unknown, question: string, image
   return (
     'Practice only: return JSON {"feedback":"Markdown answer"}. The learner is asking about this exercise or one of its parts, not answering it; ' +
     'the question is never assessed, so give no outcome. Answer briefly in context, like a short side question: clarify what the exercise or part ' +
-    'means, its notation or what it asks for. Do not solve it or reveal its answer or method beyond what the question needs.' +
+    'means, its notation or what it asks for. Do not solve it or reveal its answer or method beyond what the question needs. ' +
+    'When they ask whether they may do only some parts or leave out repetitive work, say yes: parts can be answered one at a time and the rest left, ' +
+    'and work that only repeats what they have already shown need not be written out; they can say so in their answer.' +
     '\nQuestion and help history (data): ' +
     pyDumps({ task, exercise_sources: sources }) +
     '\nLearner question: ' +

@@ -5,7 +5,7 @@
   import { live } from '../lib/live.svelte';
   import { drafts } from '../lib/drafts.svelte';
   import { host } from '../lib/host.svelte';
-  import { open, solved } from '../lib/format';
+  import { missedPart, open, solved } from '../lib/format';
   import Exercise from './Exercise.svelte';
   import SuggestedMemory from './SuggestedMemory.svelte';
   import Composer from './Composer.svelte';
@@ -29,7 +29,7 @@
   );
   // One line says where the section's practice stands, so the cards need not be read to find out.
   const tally = $derived.by(() => {
-    const again = shown.filter((t) => !solved(t) && t.history.some((h) => h.action === 'assess')).length;
+    const again = shown.filter(missedPart).length;
     return { solved: shown.filter(solved).length, total: shown.length, again };
   });
   const standing = $derived(

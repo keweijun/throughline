@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { execute, operation, operationNames as registered, register, stub, stubbed } from '../core/ops/registry';
+import { execute, operation, register, stub, stubbed } from '../core/ops/registry';
 import '../core/ops/modules';
 import { OperationError } from '../core/course/records';
 import { writeGuard } from '../local/library/moving';
@@ -149,20 +149,6 @@ describe('the operation entry point', () => {
 });
 
 describe('the registered operations', () => {
-  test('every stable and frozen operation is registered or waits for its lane', () => {
-    // tests/test_stable_operations.py: the 47 operations the skill names and the 5 frozen chat-teaching ones.
-    const source = readFileSync(join(REPO, 'tests/test_stable_operations.py'), 'utf8');
-    const set = (name: string) => [...new RegExp(`${name} = \\{([^}]*)\\}`).exec(source)![1].matchAll(/'([a-z_.]+)'/g)].map((m) => m[1]);
-    const promised = [...set('STABLE'), ...set('FROZEN')];
-    expect(promised.length).toBe(52);
-    const have = new Set(registered());
-    // Until lanes A and B land their modules, this lists what is still missing; it only checks the list is current.
-    const missing = promised.filter((op) => !have.has(op)).sort();
-    for (const op of ['course.init', 'course.status', 'course.rename', 'course.profile.save', 'position.save', 'mainline.enter', 'session.resume', 'interaction.record'])
-      expect(have.has(op)).toBe(true);
-    expect(missing.length).toBeLessThan(52);
-  });
-
   test('stand-ins are only for operations no lane has ported, and a real registration replaces one', () => {
     for (const op of stubbed()) expect(['curriculum.save']).toContain(op);
     expect(stubbed()).not.toContain('source.register'); // lane B's real one

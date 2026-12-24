@@ -148,15 +148,13 @@ echo '{"op":"course.status"}' | throughline --course quantum
 ```sh
 python -m venv .venv
 .venv/bin/python -m pip install -e ".[pdf,dev]"    # Windows: .venv\Scripts\python.exe
-.venv/bin/python -m unittest discover -s tests
-.venv/bin/throughline setup                     # 把当前检出的技能复制给 Codex；修改技能后需重新运行
 
-cd web && npm install
-GL_HOST=http://127.0.0.1:8765 npm run dev          # 连接运行中的服务，热更新界面
-npm run check && npm run build                     # 类型检查，然后生成 throughline/web_dist（需提交）
-npx playwright test                                # 用临时示例课程运行浏览器测试
+cd app && bun install
+bun run start                                      # 构建界面并启动本地服务
+bun run check && bun run build:web && bun test     # 类型检查和测试；部分测试会与 .venv 中的 Python 版对照
+bun scripts/browser-tests.ts                       # 用临时示例课程运行浏览器测试
 ```
 
-较大的改动前请先阅读[架构](docs/architecture.md)、[术语表](GLOSSARY.md)和[设计决策](docs/adr/)（均为英文）；面向智能体的说明在 [AGENTS.md](AGENTS.md)。任务通过 GitHub Issues 管理。CI 会在每个拉取请求上运行以上全部检查；合并到 `main` 的版本号更新会被打上标签，连同 [CHANGELOG.md](CHANGELOG.md) 中的条目一起发布，成为用户安装的版本（[ADR 0021](docs/adr/0021-releases-are-tagged-from-main.md)）。
+较大的改动前请先阅读[架构](docs/architecture.md)、[术语表](GLOSSARY.md)和[设计决策](docs/adr/)（均为英文）；面向智能体的说明在 [AGENTS.md](AGENTS.md)。任务通过 GitHub Issues 管理。CI 会在每个拉取请求上运行这些检查；合并到 `main` 的版本号更新会被打上标签，连同 [CHANGELOG.md](CHANGELOG.md) 中的条目一起发布，成为用户安装的版本（[ADR 0021](docs/adr/0021-releases-are-tagged-from-main.md)）。
 
 Throughline 采用 [MIT](LICENSE) 许可证；随附的第三方依赖保留各自的许可证，见[第三方许可声明](THIRD_PARTY_LICENSES.md)。Python 包名为 `throughline`（0.5.1 之前为 `codex-guided-learning`），命令名为 `throughline`。

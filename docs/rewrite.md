@@ -61,9 +61,9 @@ of the same fixture. Review sets made from format-5 reviews are named by the loc
 Converting alone: `bun local/main.ts convert <folder> [--dry-run]` (a dry run writes `course.sqlite3.converting` and
 verifies it, leaving the course as it was).
 
-Checks: `bun run check` (tsc, svelte-check) and `bun test`. CI runs both on every pull request into `rewrite` (the
-`bun` job; required before merging), and the browser specs below (the `bun-browser` job, reported but not required
-yet). Nothing releases from `rewrite`: the release job runs only on pushes to `main`. The prompt comparison test runs the Python app, so it needs
+Checks: `bun run check` (tsc, svelte-check) and `bun test`. CI runs both on every pull request (the
+`bun` job), and the browser specs below (the `bun-browser` job); a release waits for both. The Python app's own tests
+and the old page's browser tests no longer run in CI. The release job runs only on pushes to `main`. The prompt comparison test runs the Python app, so it needs
 the repository's `.venv` (`python -m venv .venv && .venv/bin/pip install -e ".[pdf,dev]"`); without it, that test is skipped.
 
 ## Operations and the command
@@ -104,8 +104,8 @@ Both are async only for PDFium; nothing awaits inside the transaction.
 checkout (the compiled binary later). Output is Python's: `{"ok": true, "result": ...}` /
 `{"ok": false, "error": {code, message}}`, ASCII-escaped with `", "` and `": "` separators, exit 1 on error,
 `internal_error` for a bug. The skeleton's lesson operations now live in lane A's `teaching.ts`, `streaming.ts` and
-`lessons.ts` (`curriculum.context` in lane B's `curriculum.ts`). `tests/operations.test.ts` checks the entry point, the stub rules, and which of the 50 promised
-operations (`tests/test_stable_operations.py`) are registered.
+`lessons.ts` (`curriculum.context` in lane B's `curriculum.ts`). `tests/operations.test.ts` checks the entry point and the stub rules, and
+`tests/stable-operations.test.ts` that every operation `docs/stability.md` promises is registered.
 
 ## Per-user files and settings (lane D)
 

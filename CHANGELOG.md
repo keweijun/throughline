@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.2.6
+
+- **Pointing at a citation shows the page itself for every PDF.** Pages Codex had read were quoted as text instead, which ran a slide's bullets, code and tables together into one paragraph. Text sources such as Markdown are still quoted.
+
 ## 1.2.5
 
 - A shared course now waits until you finish a section before showing its key points, even when the package already contains them.

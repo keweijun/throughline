@@ -919,7 +919,7 @@ const messages = {
   "One-page summary in Studio": "在课程工坊里做一页总结",
   "Open your note on this passage": "打开你对这段内容的笔记",
   "Open your question about this passage": "打开关于这段内容的提问",
-  "Point at a citation to see the text it cites; click it to open the page beside the lesson.": "鼠标指向引用可查看所引原文；点击则在讲解旁打开那一页。",
+  "Point at a citation to preview what it cites; click it to open the page beside the lesson.": "鼠标指向引用可查看所引原文；点击则在讲解旁打开那一页。",
   "Preparation failed. The teacher will prepare when you start that section.": "备课失败，开始学这一节时老师会再准备。",
   "Preparation paused so your own requests go first.": "备课已暂停，优先处理你的请求。",
   "Prepared by the teacher in the background.": "老师已在后台备好本节。",

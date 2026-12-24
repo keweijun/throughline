@@ -15,11 +15,6 @@ export type SourceView = Ref & {
   /** The file name of the document this one was converted from, such as a slide deck exported to PDF. */
   converted_from: string | null;
   text?: string;
-  /** The text is Codex's reading of the page (clean, with formulas in LaTeX), not text extracted from the PDF. */
-  reading?: boolean;
-  /** How a page's text was made, in courses built before page readings: `visually_reviewed_transcription` was checked
-   * against the page image. */
-  text_origin?: string;
   locator?: { page?: number; line?: number };
   verification: string;
   stale: boolean;

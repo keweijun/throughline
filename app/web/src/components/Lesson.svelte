@@ -250,7 +250,7 @@
   {#if turn.status === 'completed' && text}
     <Hint id="select-passage">{t('Select any passage in the lesson to ask about it, highlight it or add a note.')}</Hint>
     {#if app.refs.get(turn.id)?.length}
-      <Hint id="citation">{t('Point at a citation to see the text it cites; click it to open the page beside the lesson.')}</Hint>
+      <Hint id="citation">{t('Point at a citation to preview what it cites; click it to open the page beside the lesson.')}</Hint>
     {/if}
   {/if}
 

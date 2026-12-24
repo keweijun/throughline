@@ -1,5 +1,5 @@
 // Today's renderer (web/src/lib/markdown.ts), with the widgets this page carries (lib/widgets.ts): Markdown, KaTeX,
-// callouts and citations, patched block by block while a reply streams.
+// callouts and citations, patched in place while a reply streams.
 import { duration, easing } from './motion';
 import { t, locale, type Language } from './i18n.svelte';
 import DOMPurify from 'dompurify';
@@ -334,7 +334,50 @@ export type MarkdownOptions = {
 /** Fired on a block after the Markdown action has patched it, so overlays such as highlights can re-measure. */
 export const RENDERED = 'markdown-rendered';
 
-/** Renders sanitized Markdown, patching only changed blocks so streaming keeps selections and scroll. */
+// An element's attributes as they were drawn. The page changes some afterwards (a picture that has loaded, a concept the
+// graph knows, a highlighted formula), which must not make the element look like a different one.
+const drawn = new WeakMap<Element, string>();
+const attributes = (element: Element) => JSON.stringify([...element.attributes].map((a) => [a.name, a.value]));
+
+function remember(node: Node) {
+  if (!(node instanceof Element)) return;
+  drawn.set(node, attributes(node));
+  // Nothing changes the inside of a formula or a drawing, and they hold most of a lesson's elements.
+  if (!node.matches('[data-tex], svg')) for (const child of node.children) remember(child);
+}
+
+/**
+ * Makes `old` show what `next` does, keeping every element that is still the same one: a picture is not loaded again, a
+ * card stays open on the link under the pointer, and selected text stays selected while the text after it is written.
+ */
+function patch(old: ChildNode, next: ChildNode) {
+  if (old.isEqualNode(next)) return;
+  if (old instanceof Text && next instanceof Text) {
+    // Only what follows the common start is replaced, so a selection before it holds.
+    let same = 0;
+    while (same < old.length && old.data[same] === next.data[same]) same++;
+    old.replaceData(same, old.length - same, next.data.slice(same));
+  } else if (old instanceof Element && next instanceof Element && old.nodeName === next.nodeName && (drawn.get(old) ?? attributes(old)) === attributes(next)) {
+    patchChildren(old, next);
+  } else {
+    remember(next);
+    old.replaceWith(next);
+  }
+}
+
+function patchChildren(node: Element, from: ParentNode & Node, added?: (child: ChildNode) => void) {
+  const incoming = [...from.childNodes];
+  incoming.forEach((child, index) => {
+    const old = node.childNodes[index];
+    if (old) return patch(old, child);
+    remember(child);
+    node.append(child);
+    added?.(child);
+  });
+  while (node.childNodes.length > incoming.length) node.lastChild!.remove();
+}
+
+/** Renders sanitized Markdown, patching only what changed so streaming keeps pictures, open cards, selections and scroll. */
 export function render(node: HTMLElement, { text, breaks = false, refs = [], onSource, onFile, streaming }: MarkdownOptions) {
   const key = locale.language + breaks + text + '\u0000' + refs.map((r) => r.source_id + r.unit_id).join();
   if (node.dataset.key === key) return;
@@ -347,18 +390,12 @@ export function render(node: HTMLElement, { text, breaks = false, refs = [], onS
   // slow machine), so the browser's scroll anchoring keeps the place then.
   const first = !node.hasChildNodes();
   const scrollY = first ? 0 : stageScroll();
-  const incoming = [...fragment.childNodes];
-  incoming.forEach((child, index) => {
-    const old = node.childNodes[index];
-    if (!old) {
-      node.append(child);
-      // Only soften the arrival of a new block. Replaying a fade on each token makes a sentence flicker.
-      if (streaming && child instanceof HTMLElement && duration('quick')) {
-        child.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: duration('quick'), easing: easing('out') });
-      }
-    } else if (!old.isEqualNode(child)) old.replaceWith(child);
+  patchChildren(node, fragment, (child) => {
+    // Only soften the arrival of a new block. Replaying a fade on each token makes a sentence flicker.
+    if (streaming && child instanceof HTMLElement && duration('quick')) {
+      child.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: duration('quick'), easing: easing('out') });
+    }
   });
-  while (node.childNodes.length > incoming.length) node.lastChild!.remove();
   node.dataset.key = key;
   if (!first && stageScroll() !== scrollY) scrollStage(scrollY);
   node.dispatchEvent(new CustomEvent(RENDERED));

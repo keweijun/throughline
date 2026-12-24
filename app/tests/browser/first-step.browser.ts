@@ -1,0 +1,55 @@
+import { test, expect } from './fixture';
+import type { Page } from '@playwright/test';
+
+/** The hidden first step's status, as the course stores it. */
+async function ahead(page: Page) {
+  return page.evaluate(async () => {
+    const session = await (await fetch('/api/session')).json();
+    const live = await (await fetch(`/api/courses/${session.courses[0].key}/live`)).json();
+    const { columns, rows } = live.tables.turns;
+    return rows.filter((r: unknown[]) => r[columns.indexOf('channel')] === 'prepared_step').map((r: unknown[]) => r[columns.indexOf('status')]);
+  });
+}
+
+test('a new course has its first step ready when the learner starts', async ({ page, course }) => {
+  const { errors } = await course('first_step_browser_fixture');
+  const start = page.getByRole('button', { name: 'Start lesson' });
+  await expect(start).toBeVisible();
+  await expect.poll(() => ahead(page), { timeout: 10_000 }).toEqual(['completed']);
+  // Nothing of it shows before Start: the section reads as not started.
+  await expect(start).toBeVisible();
+  await expect(page.locator('[data-section-id="wave"]')).toHaveAttribute('data-has-lesson', '0');
+  await expect(page.locator('[data-turn-id]')).toHaveCount(0);
+  await start.click();
+  const step = page.getByRole('region', { name: 'Step 1 of 2' });
+  await expect(step).toContainText('Written to the end.', { timeout: 1500 });
+  await expect(page.locator('[data-turn-id]')).toHaveCount(1);
+  await step.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('region', { name: 'Step 2 of 2' })).toContainText('Add the amplitudes.');
+  expect(errors).toEqual([]);
+});
+
+test('starting early shows what is written so far, and the rest streams in', async ({ page, course }) => {
+  const { errors } = await course('first_step_browser_fixture');
+  await expect.poll(() => ahead(page)).toEqual(['running']);
+  await page.getByRole('button', { name: 'Start lesson' }).click();
+  const lesson = page.locator('[data-turn-id]');
+  await expect(lesson).toContainText('Each path carries a complex amplitude.', { timeout: 1500 });
+  await expect(lesson).toHaveAttribute('data-streaming', '');
+  await expect(lesson).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Step 1 of 2' })).toContainText('Written to the end.');
+  await expect(lesson).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('a focus of the learner’s own gets its own lesson', async ({ page, course }) => {
+  await course('first_step_browser_fixture');
+  await expect.poll(() => ahead(page), { timeout: 10_000 }).toEqual(['completed']);
+  await page.getByRole('button', { name: 'Choose a focus' }).click();
+  await page.locator('#lesson-prompt').click();
+  await page.keyboard.type('Only the phase');
+  await page.getByRole('button', { name: 'Start lesson' }).click();
+  await expect(page.locator('[data-turn-id]').first()).toContainText('A lesson on the phase.');
+  await expect(page.getByText('Each path carries a complex amplitude.')).toHaveCount(0);
+  await expect(page.getByText('Earlier lesson')).toHaveCount(0);
+});

@@ -2,10 +2,24 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
-## 1.2.6
+## 1.3.1
 
 - **Pointing at a citation shows the page itself for every PDF.** Pages Codex had read were quoted as text instead, which ran a slide's bullets, code and tables together into one paragraph. Text sources such as Markdown are still quoted.
 - **Click the page in a citation's preview to open it in the reader.** The preview used to close as you moved the pointer onto it.
+
+## 1.3.0
+
+- **A new course's first lesson is ready sooner.** When you open a course you have not started, the teacher writes the first step of its first section in the background. Start lesson shows it at once, or what is written so far while the rest arrives. If you choose a focus of your own, the teacher writes a lesson for that instead. This uses one lesson step of your Codex usage, even if you never start the course.
+
+## 1.2.7
+
+- **Lessons that came with a shared course open at once.** Start lesson and Continue show the steps already written in the course, as they did before 1.0, instead of having the teacher write them again. Asking for a focus of your own still gets you a new lesson.
+
+## 1.2.6
+
+- **The Studio tab stays on one line in Chinese** when a preference is waiting to be confirmed. The yellow dot now sits in the tab's corner instead of pushing the label onto two lines.
+- **Studio marks only the command that failed.** One failure used to turn the dot of every step beside it red. On Windows, Studio now shows the command itself instead of the path to PowerShell.
+- **Notes are easier to scan.** A section note shows its words without a repeated "Section note" heading, the green bar beside a highlight is straight, and pointing at a highlight tints it only faintly.
 
 ## 1.2.5
 

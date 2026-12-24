@@ -886,8 +886,14 @@ class Course {
     return this.steppedLessons(sectionId).find((l) => !l.replaced_by && !!this.turn(l.steps[0]?.turn_id) && l.steps.some((s) => !s.turn_id));
   }
 
+  /** The section's lesson whose first step is written but not shown yet: Start lesson reveals it. */
+  unstartedLesson(sectionId: string | null) {
+    return this.steppedLessons(sectionId).find((l) => !l.replaced_by && l.steps.length > 0 && !l.steps[0].turn_id);
+  }
+
+  /** The section's lesson as the learner knows it, so not one whose first step is still hidden. */
   currentLesson(sectionId: string | null) {
-    return this.steppedLessons(sectionId).filter((l) => !l.replaced_by).at(-1) ?? null;
+    return this.steppedLessons(sectionId).filter((l) => !l.replaced_by && !!l.steps[0]?.turn_id).at(-1) ?? null;
   }
 
   /** A step of a replaced lesson, or a single reply from before the current lesson began (ADR 0023). */
@@ -1042,6 +1048,8 @@ class Course {
       if (stopped || missed) void this.#fetchTurn(turn.id);
     } else if (table === 'lesson_steps') {
       const step = row as unknown as Step;
+      // The request revealed a step written earlier, whose turn takes the placeholder's place.
+      if (step.request_id && step.turn_id !== step.request_id && this.#optimistic.delete(step.request_id)) live.rows('turns').delete(JSON.stringify([step.request_id]));
       if (!step.has_check || this.checks.has(`${step.lesson_id}/${step.position}`)) return;
       const lesson = live.get('lessons', step.lesson_id) as Lesson | undefined;
       if (lesson) void this.openSection(lesson.section_id);
@@ -1098,7 +1106,8 @@ class Course {
   }
 
   /** Starts a lesson at the position: the first lesson of a section is stepped, a New lesson replaces the one there,
-   * another pass is one more reply. The running step shows at once. */
+   * another pass is one more reply. The running step shows at once. A lesson whose first step is already written takes a
+   * plain Start (ADR 0009, ADR 0020), so its placeholder stands on that step, as Continue's does. */
   async startLesson(prompt: string, kind?: LessonKind) {
     performance.mark('click:start-lesson');
     const sectionId = this.currentId;
@@ -1108,7 +1117,9 @@ class Course {
     const section = this.section(sectionId);
     const stepped = !this.hasLesson(sectionId) || kind === 'new';
     const at = now();
-    if (stepped) {
+    const waiting = this.hasLesson(sectionId) || prompt.trim() ? undefined : this.unstartedLesson(sectionId);
+    if (waiting) edit.update('lesson_steps', live.get('lesson_steps', waiting.id, 0), { turn_id: id, request_id: id });
+    else if (stepped) {
       if (kind === 'new')
         for (const lesson of this.steppedLessons(sectionId))
           if (!lesson.replaced_by) edit.update('lessons', live.get('lessons', lesson.id), { replaced_by: id, replaced_at: at });

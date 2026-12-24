@@ -244,7 +244,12 @@ function sharedTurn(turn: Doc, channel?: string): Doc {
 export function contents(rows: Iterable<Row>): Record<string, number> {
   const counts: Record<string, number> = { lessons: 0, exercises: 0, notes: 0, questions: 0, evidence: 0 };
   const field: Record<string, string> = { lessons: 'lessons', practice_tasks: 'exercises', annotations: 'notes', web_branches: 'questions', evidence: 'evidence' };
-  for (const [namespace] of rows) if (Object.hasOwn(field, namespace)) counts[field[namespace]] += 1;
+  for (const [namespace, , value] of rows) {
+    if (!Object.hasOwn(field, namespace)) continue;
+    // A lesson whose first step is only written ahead (ADR 0009) has not started, so it is not counted.
+    if (namespace === 'lessons' && !((JSON.parse(value) as Doc).steps as Doc[] | undefined)?.some((s) => truthy(s.turn_id) || truthy(s.written))) continue;
+    counts[field[namespace]] += 1;
+  }
   return counts;
 }
 

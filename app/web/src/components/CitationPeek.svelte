@@ -7,7 +7,8 @@
   import { site } from '../lib/base';
 
   /** A citation's page, shown when the learner points at the citation: the source, the page itself (or an
-   * excerpt, for a text source) and whether it was checked against the original. Clicking the citation opens the reader. */
+   * excerpt, for a text source) and whether it was checked against the original. Clicking the citation, or
+   * the card, opens the reader; the card is only a larger target for the pointer, so the keyboard uses the citation. */
   const verification = (value: string | undefined): { label: MessageKey; tone: string } =>
     value === 'verified' ? { label: 'Checked', tone: 'good' } : { label: 'Not checked yet', tone: 'caution' };
 
@@ -42,12 +43,24 @@
   const citation = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('.citation[data-ref]') : null);
 
   function enter(event: Event) {
+    // A drag that selects text across a citation is not pointing at it, and the card would get in its way.
+    if (event instanceof PointerEvent && event.buttons) return;
     const button = citation(event.target);
     if (button) timer.enter(!!rect, () => void show(button), event.type === 'focusin');
   }
 
   function leave(event: Event) {
     if (citation(event.target)) timer.leave();
+  }
+
+  // The reader now shows the page, so the card has done its work.
+  function click(event: Event) {
+    if (citation(event.target)) timer.close();
+  }
+
+  function open() {
+    anchor?.click();
+    timer.close();
   }
 
   async function show(button: HTMLElement) {
@@ -65,11 +78,11 @@
   }
 </script>
 
-<svelte:document onpointerover={enter} onpointerout={leave} onfocusin={enter} onfocusout={leave} onkeydown={(e) => e.key === 'Escape' && timer.close()} />
+<svelte:document onpointerover={enter} onpointerout={leave} onfocusin={enter} onfocusout={leave} onclick={click} onkeydown={(e) => e.key === 'Escape' && timer.close()} />
 <svelte:window onscrollcapture={() => timer.close()} />
 
 {#if rect}
-  <HoverCard anchor={rect} size="wide" height={480}>
+  <HoverCard anchor={rect} size="wide" height={480} onclick={open} onpointerenter={() => timer.stay()} onpointerleave={() => timer.leave()}>
     {#if failed}
       <p class="hc-muted">{t("This source location could not be loaded.")}</p>
     {:else if !view}

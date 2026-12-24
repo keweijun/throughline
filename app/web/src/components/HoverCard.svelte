@@ -48,8 +48,8 @@
    * below the anchor, or above it near the window's foot, inside the window's edges. `height` is about how
    * tall the card can get, for choosing the side; `--room` is the height that side has, for content that can size itself
    * to it. `size` is `compact` (notes and questions, which only preview) or `wide` (cards with more to read or follow).
-   * `interactive` cards keep the pointer (their links and buttons work, and moving into them keeps them open); others
-   * let it pass through.
+   * `interactive` cards keep the pointer (their links and buttons work, and moving into them keeps them open), and so do
+   * cards with `onclick`, where a click anywhere does what a click on the anchor does; others let it pass through.
    */
   let {
     anchor,
@@ -57,6 +57,7 @@
     height = 260,
     interactive = false,
     label,
+    onclick,
     onpointerenter,
     onpointerleave,
     children,
@@ -66,6 +67,7 @@
     height?: number;
     interactive?: boolean;
     label?: string;
+    onclick?: () => void;
     onpointerenter?: () => void;
     onpointerleave?: () => void;
     children: Snippet;
@@ -82,7 +84,8 @@
 
 <div
   class="hover-card popover {size}"
-  class:interactive
+  class:interactive={interactive || !!onclick}
+  class:clickable={!!onclick}
   style:left="{left}px"
   style:top={above ? undefined : `${anchor.bottom + GAP}px`}
   style:bottom={above ? `${window.innerHeight - anchor.top + GAP}px` : undefined}
@@ -90,6 +93,7 @@
   role={interactive ? 'dialog' : 'tooltip'}
   aria-label={label}
   transition:pop={{ from: above ? 'below' : 'above' }}
+  {onclick}
   {onpointerenter}
   {onpointerleave}
 >
@@ -121,6 +125,10 @@
 
   .interactive {
     pointer-events: auto;
+  }
+
+  .clickable {
+    cursor: pointer;
   }
 
   /* The parts every card is made of: an eyebrow line, a title, body text, a list of short entries, and a foot. */

@@ -5,6 +5,7 @@ What changed for learners in each release of Throughline, newest first. Each rel
 ## 1.2.6
 
 - **Pointing at a citation shows the page itself for every PDF.** Pages Codex had read were quoted as text instead, which ran a slide's bullets, code and tables together into one paragraph. Text sources such as Markdown are still quoted.
+- **Click the page in a citation's preview to open it in the reader.** The preview used to close as you moved the pointer onto it.
 
 ## 1.2.5
 

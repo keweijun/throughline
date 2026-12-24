@@ -53,3 +53,37 @@ test("a citation's card shows a PDF page as the page itself, read or not, in its
   await expect(picture).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("the pointer can move onto a citation's card, and a click there opens the page in the reader", async ({ page, course }) => {
+  const { errors } = await course('demo_course_fixture');
+  const citation = page.getByRole('button', { name: 'View source p. 2' }).first();
+  const card = page.getByRole('tooltip');
+  const picture = card.locator('.page-picture');
+  const open = async () =>
+    expect(async () => {
+      await page.mouse.move(0, 0);
+      await citation.hover();
+      await expect(picture).toBeVisible({ timeout: 1000 });
+    }).toPass();
+  const onto = async () => {
+    const box = (await picture.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 });
+  };
+
+  // It stays while the pointer is on it, well past the delay it closes after, and closes once the pointer leaves.
+  await open();
+  await onto();
+  await page.waitForTimeout(600);
+  await expect(picture).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(card).toHaveCount(0);
+
+  await open();
+  await onto();
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.locator('.pdf-page.cited canvas')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Page number' })).toHaveValue('2');
+  await expect(card).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

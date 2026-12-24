@@ -19,6 +19,8 @@ import { LEVELS, MODES, exportCourse, importPackage, inspectPackage, oldDocument
 import { main } from '../local/cli';
 import { REPO, fixtureCourse, tempDir } from './fixtures';
 import { PYTHON, hasPython } from './ops';
+import { Scripted } from './scripted';
+import { Teacher } from '../core/teach/teacher';
 import { writePdf } from './sample-pdf';
 
 const PACKAGES = join(REPO, 'tests/fixtures/packages');
@@ -416,6 +418,76 @@ describe('sharing', () => {
       expect(shared.get('sources')!.get('src-win')).toMatchObject({ path: 'notes.pdf', converted_from: { path: 'deck.pptx', revision: 'orig2' } });
       expect(shared.get('source_revisions')!.get('src-win:rev2')).toMatchObject({ path: 'notes.pdf', converted_from: { path: 'deck.pptx', revision: 'orig2' } });
     }
+  });
+});
+
+describe('a lesson a package brought written (ADR 0020)', () => {
+  /** The fixture course at Route and lessons, exported and imported again, open with a fake teacher. */
+  async function shared() {
+    const sender = fixtureCourse(7, join(tempDir(), 'quantum'));
+    convert(sender);
+    const file = join(tempDir(), 'lessons.throughline');
+    await exportCourse(sender, file, 'lessons');
+    const imported = await importPackage(file, tempDir('throughline-library-'));
+    const course = new Course('test', imported.path);
+    const model = new Scripted();
+    const teacher = new Teacher(course, model);
+    const lesson = course.records.lessons('paths')[0] as Doc;
+    const written = lesson.steps.map((s: Doc) => s.written) as string[];
+    expect(written.length).toBe(2);
+    const close = async () => {
+      await teacher.close();
+      course.close();
+    };
+    return { course, model, teacher, lesson, written, close };
+  }
+  const mainline = (course: Course) => course.records.briefTurns().filter((t) => t.channel === 'mainline').map((t) => t.id);
+
+  test('Start and Continue reveal its steps with no model call, and a retried request returns the same step', async () => {
+    const { course, model, teacher, lesson, written, close } = await shared();
+    expect(mainline(course)).toEqual([]);
+    const first = teacher.startLesson({ id: 'start' }) as Doc;
+    expect([first.turn.id, first.turn.status, first.created, first.prepared]).toEqual([written[0], 'completed', true, true]);
+    expect(course.records.setting<Doc>('position')!.concept_id).toBe('paths');
+    const again = teacher.startLesson({ id: 'start' }) as Doc;
+    expect([again.turn.id, again.created]).toEqual([written[0], false]);
+    const second = teacher.continueLesson(lesson.id, { id: 'continue' }) as Doc;
+    expect([second.turn.id, second.prepared]).toEqual([written[1], true]);
+    expect((teacher.continueLesson(lesson.id, { id: 'continue' }) as Doc).turn.id).toBe(written[1]);
+    await teacher.idle();
+    expect(model.prompts.length).toBe(0);
+    expect(mainline(course).sort()).toEqual([...written].sort());
+    // Each reveal records the learner's request and the teacher's reply, as a revealed prepared step does.
+    for (const id of written) for (const role of ['stream-user:', 'stream:']) expect(course.records.interaction(role + id)).toBeTruthy();
+    const after = course.records.lessons('paths') as Doc[];
+    expect(after.map((l) => [l.id, l.replaced_by])).toEqual([[lesson.id, undefined]]);
+    expect(after[0].steps.every((s: Doc) => s.turn_id && !('written' in s))).toBe(true);
+    await close();
+  });
+
+  test('after the last written step, the teacher writes the next one ahead', async () => {
+    const { course, model, teacher, lesson, written, close } = await shared();
+    course.write((r) => r.saveLesson({ ...lesson, steps: [...lesson.steps, { title: 'Probability', added: false }] }));
+    teacher.startLesson({ id: 'start' });
+    await teacher.idle();
+    expect(model.prompts.length).toBe(0);
+    teacher.continueLesson(lesson.id, { id: 'continue' });
+    await teacher.idle();
+    expect(model.prompts.length).toBe(1);
+    expect(model.prompts[0].request).toContain('This reply teaches step 3');
+    expect(course.records.lesson(lesson.id)!.prepared).toBeTruthy();
+    expect(mainline(course).sort()).toEqual([...written].sort());
+    await close();
+  });
+
+  test('a request of the learner gets a new lesson that replaces the written one', async () => {
+    const { course, model, teacher, lesson, close } = await shared();
+    const started = teacher.startLesson({ id: 'mine', prompt: 'Only the interference term' }) as Doc;
+    expect([started.turn.id, started.turn.status]).toEqual(['mine', 'running']);
+    await teacher.idle();
+    expect(course.records.lesson(lesson.id)!.replaced_by).toBe('mine');
+    expect(model.prompts[0].request).toContain('Only the interference term');
+    await close();
   });
 });
 

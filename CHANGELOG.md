@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.2.7
+
+- **Lessons that came with a shared course open at once.** Start lesson and Continue show the steps already written in the course, as they did before 1.0, instead of having the teacher write them again. Asking for a focus of your own still gets you a new lesson.
+
 ## 1.2.6
 
 - **The Studio tab stays on one line in Chinese** when a preference is waiting to be confirmed. The yellow dot now sits in the tab's corner instead of pushing the label onto two lines.

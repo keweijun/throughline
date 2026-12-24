@@ -22,6 +22,11 @@ import { Learning } from './learning';
 
 type Worker = { controller: AbortController; done: Promise<void>; channel: string };
 type Pending = { events: Doc[] };
+/** A step started (`launch`: its turn, to run) or revealed (`completed`: its turn, already written to its end). */
+type Begun = { result: Doc; launch: Doc | null; completed?: string | null };
+
+/** The hidden turn of the lesson's next step when a course package brought it written (ADR 0020). */
+const nextWritten = (lesson: Doc) => ((lesson.steps as Doc[]).find((s) => !s.turn_id)?.written as string | undefined) ?? null;
 
 /** A channel served outside the lesson flow (a chapter build, and lane A's background work): its own prompt and its
  * own hook when a turn completes. Registered with `teacher.channel(name, handler)`. */
@@ -110,7 +115,7 @@ export class Teacher {
   startLesson(body: { id?: string; prompt?: string; kind?: string }): Doc {
     const id = body.id || crypto.randomUUID();
     const prompt = (body.prompt ?? '').trim();
-    const created = this.course.write((r, plan) => {
+    const created = this.course.write((r, plan): Begun => {
       let position = r.setting<Doc>('position') ?? {};
       if (!position.concept_id) {
         if (!plan.route.length) throw new OperationError('no_route', 'Plan a course route first');
@@ -127,9 +132,16 @@ export class Teacher {
       const conceptId = position.concept_id as string;
       const existing = this.existing(id);
       if (existing) return { result: existing, launch: null };
+      // A retried Start that revealed a written step: the step keeps the request's id, its turn has its own.
+      const done = r.lessons().flatMap((l) => l.steps as Doc[]).find((s) => s.turn_id && s.request_id === id);
+      if (done) return { result: { turn: r.turn(done.turn_id as string), created: false }, launch: null };
       const taught = r.briefTurns().some((t) => t.channel === 'mainline' && t.concept_id === conceptId && !t.chapter_id);
       if (taught && body.kind !== 'new') return this.startTurn({ id, concept_id: conceptId, channel: 'mainline', prompt: prompt || W.DEFAULT_LESSON_REQUEST });
       this.ensureSingleMainline(id, 'Pause the current lesson before starting another');
+      // A course package brought this section's first step written (ADR 0020): a plain Start shows it, with no teacher
+      // turn. A request of the learner's own gets a new lesson instead.
+      const shared = taught || prompt ? undefined : r.lessons(conceptId).find((l) => !l.replaced_by && !(l.steps as Doc[])[0]?.turn_id && nextWritten(l));
+      if (shared) return this.reveal(r, plan, shared, nextWritten(shared)!, id);
       const ctx = ops.context(r, plan, conceptId);
       const outline = this.overviewSteps(r, plan, ctx)
         .filter((s): s is string => typeof s === 'string' && !!s.trim())
@@ -140,7 +152,23 @@ export class Teacher {
       ops.lessonStep(r, plan, { id, turn_id: id });
       return this.startTurn({ id, concept_id: conceptId, channel: 'mainline', prompt: request });
     });
+    return this.begun(created);
+  }
+
+  /** Shows a hidden turn, a step written ahead or one a course package brought, as the lesson's next step. */
+  private reveal(r: Course['records'], plan: ops.Plan, lesson: Doc, turnId: string, requestId: string): Begun {
+    ops.lessonStep(r, plan, { id: lesson.id, turn_id: turnId, request_id: requestId });
+    const turn = r.turn(turnId)!;
+    // A revealed step still being written now streams to the page; one already complete is taught.
+    const worker = this.workers.get(`${turn.id}\n${turn.attempt}`);
+    if (worker) worker.channel = 'mainline';
+    return { result: { turn, created: true, prepared: true }, launch: null, completed: turn.status === 'completed' ? turnId : null };
+  }
+
+  /** After the write that started or revealed a step commits: launches its turn, or runs a complete one's hooks. */
+  private begun(created: Begun): Doc {
     if (created.launch) this.launch(created.launch);
+    if (created.completed) this.completed(created.completed);
     return created.result;
   }
 
@@ -156,10 +184,11 @@ export class Teacher {
       : [`Develop an intuitive picture of ${title}`, 'Identify key relationships, notation, and conditions', 'Check understanding with an example, then try exercises'];
   }
 
-  /** Navigation.continue_lesson: teach the next planned step, revealing the prepared one when its prompt still applies. */
+  /** Navigation.continue_lesson: teach the next planned step, revealing the one a course package brought written, or the
+   * prepared one when its prompt still applies. */
   continueLesson(lessonId: string, body: { id?: string }): Doc {
     const id = body.id || crypto.randomUUID();
-    const created = this.course.write((r, plan) => {
+    const created = this.course.write((r, plan): Begun => {
       const lesson = r.lesson(lessonId);
       if (!lesson) throw new OperationError('unknown_lesson', lessonId);
       const existing = this.existing(id);
@@ -170,22 +199,13 @@ export class Teacher {
       const done = (lesson.steps as Doc[]).find((s) => s.request_id === id);
       if (done) return { result: { turn: r.turn(done.turn_id as string), created: false }, launch: null };
       this.ensureSingleMainline(id, 'Pause the current lesson before starting another');
-      const prepared = this.prepared(r, lesson);
-      if (!prepared) {
-        this.dropPrepared();
-        ops.lessonStep(r, plan, { id: lessonId, turn_id: id });
-        return this.startTurn({ id, concept_id: lesson.concept_id as string, channel: 'mainline', prompt: W.STEP_CONTINUE_REQUEST });
-      }
-      ops.lessonStep(r, plan, { id: lessonId, turn_id: prepared.id, request_id: id });
-      const turn = r.turn(prepared.id as string)!;
-      // A revealed prepared step still being written now streams to the page; one already complete is taught.
-      const worker = this.workers.get(`${turn.id}\n${turn.attempt}`);
-      if (worker) worker.channel = 'mainline';
-      return { result: { turn, created: true, prepared: true }, launch: null, completed: turn.status === 'completed' ? (turn.id as string) : null };
+      const ready = nextWritten(lesson) ?? (this.prepared(r, lesson)?.id as string | undefined);
+      if (ready) return this.reveal(r, plan, lesson, ready, id);
+      this.dropPrepared();
+      ops.lessonStep(r, plan, { id: lessonId, turn_id: id });
+      return this.startTurn({ id, concept_id: lesson.concept_id as string, channel: 'mainline', prompt: W.STEP_CONTINUE_REQUEST });
     });
-    if (created.launch) this.launch(created.launch);
-    if ('completed' in created && created.completed) this.completed(created.completed);
-    return created.result;
+    return this.begun(created);
   }
 
   /** Navigation.answer_check: recorded at once, no model turn; a miss rewrites the prepared step with a repair. */
@@ -270,7 +290,7 @@ export class Teacher {
         taught.length === steps.length ||
         position.concept_id !== lesson.concept_id ||
         lesson.replaced_by ||
-        steps.find((s) => !s.turn_id)?.written ||
+        nextWritten(lesson) ||
         turns.get(taught[taught.length - 1].turn_id as string)?.status !== 'completed' ||
         [...turns.values()].some((t) => t.channel === 'mainline' && t.status === 'running')
       )

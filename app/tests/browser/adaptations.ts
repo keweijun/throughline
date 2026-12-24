@@ -67,21 +67,21 @@ export const REWRITES: SpecRewrite[] = [
   },
   {
     spec: 'reader.spec.ts',
-    reason: "A citation's card quotes a page's reading and shows any other page as a picture; these tests check the excerpt, so their page is a reading.",
+    reason: "A citation's card shows a PDF page as a picture; this test checks the excerpt, so its page has no picture, like a text source's.",
     find: "json: { ...(await response.json()), text } }",
-    replace: "json: { ...(await response.json()), text, reading: true } }",
+    replace: "json: { ...(await response.json()), text, image_url: null } }",
   },
   {
     spec: 'reader.spec.ts',
-    reason: "A citation's card quotes a page's reading and shows any other page as a picture; this test checks the title against an excerpt.",
+    reason: "A citation's card shows a PDF page as a picture; this test checks the title against an excerpt, so its page has no picture.",
     find: "json: { ...(await response.json()), title } }",
-    replace: "json: { ...(await response.json()), title, reading: true } }",
+    replace: "json: { ...(await response.json()), title, image_url: null } }",
   },
   {
     spec: 'reader.spec.ts',
-    reason: "A citation's card quotes a page's reading and shows any other page as a picture: the fixture's page has no reading, so mark it read to check its excerpt.",
+    reason: "A citation's card shows a PDF page as a picture; this test checks the excerpt, so its page has no picture, like a text source's.",
     find: "  const peek = page.getByRole('tooltip');\n  // Background preparation can re-render the lesson under a still mouse; hover again until the peek opens.",
-    replace: "  await page.route('**/api/sources/**/page-2', async (route) => {\n    const response = await route.fetch();\n    await route.fulfill({ response, json: { ...(await response.json()), reading: true } });\n  });\n  const peek = page.getByRole('tooltip');\n  // Background preparation can re-render the lesson under a still mouse; hover again until the peek opens.",
+    replace: "  await page.route('**/api/sources/**/page-2', async (route) => {\n    const response = await route.fetch();\n    await route.fulfill({ response, json: { ...(await response.json()), image_url: null } });\n  });\n  const peek = page.getByRole('tooltip');\n  // Background preparation can re-render the lesson under a still mouse; hover again until the peek opens.",
   },
   {
     spec: 'studio.spec.ts',

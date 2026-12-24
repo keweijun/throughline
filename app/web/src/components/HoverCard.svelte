@@ -45,23 +45,29 @@
   /**
    * A card that opens over the page from something the learner points at: a citation's page, a concept, a note or a
    * question. One frame, one placement and one motion for all of them, so they read as one kind of thing. It sits
-   * below the anchor, or above it near the window's foot, inside the window's edges. `size` is `compact` (notes and
-   * questions, which only preview) or `wide` (cards with more to read or follow). `interactive` cards keep the
-   * pointer (their links and buttons work, and moving into them keeps them open); others let it pass through.
+   * below the anchor, or above it near the window's foot, inside the window's edges. `height` is about how
+   * tall the card can get, for choosing the side; `--room` is the height that side has, for content that can size itself
+   * to it. `size` is `compact` (notes and questions, which only preview) or `wide` (cards with more to read or follow).
+   * `interactive` cards keep the pointer (their links and buttons work, and moving into them keeps them open), and so do
+   * cards with `onclick`, where a click anywhere does what a click on the anchor does; others let it pass through.
    */
   let {
     anchor,
     size = 'compact',
+    height = 260,
     interactive = false,
     label,
+    onclick,
     onpointerenter,
     onpointerleave,
     children,
   }: {
     anchor: DOMRect;
     size?: 'compact' | 'wide';
+    height?: number;
     interactive?: boolean;
     label?: string;
+    onclick?: () => void;
     onpointerenter?: () => void;
     onpointerleave?: () => void;
     children: Snippet;
@@ -71,19 +77,23 @@
   const MARGIN = 12;
   const width = $derived(size === 'wide' ? 352 : 320);
   // Below unless the card would run past the window's foot and there is more room above.
-  const above = $derived(anchor.bottom + 260 > window.innerHeight && anchor.top > window.innerHeight - anchor.bottom);
+  const above = $derived(anchor.bottom + height > window.innerHeight && anchor.top > window.innerHeight - anchor.bottom);
+  const room = $derived((above ? anchor.top : window.innerHeight - anchor.bottom) - GAP - MARGIN);
   const left = $derived(Math.max(MARGIN, Math.min(anchor.left - 16, window.innerWidth - width - MARGIN)));
 </script>
 
 <div
   class="hover-card popover {size}"
-  class:interactive
+  class:interactive={interactive || !!onclick}
+  class:clickable={!!onclick}
   style:left="{left}px"
   style:top={above ? undefined : `${anchor.bottom + GAP}px`}
   style:bottom={above ? `${window.innerHeight - anchor.top + GAP}px` : undefined}
+  style:--room="{room}px"
   role={interactive ? 'dialog' : 'tooltip'}
   aria-label={label}
   transition:pop={{ from: above ? 'below' : 'above' }}
+  {onclick}
   {onpointerenter}
   {onpointerleave}
 >
@@ -115,6 +125,10 @@
 
   .interactive {
     pointer-events: auto;
+  }
+
+  .clickable {
+    cursor: pointer;
   }
 
   /* The parts every card is made of: an eyebrow line, a title, body text, a list of short entries, and a foot. */

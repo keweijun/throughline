@@ -12,7 +12,7 @@
   import { host } from '../lib/host.svelte';
   import { markdown, labelFor } from '../lib/markdown';
   import { passage } from '../lib/passage.svelte';
-  import { evidenceLabel, helpLabels, partLabels, partStatuses, solved as isSolved } from '../lib/format';
+  import { evidenceLabel, helpLabels, missedPart, partLabels, partStatuses, severalPartsOpen, solved as isSolved } from '../lib/format';
   import AttachedImages from './AttachedImages.svelte';
   import SuggestedMemory from './SuggestedMemory.svelte';
   import Composer from './Composer.svelte';
@@ -84,6 +84,8 @@
     const part = task.parts?.[i];
     return (typeof part === 'object' && part.label) || t('Part {number}', { number: i + 1 });
   };
+  // With several parts still open, the box says they need not be answered together.
+  const severalOpen = $derived(severalPartsOpen(task));
   const partsCorrect = (statuses: string[]) => ({ correct: statuses.filter((s) => s === 'correct').length, total: statuses.length });
   const composing = $derived(!solved || reopened || answer.trim() !== '' || images.length > 0);
   const latestAssessment = $derived(task.history.map((h) => h.action).lastIndexOf('assess'));
@@ -130,7 +132,7 @@
   const status = $derived.by(() => {
     if (task.status === 'deferred') return { label: t('Saved for later'), tone: 'caution' };
     if (task.status === 'skipped') return { label: task.skip_reason ? t('Skipped · {reason}', { reason: t(skipReasons[task.skip_reason]) }) : t('Skipped'), tone: 'plain' };
-    if (lastAssessment && parts.length > 1 && !solved) return { label: t('{correct}/{total} parts correct', partsCorrect(parts)), tone: 'caution' };
+    if (lastAssessment && parts.length > 1 && !solved) return { label: t('{correct}/{total} parts correct', partsCorrect(parts)), tone: missedPart(task) ? 'caution' : 'accent' };
     if (lastAssessment?.kind) {
       const tone = lastAssessment.kind === 'needs_work' ? 'caution' : lastAssessment.kind === 'independent' || lastAssessment.kind === 'retest_passed' ? 'good' : 'accent';
       return { label: evidenceLabel(lastAssessment.kind), tone };
@@ -372,7 +374,7 @@
         value={asking ? question : answer}
         onvalue={(value) => drafts.set(asking ? askKey : draftKey, value)}
         label={asking ? t("Question about this exercise") : t("Exercise answer")}
-        placeholder={asking ? t("What does this exercise or one of its parts mean?") : t("Your answer, or a photo of your work. $…$ for math")}
+        placeholder={asking ? t("What does this exercise or one of its parts mean?") : severalOpen ? t("Answer one part at a time or several together, or add a photo of your work. $…$ for math") : t("Your answer, or a photo of your work. $…$ for math")}
         submitLabel={asking ? t("Ask") : t("Check answer")}
         disabled={busy}
         onsubmit={() => (asking ? ask() : act('assess'))}

@@ -6,6 +6,7 @@
 // it, "go silent" starts a turn and then stops answering anything, "ignore stop"
 // keeps running and answers `turn/interrupt` without ever ending the turn, "interview" asks two questions in its answer,
 // "intake" asks three the same way and works on, before and after they are answered, until it is stopped, as Codex does,
+// "one step fails" runs three steps through PowerShell, of which the first fails, and works on until it is stopped,
 // "links" answers with links to files; anything else replies "done". A turn with an output schema writes a chat's title
 // from the first words of its prompt. Thread ids in a file `held` beside the log are open in another Codex, which alone
 // may write to them; those in `unindexed` are missing from Codex's index of its threads. With `old` it lacks `turn/steer`, as an older Codex would.
@@ -211,6 +212,18 @@ async function handle(request: Doc) {
         ],
       });
       read(2);
+    } else if (text.includes('one step fails')) {
+      const pwsh = String.raw`"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command `;
+      const steps: Doc[] = [
+        { type: 'commandExecution', command: `${pwsh}'python check.py'`, status: 'failed', commandActions: [{ type: 'unknown', command: 'python check.py' }], aggregatedOutput: '', exitCode: 1 },
+        { type: 'imageView', path: 'page.png' },
+        { type: 'commandExecution', command: `${pwsh}'python build.py'`, status: 'completed', commandActions: [{ type: 'unknown', command: 'python build.py' }], aggregatedOutput: '', exitCode: 0 },
+      ];
+      steps.forEach((step, n) => {
+        const item = { ...step, id: `${turn}-s${n}` };
+        note('item/completed', { threadId: tid, turnId: turn, item });
+        turns[turn].items.push(item);
+      });
     } else if (text.includes('links')) {
       message(tid, turn, 'Updated [outline.md](waves/outline.md) from [the reading](waves/inputs/reading.md:3); see [Codex](https://example.com/codex) and [the top](#top).');
       finish(tid, turn);

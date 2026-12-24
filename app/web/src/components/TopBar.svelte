@@ -186,6 +186,7 @@
   }
 
   .place {
+    position: relative;
     display: inline-flex;
     justify-content: center;
     align-items: center;
@@ -198,6 +199,7 @@
     color: var(--ink-soft);
     font-size: var(--course-label);
     font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
   }
 
@@ -211,8 +213,11 @@
     font-weight: 700;
   }
 
+  /* The dot sits in the corner, so the label keeps its place and its one line. */
   .dot {
-    flex: none;
+    position: absolute;
+    top: 0.4rem;
+    right: 0.4rem;
     width: 0.5rem;
     height: 0.5rem;
     border-radius: 50%;
@@ -306,12 +311,6 @@
       min-height: var(--control);
       padding: 0;
     }
-
-    .dot {
-      position: absolute;
-      margin: -1.45rem 0 0 1.45rem;
-    }
-
   }
 
   /* On a phone the three places tighten, so nothing scrolls sideways. */

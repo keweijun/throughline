@@ -53,3 +53,23 @@ test('keyboard focus reveals note actions and a written highlight still asks bef
   await expect(item).toContainText('Compare the two paths');
   expect(errors).toEqual([]);
 });
+
+test("a section note shows its words with its actions beside them, and no heading", async ({ page, course }) => {
+  const { errors } = await course('navigation_browser_fixture');
+  await page.getByRole('button', { name: 'Start lesson' }).click();
+  await page.locator('#toggle-notes').click();
+  await page.locator('#section-note').click();
+  await page.keyboard.type('Look at this again');
+  await page.keyboard.press('Control+Enter');
+  const item = page.locator('.notes-panel .item.note');
+  await expect(item.locator('.text')).toHaveText('Look at this again');
+  await expect(item.locator('.kind')).toHaveClass(/visually-hidden/);
+  const words = (await item.locator('.text').boundingBox())!;
+  const actions = (await item.locator('.actions').boundingBox())!;
+  expect(Math.abs(words.y + words.height / 2 - actions.y - actions.height / 2)).toBeLessThan(4);
+  await item.hover();
+  await item.getByRole('button', { name: 'Edit' }).click();
+  await expect(item.getByRole('textbox', { name: 'Note' })).toBeVisible();
+  await expect(item.locator('.text')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

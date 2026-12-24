@@ -14,77 +14,22 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # What is left in Python and still used: the release script, and the 0.x commands that hand over to the 1.x installer.
+  # The rest of the Python app is only a reference for the bun job's comparisons, and its own tests do not run.
   python:
-    name: Python ${{ matrix.python }} on ${{ matrix.os }}
+    name: Release script and 0.x redirect on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-latest, python: '3.10' }
-          - { os: ubuntu-latest, python: '3.13' }
-          - { os: macos-latest, python: '3.13' }
-          - { os: windows-latest, python: '3.13' }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
-      - run: python -m pip install -e ".[pdf,dev]"
-      - run: python -m unittest discover -s tests
-
-  web:
-    name: Interface build
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      - run: npm run check
-      - run: npm run licenses
-      - run: npm run build
-      - name: The committed throughline/web_dist is the build of web/src
-        run: |
-          if [ -n "$(git status --porcelain -- ../throughline/web_dist)" ]; then
-            git status --short -- ../throughline/web_dist
-            echo "::error::throughline/web_dist is out of date: run npm run build in web/ and commit it."
-            exit 1
-          fi
-
-  browser:
-    name: Browser tests
-    runs-on: ubuntu-latest
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      # The browser tests start fixture hosts with .venv's Python, as in development.
-      - run: python -m venv .venv && .venv/bin/python -m pip install -e ".[pdf,dev]"
-      - run: npm ci
-        working-directory: web
-      - run: npx playwright install --with-deps chromium
-        working-directory: web
-      - run: npx playwright test
-        working-directory: web
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-results
-          path: web/test-results
-          retention-days: 7
+      - run: python -m pip install -e "."
+      - run: python -m unittest tests.test_release tests.test_redirect tests.test_setup.Commands
 
   # The TypeScript app (app/, docs/rewrite.md). The prompt comparison in bun test runs the Python app from .venv.
   bun:
@@ -105,16 +50,16 @@ jobs:
         working-directory: .
       - run: bun install --frozen-lockfile
       - run: bun run check
+      - run: bun scripts/check-licenses.ts
       # The page, which tests that start a host serve.
       - run: bun run build:web
       - run: bun test
 
-  # The Python app's browser specs (web/tests, unchanged) against the new app, for every spec whose fixture hosts are
-  # ported (app/tests/browser/hosts). Reported, not required, until each lane's page catches up with its specs.
+  # The app's own browser specs, and the Python app's (web/tests, unchanged) for every spec whose fixture hosts are
+  # ported (app/tests/browser/hosts).
   bun-browser:
     name: Bun browser tests
     runs-on: ubuntu-latest
-    continue-on-error: true
     defaults:
       run:
         working-directory: app
@@ -265,7 +210,7 @@ jobs:
 
   release:
     name: Release
-    needs: [python, web, browser, bun, build-artefacts, install-walkthrough]
+    needs: [python, bun, bun-browser, build-artefacts, install-walkthrough]
     # Only main releases; no other branch ever tags, publishes or moves stable.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

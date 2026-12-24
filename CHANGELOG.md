@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.4.1
+
+- **The license notices cover everything Throughline includes.** Settings → About links to them; some packages were missing or listed at an older version. Nothing else changes in the app.
+
 ## 1.4.0
 
 - **Checking an answer is less rigid.** You can leave out work that only repeats what you already showed, such as the same calculation for another component, and just say so: the teacher accepts it and gives you the results you left out. If the part you skipped has something new in it, the teacher names that and asks only for it. A forgotten unit or a typo is pointed out without costing you the part.

@@ -2,7 +2,7 @@
 the error codes they name. Operations run on a copy of the newest fixture course, a course a learner has studied.
 
 A result keeps every field it returned through 1.x, so each check lists the fields the result has now; a new field is
-fine, a missing one is a 2.0 change. The operation names themselves are checked in test_stable_operations.py, the
+fine, a missing one is a 2.0 change. The operation names themselves are checked in app/tests/stable-operations.test.ts, the
 course formats in test_course_fixtures.py and course packages in test_package_fixtures.py.
 """
 import json

@@ -151,15 +151,13 @@ The last form is the operation entry point the skill uses; it reads one JSON req
 ```sh
 python -m venv .venv
 .venv/bin/python -m pip install -e ".[pdf,dev]"    # Windows: .venv\Scripts\python.exe
-.venv/bin/python -m unittest discover -s tests
-.venv/bin/throughline setup                     # copy this checkout's skill to Codex; rerun after editing it
 
-cd web && npm install
-GL_HOST=http://127.0.0.1:8765 npm run dev          # hot-reloading UI against a running host
-npm run check && npm run build                     # type check, then write throughline/web_dist (commit it)
-npx playwright test                                # browser tests against disposable fixture courses
+cd app && bun install
+bun run start                                      # the page and the host it needs
+bun run check && bun run build:web && bun test     # type check and tests; some compare with the Python app in .venv
+bun scripts/browser-tests.ts                       # browser tests against disposable fixture courses
 ```
 
-Read [architecture](docs/architecture.md), the [glossary](GLOSSARY.md) and the [decisions](docs/adr/) before larger changes; agent instructions are in [AGENTS.md](AGENTS.md). Tasks live in GitHub Issues. CI runs all of the above on every pull request; a version bump merged to `main` is tagged, released with its [CHANGELOG.md](CHANGELOG.md) entry and becomes what learners install ([ADR 0021](docs/adr/0021-releases-are-tagged-from-main.md)).
+Read [architecture](docs/architecture.md), the [glossary](GLOSSARY.md) and the [decisions](docs/adr/) before larger changes; agent instructions are in [AGENTS.md](AGENTS.md). Tasks live in GitHub Issues. CI runs these checks on every pull request; a version bump merged to `main` is tagged, released with its [CHANGELOG.md](CHANGELOG.md) entry and becomes what learners install ([ADR 0021](docs/adr/0021-releases-are-tagged-from-main.md)).
 
 Throughline is licensed under [MIT](LICENSE); bundled dependencies keep the licenses listed in [third-party notices](THIRD_PARTY_LICENSES.md). The Python package is named `throughline` (`codex-guided-learning` before 0.5.1) and the command `throughline`.

@@ -1058,7 +1058,8 @@ class Course {
       if (step.request_id && step.turn_id !== step.request_id && this.#optimistic.delete(step.request_id)) live.rows('turns').delete(JSON.stringify([step.request_id]));
       if (!step.has_check || this.checks.has(`${step.lesson_id}/${step.position}`)) return;
       const lesson = live.get('lessons', step.lesson_id) as Lesson | undefined;
-      if (lesson) void this.openSection(lesson.section_id);
+      // A load already under way may have been answered before the check was stored.
+      if (lesson) void this.reloadSection(lesson.section_id);
     }
   }
 

@@ -8,6 +8,10 @@ What changed for learners in each release of Throughline, newest first. Each rel
 - **Doing only some parts of an exercise is fine.** The teacher says yes when you ask, and parts you leave open no longer make an exercise "need another try".
 - **The answer box says you can answer one part at a time** when an exercise has several.
 
+## 1.3.4
+
+- **A step's check question no longer goes missing.** If the step finished while the page was still loading its section, the question stayed hidden until you reloaded the page. This was most likely on a slow connection.
+
 ## 1.3.3
 
 - **Starting a new course's lesson right after opening it shows its text at once.** If you pressed Start lesson while the page was still loading, the part already written could stay hidden until more arrived.

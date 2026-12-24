@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.3.4
+
+- **A step's check question no longer goes missing.** If the step finished while the page was still loading its section, the question stayed hidden until you reloaded the page. This was most likely on a slow connection.
+
 ## 1.3.3
 
 - **Starting a new course's lesson right after opening it shows its text at once.** If you pressed Start lesson while the page was still loading, the part already written could stay hidden until more arrived.

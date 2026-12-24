@@ -25,7 +25,8 @@ serve({
     turn.emit({ kind: 'delta', text: opening });
     if (number === '1' && !own && (await turn.cancel.wait(3))) return;
     turn.emit({ kind: 'delta', text: ' Written to the end.' });
-    const block = { title: number === '1' ? 'Path amplitudes' : 'Adding amplitudes', remaining: number === '1' ? [{ title: 'Adding amplitudes' }] : [] };
+    const check = { idea: 'adding amplitudes', question: 'What is added?', options: [{ text: 'Amplitudes', explanation: 'They add first.' }, { text: 'Probabilities', explanation: 'They come after.' }], correct: 0 };
+    const block = number === '1' ? { title: 'Path amplitudes', remaining: [{ title: 'Adding amplitudes' }] } : { title: 'Adding amplitudes', remaining: [], check };
     reply(turn, `${opening} Written to the end.\n<lesson-step>${JSON.stringify(block)}</lesson-step>`);
   }),
 });

@@ -11,6 +11,16 @@ async function ahead(page: Page) {
   });
 }
 
+/** How many lesson steps have a check question, as the course stores them. */
+async function checks(page: Page) {
+  return page.evaluate(async () => {
+    const session = await (await fetch('/api/session')).json();
+    const live = await (await fetch(`/api/courses/${session.courses[0].key}/live`)).json();
+    const { columns, rows } = live.tables.lesson_steps;
+    return rows.filter((r: unknown[]) => r[columns.indexOf('has_check')]).length;
+  });
+}
+
 test('a new course has its first step ready when the learner starts', async ({ page, course }) => {
   const { errors } = await course('first_step_browser_fixture');
   const start = page.getByRole('button', { name: 'Start lesson' });
@@ -75,4 +85,29 @@ test('starting before the section has loaded still shows what is written so far'
   release();
   await expect(lesson).toContainText('Each path carries a complex amplitude.', { timeout: 1000 });
   await expect(lesson).toHaveAttribute('data-streaming', '');
+});
+
+test('a check question stored while the section loads is shown', async ({ page, course }) => {
+  // The section's texts, read before the step ended, arrive after it: its check is not in them.
+  await course('first_step_browser_fixture');
+  await expect.poll(() => ahead(page), { timeout: 10_000 }).toEqual(['completed']);
+  await page.getByRole('button', { name: 'Start lesson' }).click();
+  await page.getByRole('region', { name: 'Step 1 of 2' }).getByRole('button', { name: 'Continue' }).waitFor();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let holding = false;
+  await page.route('**/api/courses/*/sections/wave', async (route) => {
+    const response = await route.fetch();
+    if (!holding) {
+      holding = true;
+      await held;
+    }
+    await route.fulfill({ response });
+  });
+  await page.reload();
+  await expect.poll(() => holding).toBe(true);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect.poll(() => checks(page)).toBe(1);
+  release();
+  await expect(page.getByRole('group', { name: 'Check question' })).toContainText('What is added?');
 });

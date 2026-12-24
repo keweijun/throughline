@@ -45,6 +45,19 @@ export const partStatuses = (task: Task): PartStatus[] => {
 /** An exercise is solved when every part is correct. */
 export const solved = (task: Task) => partStatuses(task).every((s) => s === 'correct');
 
+/** Whether some part was answered and is not right yet; parts simply left for later are not a miss (ADR 0011). */
+export const missedPart = (task: Task) => partStatuses(task).some((s) => s === 'partly_correct' || s === 'not_yet');
+
+/** Whether several parts are open and the question shows them. A drill question may keep its parts out of the question,
+ * as a checklist for assessing an explanation (ADR 0025), so there each part's label must appear in it. */
+export const severalPartsOpen = (task: Task) =>
+  partStatuses(task).filter((s) => s !== 'correct').length > 1 &&
+  (!task.session_id ||
+    task.parts!.every((part) => {
+      const label = typeof part === 'object' ? part.label : /^\s*([(（]?\w{1,3}[)）.、])/.exec(part)?.[1];
+      return !!label && task.question.includes(label);
+    }));
+
 export const partLabels: Record<PartStatus, { label: MessageKey; tone: Tone }> = {
   correct: { label: 'Correct', tone: 'good' },
   partly_correct: { label: 'Partly correct', tone: 'accent' },

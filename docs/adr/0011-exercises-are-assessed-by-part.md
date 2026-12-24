@@ -12,6 +12,16 @@ An exercise lists its **exercise parts** (an exercise without subquestions has o
 
 Assistance stays per exercise: a solved exercise is `independent` only if no hint, key steps or solution was used on it, otherwise `hinted`, as before. Assessment feedback counts as help only when it marks an answered part `partly_correct` or `not_yet`, since it may then reveal a method or answer; feedback that only confirms correct parts is no help, so a learner answering part by part can still solve an exercise independently. `evidence.assess` keeps `outcome` (`passed` exactly when the exercise becomes solved, else `needs_work`) and adds the part statuses, so existing evidence and the chapter quiz (ADR 0008), which read `outcome`, stay valid. The review schedule also reads the part statuses: a review assessment that finds only correct and unanswered parts is neither a pass nor a miss (ADR 0008). Review and quiz questions have parts like any exercise.
 
+## Assessing what a part is for
+
+Assessments were strict about form. A learner who had worked out one component and wrote "the same for the others, I won't compute them" was `partly_correct` for the missing working, as was one who dropped a unit, and one who asked to do only part of an exercise was told what was still missing. The teacher now judges each part by what it is there to test:
+
+- Work that only repeats what the learner has already shown may be left out, up to a whole part. Saying so is enough: the part is `correct`, and the feedback states the results left out. When what was left out holds something not shown yet, the feedback names that and asks for it alone.
+- A slip that leaves the understanding clear is mentioned in the feedback and does not lower the status.
+- Doing only some of the parts is the learner's choice. The teacher does not press for the rest and says yes when asked. A part left open is not a miss: the interface counts an exercise as needing another try only when an answered part is not right yet.
+
+What counts as repetition is the teacher's judgment; no rule or count decides it. There is no separate status for a part the learner is done with: it stays `not_attempted`, and Skip closes the exercise. The answer box says that parts can be answered one at a time.
+
 ## Asking and skipping
 
 - Asking what an exercise or part means is its own action. It is answered like a short side question and never assessed. Learners also type questions into the answer box; an assessment that addresses no part (every part `not_attempted`) is kept as an ask, with no assessment and no evidence, and the teacher is told to treat such a submission as a question (issue #178).

@@ -838,6 +838,7 @@ const messages = {
   "What should be different": "希望有什么不同",
   "Writing another exercise": "正在再出一道练习",
   "You've had help on this one, so a correct answer will count as solved with help.": "这道题你已用过帮助，答对也会记为在帮助下完成。",
+  "Answer one part at a time or several together, or add a photo of your work. $…$ for math": "可以一次只答一小题，也可以几题一起答，或附上解题过程的照片。公式用 $…$",
   "Your answer, or a photo of your work. $…$ for math": "写下答案，或附上解题过程的照片。公式用 $…$",
   "Your question": "你的问题",
   "earlier exercise from {section}": "来自“{section}”的旧练习",

@@ -151,6 +151,8 @@ function drawFigure(figure: Figure, page: string) {
     // a soft placeholder shows until then, and the description if it never loads.
     const frame = document.createElement('div');
     frame.className = 'figure-frame loading';
+    // Another figure gets a frame of its own when the text is drawn again: this one follows its own picture's loading.
+    frame.dataset.figure = figure.id;
     if (figure.aspect) frame.style.setProperty('--aspect', String(figure.aspect));
     const image = document.createElement('img');
     image.alt = figure.description;

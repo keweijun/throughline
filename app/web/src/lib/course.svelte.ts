@@ -1015,7 +1015,9 @@ class Course {
       const held = this.#held.get(delta.turn) ?? [];
       if (held.length < 2000) held.push(delta);
       this.#held.set(delta.turn, held);
-      this.ensureText(delta.turn);
+      // Text shown while a gap in it is filled is fetched again if that failed.
+      if (!this.texts.has(delta.turn)) this.ensureText(delta.turn);
+      else if (!this.#loadingTurns.has(delta.turn)) void this.#fetchTurn(delta.turn);
       return;
     }
     if (delta.attempt !== reached.attempt || delta.sequence <= reached.sequence) return;
@@ -1023,8 +1025,7 @@ class Course {
       this.texts.set(delta.turn, (this.texts.get(delta.turn) ?? '') + delta.text);
       reached.sequence = delta.sequence;
     } else {
-      // A gap: some deltas never arrived. The stored text and unstored deltas fill it.
-      this.texts.delete(delta.turn);
+      // A gap: some deltas never arrived. The stored text and unstored deltas fill it; the text so far stays on the page.
       this.#reached.delete(delta.turn);
       void this.#fetchTurn(delta.turn);
     }

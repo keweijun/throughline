@@ -2,6 +2,11 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.3.2
+
+- **Pictures and pop-up cards no longer flicker while a lesson is being written.** A source figure stays still, the card for a citation or a concept stays open, and text you have selected stays selected as more text arrives. The same goes for answers to your questions.
+- A lesson being written no longer disappears for a moment when the connection drops part of it.
+
 ## 1.3.1
 
 - **Pointing at a citation shows the page itself for every PDF.** Pages Codex had read were quoted as text instead, which ran a slide's bullets, code and tables together into one paragraph. Text sources such as Markdown are still quoted.

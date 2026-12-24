@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.3.5
+
+- **The license notices cover everything Throughline includes.** Settings → About links to them; some packages were missing or listed at an older version. Nothing else changes in the app.
+
 ## 1.3.4
 
 - **A step's check question no longer goes missing.** If the step finished while the page was still loading its section, the question stayed hidden until you reloaded the page. This was most likely on a slow connection.

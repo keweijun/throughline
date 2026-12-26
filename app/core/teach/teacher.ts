@@ -14,7 +14,7 @@ import { buildPrompt, missedCheck, preparationUsed, sectionGoal, sendsImages, so
 import { executeOn } from '../ops/registry';
 import '../ops/modules';
 import * as W from './wording';
-import { STEP_REPLY, taggedObject } from './reply';
+import { stepReply } from './reply';
 import { resolveDeferred } from '../ops/teaching';
 import { streamResume } from '../ops/streaming';
 import { Learning } from './learning';
@@ -642,7 +642,7 @@ export class Teacher {
 
   /** Navigation._record_step: an invalid plan or check is dropped without losing the other. */
   private recordStep(lessonId: string, turn: Doc): void {
-    const reply = taggedObject(STEP_REPLY, turn.final_text);
+    const reply = stepReply(turn.final_text);
     let fields: Doc = reply ? Object.fromEntries(['title', 'remaining', 'check'].filter((k) => k in reply).map((k) => [k, reply[k]])) : {};
     for (;;) {
       try {

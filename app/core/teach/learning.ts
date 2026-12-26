@@ -12,7 +12,7 @@ import { BACKGROUND, PREPARED_STEP } from '../course/operations';
 import type { Teacher } from './teacher';
 import { runOp } from '../ops/registry';
 import * as F from './features';
-import { COURSE_CHANGE, DECISION, DRILL_QUESTIONS, MEMORY_NOTE, POINTS_BLOCK, SHEET_BLOCK, STEP_REPLY, STUDIO_OFFER, parseJson, stripNotes, taggedJson, taggedObject } from './reply';
+import { COURSE_CHANGE, DECISION, DRILL_QUESTIONS, MEMORY_NOTE, POINTS_BLOCK, SHEET_BLOCK, STUDIO_OFFER, parseJson, stepReply, stripNotes, taggedJson, taggedObject } from './reply';
 import { createHash } from 'node:crypto';
 import * as W from './wording';
 
@@ -161,7 +161,7 @@ export class Learning {
       const steps = list(lesson.steps);
       const number = steps.findIndex((s) => s.turn_id === turn.id) + 1;
       if (number < steps.length) return;
-      const reply = taggedObject(STEP_REPLY, turn.final_text) ?? {};
+      const reply = stepReply(turn.final_text) ?? {};
       const turns = steps.map((s) => s.turn_id ?? null);
       const stepTurn = (item: Doc) => {
         const step = item.step;

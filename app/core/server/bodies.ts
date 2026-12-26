@@ -5,11 +5,11 @@ import type { Doc } from '../db/record';
 import type { Records } from '../course/records';
 import { OperationError } from '../course/records';
 import { context, deferredList, language, type Plan } from '../course/operations';
-import { STEP_BLOCK } from '../teach/prompts';
+import { withoutStep } from '../teach/reply';
 
 /** What the learner sees of a reply: without the host's blocks (lesson-step, memory note, course change, key points). */
 export function shown(text: string): string {
-  return text.replace(STEP_BLOCK, '').replace(/\s*<(course-memory|course-change|key-points|teaching-decision)>[\s\S]*?(<\/\1>|$)/g, '');
+  return withoutStep(text).replace(/\s*<(course-memory|course-change|key-points|teaching-decision)>[\s\S]*?(<\/\1>|$)/g, '');
 }
 
 export function turnBody(r: Records, id: string): { id: string; text: string; source_refs: unknown[]; attempts: { attempt: number | null; status: string | null; text: string }[] } {

@@ -14,6 +14,10 @@ const MATH = /(```[\s\S]*?```|`[^`\n]*`)|(\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|
 const CITATION = /\[(?:Source|来源)\s+([^\s/\]]+)\s*\/\s*([^\]\s]+)\]/g;
 // Structured blocks a teacher reply ends with; the host reads them and the learner never sees them.
 const DECISION = /<teaching-decision>[\s\S]*$|\s*<lesson-step>[\s\S]*$/;
+// The lesson-step block written as a JSON code block without its tag, as the host reads it (core/teach/reply.ts).
+const STEP_FENCE = /\s*^```(?:json|lesson-step)?[ \t]*\n\s*(\{\s*"(?:title|remaining|check|key_points)"\s*:(?:(?!\n[ \t]*```)[\s\S])*)\n[ \t]*```[ \t]*(?=\s*(?:<[a-z]+-[a-z]+>|$(?![\s\S])))/m;
+// The code block a text being written ends in, while it could still become one.
+const STEP_FENCE_OPEN = /\s*^```(?:[a-z-]*|(?:json|lesson-step)?[ \t]*\n\s*(?:\{\s*(?:"[a-z_]*|"(?:title|remaining|check|key_points)"(?:(?!\n[ \t]*```)[\s\S])*)?)?)$(?![\s\S])/m;
 // The teacher's course memory note (ADR 0010), suggested course change, key points (ADR 0024) and a drill's questions
 // and Studio offer (ADR 0025), wherever they are and while they are still streaming.
 const MEMORY = /\s*<(course-memory|course-change|key-points|drill-questions|studio-request)>[\s\S]*?(<\/\1>|$)/g;
@@ -59,9 +63,10 @@ export function fileLink(href: string): FileLink | null {
   return line ? { path, line } : { path };
 }
 
-/** What a teacher reply shows the learner: without the structured blocks the host reads. */
-export function shownText(text: string) {
-  return text.replace(MEMORY, '').replace(DECISION, '');
+/** What a teacher reply shows the learner: without the structured blocks the host reads, whole or still being written. */
+export function shownText(text: string, streaming = false) {
+  const shown = text.replace(MEMORY, '').replace(DECISION, '').replace(STEP_FENCE, (block, json: string) => (/"remaining"\s*:\s*\[/.test(json) ? '' : block));
+  return streaming && endsInFence(shown) ? shown.replace(STEP_FENCE_OPEN, '') : shown;
 }
 
 /** The closed formulas in a text, as the renderer finds them: each one's TeX, where it sits, and whether it is display math. */
@@ -379,9 +384,10 @@ function patchChildren(node: Element, from: ParentNode & Node, added?: (child: C
 
 /** Renders sanitized Markdown, patching only what changed so streaming keeps pictures, open cards, selections and scroll. */
 export function render(node: HTMLElement, { text, breaks = false, refs = [], onSource, onFile, streaming }: MarkdownOptions) {
-  const key = locale.language + breaks + text + '\u0000' + refs.map((r) => r.source_id + r.unit_id).join();
+  const shown = shownText(text, streaming);
+  const key = locale.language + breaks + shown + '\u0000' + refs.map((r) => r.source_id + r.unit_id).join();
   if (node.dataset.key === key) return;
-  const fragment = parse(shownText(text), breaks);
+  const fragment = parse(shown, breaks);
   linkCitations(fragment, refs, onSource);
   linkFigures(fragment, onSource);
   linkFiles(fragment, onFile);

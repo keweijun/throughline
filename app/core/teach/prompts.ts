@@ -9,13 +9,13 @@ import { OperationError, type Records } from '../course/records';
 import * as ops from '../course/operations';
 import * as W from './wording';
 import * as F from './features';
+import { withoutStep } from './reply';
 import { linkable, readGraph } from '../ops/concept-graph';
 
 export const STABLE = ['route', 'chapters', 'learner_profile', 'language', 'context'];
 const WIDGETS = 'widgets';
 export const MAX_POINTS = 12;
 const KEY_POINT_FIELDS = ['statement', 'holds_when', 'common_mistake'];
-export const STEP_BLOCK = /\s*<lesson-step>[\s\S]*$/;
 
 /** Python's str.format for the wording's templates: {name} filled, {{ and }} unescaped. */
 export function pyFormat(template: string, values: Record<string, string | number> = {}): string {
@@ -159,7 +159,7 @@ export function stepOf(r: Records, turnId: string): [Doc | null, number | null] 
 function stepText(r: Records, turnId: string): string {
   const turn = r.turn(turnId);
   if (!turn) throw new OperationError('unknown_turn', turnId);
-  return ((turn.final_text as string) || '').replace(STEP_BLOCK, '');
+  return withoutStep((turn.final_text as string) || '');
 }
 
 /** Navigation.prompt */

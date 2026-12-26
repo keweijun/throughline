@@ -59,6 +59,29 @@ export function parseJson(text: unknown): unknown {
 
 // The blocks a teaching reply carries, as the Python app's patterns match them (`re.S`, non-greedy).
 export const STEP_REPLY = /<lesson-step>\s*(\{[\s\S]*?\})\s*<\/lesson-step>/;
+const STEP_BLOCK = /\s*<lesson-step>[\s\S]*$/;
+/** The same block written as a JSON code block without its tag, which some models do: the last thing in the reply but for
+ * other tagged blocks, told from a lesson's own JSON by its list of remaining steps. The page's copy is in
+ * web/src/lib/markdown.ts. */
+const STEP_FENCE = /\s*^```(?:json|lesson-step)?[ \t]*\n\s*(\{\s*"(?:title|remaining|check|key_points)"\s*:(?:(?!\n[ \t]*```)[\s\S])*)\n[ \t]*```[ \t]*(?=\s*(?:<[a-z]+-[a-z]+>|$(?![\s\S])))/m;
+const stepFence = (text: string) => {
+  const match = STEP_FENCE.exec(text);
+  return match && /"remaining"\s*:\s*\[/.test(match[1]) ? match : null;
+};
+
+/** A lesson step's plan, check and key points, or null when the reply has none that reads. */
+export function stepReply(text: unknown): Doc | null {
+  const raw = typeof text === 'string' ? text : '';
+  if (raw.includes('<lesson-step>')) return taggedObject(STEP_REPLY, raw);
+  return stepFence(raw) && taggedObject(STEP_FENCE, raw);
+}
+
+/** A lesson step's text without the block stepReply reads (an unfinished tagged one too). */
+export function withoutStep(text: string): string {
+  const shown = text.replace(STEP_BLOCK, '');
+  return stepFence(shown) ? shown.replace(STEP_FENCE, '') : shown;
+}
+
 export const MEMORY_NOTE = /<course-memory>\s*(\{[\s\S]*?\})\s*<\/course-memory>/;
 export const COURSE_CHANGE = /<course-change>\s*(\{[\s\S]*?\})\s*<\/course-change>/;
 export const POINTS_BLOCK = /<key-points>\s*(\{[\s\S]*?\})\s*<\/key-points>/;

@@ -1100,6 +1100,8 @@ dialog::backdrop {
   border: 1px solid var(--rule);
   font-size: 0.85rem;
   line-height: 1.55;
+  /* Scroll a long line in place instead of letting its width stretch grid and flex ancestors. */
+  contain: inline-size;
 }
 
 .prose code {
@@ -1117,6 +1119,7 @@ dialog::backdrop {
   display: block;
   max-width: 100%;
   overflow-x: auto;
+  contain: inline-size;
   border-collapse: collapse;
   font-family: var(--sans);
   font-size: var(--step-0);

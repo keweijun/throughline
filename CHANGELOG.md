@@ -2,6 +2,11 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.4.2
+
+- **A long line of code no longer stretches the page.** Wide code blocks and tables scroll sideways in place; before, the whole lesson could run past the edge of its sheet.
+- **A lesson's plan no longer shows up as a block of code at its end.** Some teacher models wrote the plan for the next steps in a form Throughline did not recognise, so you saw it, answers included, and the step's check question was missing. Lessons already written stop showing the block. Their check question comes back only if you regenerate the step.
+
 ## 1.4.1
 
 - **The license notices cover everything Throughline includes.** Settings → About links to them; some packages were missing or listed at an older version. Nothing else changes in the app.

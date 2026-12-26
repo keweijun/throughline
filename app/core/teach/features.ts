@@ -8,10 +8,10 @@ import type { Records } from '../course/records';
 import type { Plan } from '../course/operations';
 import { Prompt } from '../model/runner';
 import { runOp } from '../ops/registry';
-import { DRILL_BLOCK, NOTES } from './reply';
+import { DRILL_BLOCK, NOTES, withoutStep } from './reply';
 import * as R from './requests';
 import * as W from './wording';
-import { STEP_BLOCK, base, instructions } from './prompts';
+import { base, instructions } from './prompts';
 
 export type Reader = { r: Records; plan: Plan; folder: string };
 const op = ({ r, plan, folder }: Reader, request: Doc) => runOp(r, plan, folder, request) as Doc;
@@ -210,7 +210,7 @@ export function currentTurns(reader: Reader, conceptId: string): Doc[] {
 export function lessonsTaught(reader: Reader, conceptId: string): [string, string][] {
   return currentTurns(reader, conceptId).map((brief) => {
     const text = ((op(reader, { op: 'stream.read', id: brief.id }).turn as Doc).final_text as string) || '';
-    return [brief.id as string, text.replace(STEP_BLOCK, '').replace(NOTES, '').trim()];
+    return [brief.id as string, withoutStep(text).replace(NOTES, '').trim()];
   });
 }
 

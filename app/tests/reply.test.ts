@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { parseJson, stripNotes, taggedJson, MEMORY_NOTE, STEP_REPLY, DECISION } from '../core/teach/reply';
+import { parseJson, stripNotes, taggedJson, MEMORY_NOTE, STEP_REPLY, DECISION, stepReply, withoutStep } from '../core/teach/reply';
 import { PYTHON, hasPython } from './ops';
 import { REPO } from './fixtures';
 
@@ -56,5 +56,24 @@ describe('reply parsing', () => {
     // Valid escapes keep their JSON meaning, as in Python.
     expect(taggedJson(STEP_REPLY, '<lesson-step>{"a": "x\\ny \\\\ \\alpha"}</lesson-step>')).toEqual({ a: 'x\ny \\ \\alpha' });
     expect(parseJson('```json\n{"feedback": "Use $\\vec{F}$"}\n```')).toEqual({ feedback: 'Use $\\vec{F}$' });
+  });
+
+  test('reads a step block written as a JSON code block without its tag, and only that', () => {
+    const plan = { title: 'Stages', remaining: [{ title: 'The mesh', added: false }], check: { question: 'Is $\\alpha > 0$?' } };
+    const fenced = (value: unknown, info = 'json') => '```' + info + '\n' + JSON.stringify(value, null, 2) + '\n```';
+    for (const reply of [`Text.\n\n${fenced(plan)}`, `Text.\n${fenced(plan, '')}\n\n<course-memory>{"entries": []}</course-memory>`]) {
+      expect(stepReply(reply)).toEqual(plan);
+      expect(withoutStep(reply)).toStartWith('Text.');
+      expect(withoutStep(reply)).not.toContain('remaining');
+    }
+    // An earlier code block of the lesson stays.
+    expect(withoutStep(`Text.\n\n${fenced({ title: 'Example' })}\n\n${fenced(plan)}`)).toBe(`Text.\n\n${fenced({ title: 'Example' })}`);
+    // A lesson's own JSON is teaching text: without a plan, or not at the end.
+    for (const reply of [`Text.\n\n${fenced({ title: 'Example', pages: 3 })}`, `${fenced(plan)}\n\nThat is a plan.`]) {
+      expect(stepReply(reply)).toBeNull();
+      expect(withoutStep(reply)).toBe(reply);
+    }
+    // A tagged block comes first.
+    expect(stepReply(`${fenced(plan)}\n<lesson-step>{"remaining": []}</lesson-step>`)).toEqual({ remaining: [] });
   });
 });

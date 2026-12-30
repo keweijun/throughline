@@ -245,7 +245,6 @@
       use:markdown={{ passage: true, language: locale.language, text, refs: app.refs.get(turn.id) ?? [], onSource: (ref) => (seen.mark('hint-citation'), reader.openSource(ref)), streaming: turn.status === 'running' }}
     ></div>
   {:else if turn.status === 'running'}
-    <p class="waiting">{t("The teacher is reading the goal and sources. Text appears here as it is written.")}</p>
     <WaitingReply {turn} />
   {:else if text === undefined}
     <p class="waiting opening-line" aria-busy="true" style:min-height={reserved}></p>
@@ -452,7 +451,7 @@
     background: var(--danger-wash);
   }
 
-  /* Set like the lesson's first line, which takes its place: the step does not change height when the text starts. */
+  /* Set like the lesson's text, which takes its place. */
   .waiting {
     animation: enter-fade var(--settle) var(--ease-out);
     font-family: var(--serif);
@@ -462,11 +461,7 @@
     line-height: 1.72;
   }
 
-  .waiting + :global(.waiting-reply) {
-    margin-top: 0.7rem;
-  }
-
-  /* The first words fade in where the waiting line was rather than replacing it at once. */
+  /* The first words fade in where the waiting lines were rather than replacing them at once. */
   .lesson-body {
     animation: enter-fade var(--settle) var(--ease-out);
   }

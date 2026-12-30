@@ -1,9 +1,8 @@
 import { test, expect } from './fixture';
 
-const STILL = 'Still working on it. This can take a while; you can keep reading meanwhile.';
 const moving = (node: Element) => node.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length;
 
-test('a wait for the teacher moves from the start, counts the seconds, and says it is still working', async ({ page, course }) => {
+test('a wait for the teacher moves from the start, counts the seconds, and says what is happening once', async ({ page, course }) => {
   await page.clock.install();
   const { errors } = await course('practice_continuity_browser_fixture');
   const task = page.locator('#practice article').nth(3);
@@ -25,8 +24,7 @@ test('a wait for the teacher moves from the start, counts the seconds, and says 
   await page.clock.fastForward(3000);
   await expect(waited).toHaveText(/^\d+s$/);
   expect((await stop.boundingBox())!.x, 'Stop stays where it was').toBe(left);
-  await page.clock.fastForward(9000);
-  await expect(task.getByText(STILL)).toBeVisible();
+  await expect(task.locator('.waiting-reply'), 'the sign above says it all').toHaveText('');
   await page.clock.fastForward(60_000);
   await expect(waited).toHaveText(/^1m \d+s$/);
   await stop.click();

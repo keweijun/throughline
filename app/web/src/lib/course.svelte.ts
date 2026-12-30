@@ -793,10 +793,11 @@ class Course {
       .sort((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0))[0];
   }
 
-  /** Records a hand-off Studio took, so the card that sent it can follow its chat. Throws when it could not. */
-  async recordHandoff(value: Omit<Handoff, 'created_at'>) {
-    const answer = await request<{ result: unknown; seq: number }>('POST', this.#api('/handoffs'), value);
-    await live.waitFor(answer.seq);
+  /** Records a hand-off Studio took, so the card that sent it can follow its chat, in the course it was sent from
+   * (`key`), which may no longer be the open one. Throws when it could not. */
+  async recordHandoff(value: Omit<Handoff, 'created_at'>, key: string | null) {
+    const answer = await request<{ result: unknown; seq: number }>('POST', `/api/courses/${encodeURIComponent(key ?? '')}/handoffs`, value);
+    if (key === live.key) await live.waitFor(answer.seq);
   }
 
   /** A course change the teacher suggested in this reply, while it waits for the learner. */

@@ -141,12 +141,14 @@ export function libraryRoutes(
       if (options.studio) {
         const activity = options.studio.activity(course.path);
         course.studio = activity.waiting.length ? 'waiting' : activity.running.length ? 'working' : null;
+        course.makers = options.studio.makers(course.name);
       }
     }
     return c.json({
       root: courses.root,
       active: courses.active,
       courses: listed,
+      making: options.studio?.making() ?? [],
       trash: courses.root ? trashed(courses.root).map(({ id, name, title, deleted }) => ({ id, name, title, deleted })) : [],
       trash_folder: courses.root ? trashDir(courses.root) : null,
     });
@@ -183,7 +185,8 @@ export function libraryRoutes(
     const key = courseKey(path);
     // Studio working in the course (a turn, or a question waiting for the learner): refused, as Courses.delete did.
     const studio = options.studio?.activity(path);
-    if (studio && (studio.running.length || studio.waiting.length))
+    const making = options.studio?.makers(name).some((thread) => options.studio!.state(thread));
+    if (making || (studio && (studio.running.length || studio.waiting.length)))
       throw new OperationError('course_busy', 'Studio is working in this course. Wait for it to finish, or stop it, then delete the course.');
     if (server.writing(key)) throw new OperationError('course_busy', 'Something is being written in this course. Wait for it to finish, then delete the course.');
     await server.release(key);
@@ -196,6 +199,7 @@ export function libraryRoutes(
   app.post('/api/library/trash/:entry/restore', (c) => {
     const restored = restore(root(), c.req.param('entry'));
     options.studio?.move(restored.trash_path, restored.path);
+    options.studio?.arrived(restored.name);
     return c.json({ name: restored.name, title: restored.title });
   });
 

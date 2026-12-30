@@ -78,6 +78,9 @@ export class StudioError extends Error {
   }
 }
 
+/** Whether text names a course's folder, and not one whose name only contains it (`physics` in `physics-final`). */
+const names = (text: string, course: string) => text.split(/[^a-z0-9-]+/).includes(course);
+
 // Codex lets one process at a time write to a chat, and keeps it from the others for as long as it has the chat loaded.
 const HELD = /already has an active writer/;
 
@@ -460,6 +463,7 @@ export class Studio implements StudioService {
     if (titling) return titling(method, params);
     // Codex's own work counts as use: a long turn keeps its session.
     this.keepAwake();
+    if (method === 'item/completed') this.credit(thread, params.item);
     if (method === 'turn/started') this.active.set(thread, params.turn.id);
     else if (method === 'turn/completed') {
       this.active.delete(thread);
@@ -580,23 +584,83 @@ export class Studio implements StudioService {
       .sort();
   }
 
+  private built(name: string): boolean {
+    try {
+      return this.host.routed(name);
+    } catch {
+      return false; // a course that cannot be read yet
+    }
+  }
+
   private began(thread: string): string[] | null {
     const before = this.config().began[thread];
     return Array.isArray(before) ? before : null;
+  }
+
+  /** Says that courses are not the work of these library chats: another chat made them, or they were imported or
+   * restored while the chats went on. */
+  private disown(names: string[], chats: string[]) {
+    this.editing(() => {
+      const data = this.config();
+      let changed = false;
+      for (const chat of chats) {
+        const before = data.began[chat];
+        const more = Array.isArray(before) ? names.filter((name) => !before.includes(name)) : [];
+        if (!more.length) continue;
+        data.began[chat] = [...before, ...more];
+        changed = true;
+      }
+      if (changed) this.save(data);
+    });
+  }
+
+  /** A course that came into the library by itself, imported or restored: no chat under way made it. */
+  arrived(name: string) {
+    this.disown([name], this.ids(LIBRARY));
+  }
+
+  /** Tells apart the courses of library chats that go on side by side: a new course is the work of the chat whose
+   * command names it, or of the only one Codex is working in. */
+  private credit(thread: string, item: Record<string, any>) {
+    if (item?.type !== 'commandExecution' && item?.type !== 'fileChange') return;
+    const { courses, began } = this.config();
+    const chats = courses[LIBRARY] ?? [];
+    const others = chats.filter((t) => t !== thread && Array.isArray(began[t]));
+    if (!others.length || !chats.includes(thread) || !Array.isArray(began[thread])) return;
+    const alone = !others.some((t) => this.active.has(t));
+    const touched = JSON.stringify([item.command, item.changes?.map((c: { path?: string }) => c.path)]);
+    const mine = this.courses().filter((name) => !began[thread].includes(name) && (alone || names(touched, name)));
+    if (mine.length) this.disown(mine, others);
+  }
+
+  /** The chats begun on the library page that may be making or have made a course, built or not; more than one when
+   * the host cannot tell. A chat already filed under the course it made is still named. */
+  makers(name: string): string[] {
+    if (!this.host.library) return [];
+    const { courses, began } = this.config();
+    const chats = [...(courses[LIBRARY] ?? []), ...(courses[resolve(this.host.library, name)] ?? [])];
+    return chats.filter((t) => Array.isArray(began[t]) && !began[t].includes(name));
+  }
+
+  /** What Codex is doing in a chat: waiting for the learner, working, or nothing. */
+  state(thread: string): 'waiting' | 'working' | null {
+    if ([...this.pending.values()].some(([, e]) => e.params.threadId === thread)) return 'waiting';
+    return this.active.has(thread) ? 'working' : null;
+  }
+
+  /** The library page's chats under way, for its cards. */
+  making(): { thread: string; state: 'waiting' | 'working' }[] {
+    return this.ids(LIBRARY).flatMap((thread) => {
+      const state = this.state(thread);
+      return state ? [{ thread, state }] : [];
+    });
   }
 
   /** The courses a library chat made: in the library now, with a route, and not there when the chat began. */
   made(thread: string): string[] {
     const before = this.began(thread);
     if (before === null || !this.host.library) return [];
-    return this.courses().filter((name) => {
-      if (before.includes(name)) return false;
-      try {
-        return this.host.routed(name);
-      } catch {
-        return false; // a course that cannot be read yet has made nothing
-      }
-    });
+    return this.courses().filter((name) => !before.includes(name) && this.built(name));
   }
 
   /** Files each library chat that has finished making one course under that course. */
@@ -604,7 +668,8 @@ export class Studio implements StudioService {
     if (!this.host.library) return;
     for (const thread of this.ids(LIBRARY)) {
       const made = this.active.has(thread) ? [] : this.made(thread);
-      if (made.length === 1) this.refile(thread, resolve(this.host.library, made[0]));
+      // A course that may be another chat's waits for the learner to say.
+      if (made.length === 1 && this.makers(made[0]).length === 1) this.refile(thread, resolve(this.host.library, made[0]));
     }
   }
 
@@ -618,11 +683,18 @@ export class Studio implements StudioService {
     if (!this.ids(course).includes(thread)) throw new StudioError('unknown_studio_thread', `No Studio thread ${thread} for this course`);
   }
 
+  /** Where a chat asked for from `course` is filed, refusing one that is another place's. The library page may still
+   * show a chat the host has just filed under the course it made, until it follows. */
+  private place(course: string, thread: string): string {
+    const place = course === LIBRARY && this.began(thread) !== null ? this.home(thread) : course;
+    this.owns(place, thread);
+    return place;
+  }
+
   /** Resumes a thread in this session, so its turns stream here; a loaded thread needs nothing. */
   private async load(course: string, thread: string): Promise<AgentSession> {
     const session = await this.server();
     if (this.owned.has(thread)) return session;
-    this.owns(course, thread);
     await session.call('thread/resume', { ...this.threadSettings(course), threadId: thread, excludeTurns: true }).catch(fail);
     this.owned.add(thread);
     return session;
@@ -659,15 +731,13 @@ export class Studio implements StudioService {
   }
 
   async history(course: string, thread: string) {
-    // The library page may still show a chat the host has just filed under the course it made, until it follows.
-    const began = course === LIBRARY ? this.began(thread) : null;
-    const page = await this.turns(began !== null ? this.home(thread) : course, thread);
+    const page = await this.turns(this.place(course, thread), thread);
     return {
       id: thread,
       turns: [...((page.data as unknown[]) ?? [])].reverse(),
       active_turn: this.active.get(thread) ?? null,
       pending: [...this.pending.values()].map(([, e]) => e).filter((e) => e.params.threadId === thread),
-      courses_before: began,
+      courses_before: course === LIBRARY ? this.began(thread) : null,
     };
   }
 
@@ -677,7 +747,6 @@ export class Studio implements StudioService {
     const read = (session: AgentSession) => session.call('thread/turns/list', { threadId: thread, itemsView: 'full', sortDirection: 'desc', limit: HISTORY });
     const session = await this.server();
     if (!this.owned.has(thread)) {
-      this.owns(course, thread);
       try {
         const page = await read(session);
         if (page.data?.length) return page;
@@ -689,7 +758,7 @@ export class Studio implements StudioService {
     return read(await this.load(course, thread)).catch(fail);
   }
 
-  private async start(course: string): Promise<string> {
+  private async start(course: string, text = ''): Promise<string> {
     const session = await this.server();
     const result = await session.call('thread/start', { ...this.threadSettings(course), ephemeral: false, serviceName: CLIENT }).catch(fail);
     const thread = result.thread.id as string;
@@ -697,7 +766,8 @@ export class Studio implements StudioService {
     if (course === LIBRARY) {
       this.editing(() => {
         const data = this.config();
-        data.began[thread] = this.courses();
+        // A course without a route that the message names is this chat's to make, though its folder is there already.
+        data.began[thread] = this.courses().filter((name) => !names(text, name) || this.built(name));
         this.save(data);
       });
     }
@@ -708,7 +778,8 @@ export class Studio implements StudioService {
 
   /** Starts a turn with the learner's message, or steers the running one with it. A new chat's first message also has
    * its title written beside the turn. */
-  async send(course: string, threadId: string | null, items: Record<string, unknown>[]) {
+  async send(from: string, threadId: string | null, items: Record<string, unknown>[]) {
+    const course = threadId === null ? from : this.place(from, threadId);
     await this.server(); // also learns whether Windows has Codex's sandbox
     if (this.unsandboxed && !this.access().full_access)
       throw new StudioError(
@@ -716,7 +787,8 @@ export class Studio implements StudioService {
         "Codex's sandbox is not set up on this Windows computer. Set it up, or choose Full access to let Codex work without it.",
       );
     const fresh = threadId === null;
-    const thread = threadId ?? (await this.start(course));
+    const text = (items.find((i) => i.type === 'text' && !(i.text as string).startsWith(CONTEXT))?.text as string | undefined) ?? '';
+    const thread = threadId ?? (await this.start(course, text));
     const session = await this.load(course, thread);
     const running = this.active.get(thread);
     if (running) {
@@ -734,7 +806,6 @@ export class Studio implements StudioService {
     const turn = ((await session.call('turn/start', params).catch(fail)).turn as { id: string }).id;
     if (this.ended.get(thread) !== turn) this.active.set(thread, turn);
     this.record(course, thread);
-    const text = (items.find((i) => i.type === 'text' && !(i.text as string).startsWith(CONTEXT))?.text as string | undefined) ?? '';
     if (fresh && text.trim()) void this.title(course, thread, text);
     return { thread, turn, steered: false };
   }
@@ -812,7 +883,7 @@ export class Studio implements StudioService {
   /** Stops a thread's turn. A session that does not answer, or answers but never ends the turn, is hung: it is stopped,
    * and with it every turn it was running. Its chats are saved by the agent and carry on in the next session. */
   async interrupt(course: string, thread: string) {
-    const session = await this.load(course, thread);
+    const session = await this.load(this.place(course, thread), thread);
     const turn = this.active.get(thread);
     if (turn) {
       try {
@@ -852,6 +923,7 @@ export class Studio implements StudioService {
       this.owns(LIBRARY, thread);
       this.record(LIBRARY, thread, false);
       this.record(course, thread);
+      this.disown([basename(course)], this.ids(LIBRARY));
       return { thread, course };
     });
   }

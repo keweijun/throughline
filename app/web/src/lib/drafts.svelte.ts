@@ -34,6 +34,17 @@ class Drafts {
     return key.replace(/^(images|chips):/, '').startsWith('studio:library:') || !this.#course ? LIBRARY_DRAFTS : `course:${this.#course}`;
   }
 
+  /** Changes the drafts of `course`, which may no longer be the open one. */
+  of(course: string | null, change: () => void) {
+    const open = this.#course;
+    this.#course = course;
+    try {
+      change();
+    } finally {
+      this.#course = open;
+    }
+  }
+
   get(key: string): string {
     return this.#values[this.#scope(key)]?.[key] ?? '';
   }

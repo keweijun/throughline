@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.5.3
+
+- **The Studio tab itself now shows what Studio is doing.** While you are in Learn or Review, a dot pulses on the tab when Codex is working, and the tab turns amber when Codex is waiting for your answer. Click it to go straight to that chat. This replaces the separate "Studio working…" button at the right of the top bar.
+
 ## 1.5.2
 
 - **Typing can no longer approve something in Studio by accident.** When Codex asked for permission while you were writing, the next space or Enter could approve it. The request now leaves your cursor where it is.

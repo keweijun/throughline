@@ -19,7 +19,7 @@ export function reviewShown() {
   return learning.reviewOpen;
 }
 
-/** Shows Studio: a hand-off, the Studio notice and `d` all go through here, with `thread` opened if given and the box
+/** Shows Studio: a hand-off and the Studio tab all go through here, with `thread` opened if given and the box
  * focused when `focus`. */
 export function showStudio({ thread = null, focus = false }: { thread?: string | null; focus?: boolean } = {}) {
   // Studio is course-level, the first of the course's three places (ADR 0017).

@@ -21,7 +21,22 @@
     }
   });
 
-  const suggested = $derived([...live.rows('memory_entries').values()].filter((e) => e.status === 'suggested').length);
+  const suggested = $derived([...live.rows('memory_entries').values()].some((e) => e.status === 'suggested'));
+
+  // What the Studio tab's dot says, the most pressing first. While Studio is on screen its transcript says what Codex is
+  // doing, so only a preference is marked then.
+  const sign = $derived(
+    !studioShown() && studio.waiting.length ? 'needs' : !studioShown() && studio.working.length ? 'working' : suggested ? 'preference' : null,
+  );
+  const studioTitle = $derived(
+    sign === 'needs'
+      ? t("Codex is waiting for your answer in Studio")
+      : sign === 'working'
+        ? t("Codex is working on your course in Studio")
+        : sign === 'preference'
+          ? t("A preference to confirm")
+          : t("Codex working on this course: changes, files, sheets and mock exams"),
+  );
 
   // Studio, Learn or Review: the reading column shows one of them.
   const place = $derived(app.courseOpen ? 'studio' : reviewShown() ? 'review' : 'study');
@@ -64,12 +79,12 @@
       {#if host.offer.studio !== false}
       <button
         id="open-course"
-        class="place" aria-label={t("Studio")}
+        class="place" class:needs={sign === 'needs'} aria-label={t("Studio")}
         aria-current={place === 'studio' ? 'page' : undefined}
-        title={t("Codex working on this course: changes, files, sheets and mock exams")}
-        onclick={() => showStudio()}
+        title={studioTitle}
+        onclick={() => showStudio({ thread: sign === 'needs' ? studio.asking : null })}
       >
-        <span class="narrow-only"><Icon icon={Sparkles} size={16} /></span><span class="wide-only">{t("Studio")}</span>{#if suggested}<span class="dot" aria-label={t("A preference to confirm")}></span>{/if}
+        <span class="narrow-only"><Icon icon={Sparkles} size={16} /></span><span class="wide-only">{t("Studio")}</span>{#if sign}<span class="dot" class:live-dot={sign === 'working'} aria-hidden="true"></span>{/if}
       </button>
       {/if}
       <button id="open-study" class="place" aria-label={t("Learn")} aria-current={place === 'study' ? 'page' : undefined} onclick={() => showLearn()}>
@@ -93,19 +108,6 @@
       <span class="chip chip-caution" role="status">
         {live.connection === 'connecting' ? t("Connecting…") : t("Reconnecting · your work is saved")}
       </span>
-    {/if}
-    {#if studying && host.offer.studio !== false && !studioShown() && (studio.waiting.length || studio.working.length)}
-      <!-- What Codex is doing in Studio, on every page; the question itself stays in Studio's transcript. -->
-      <button
-        aria-label={studio.waiting.length ? t("Studio needs you") : t("Studio working…")}
-        class="btn btn-small studio-status"
-        class:needs={studio.waiting.length > 0}
-        onclick={() => showStudio({ thread: studio.attention })}
-        title={studio.waiting.length ? t("Codex is waiting for your answer in Studio") : t("Codex is working on your course in Studio")}
-      >
-        <span class="live-dot" aria-hidden="true"></span>
-        <span class="notice-label">{studio.waiting.length ? t("Studio needs you") : t("Studio working…")}</span>
-      </button>
     {/if}
   </div>
 </header>
@@ -224,6 +226,21 @@
     background: var(--marker);
   }
 
+  .dot.live-dot {
+    background: var(--accent);
+  }
+
+  /* Codex waits for the learner: the whole tab says so, as a dot alone is easy to miss while reading. */
+  .place.needs,
+  .place.needs:hover {
+    background: var(--caution-wash);
+    color: var(--caution);
+  }
+
+  .needs .dot {
+    background: currentColor;
+  }
+
   .actions {
     position: relative;
     grid-column: 3;
@@ -238,43 +255,14 @@
     color: var(--ink-soft);
   }
 
-  /* In a course the bar also carries the places in its middle; below a wide window the notice keeps only its dot, so it
-     never runs into them (its title and name still say what it is). */
+  /* In a course the bar also carries the places in its middle; below a wide window the notice wraps in smaller type,
+     so it never runs into them. */
   @container course-bar (max-width: 76rem) {
     .topbar.studying .actions > [role='status'] {
       overflow: hidden;
       white-space: normal;
       font-size: var(--step--2);
     }
-
-    .topbar.studying .studio-status {
-      width: var(--control-small);
-      padding: 0;
-    }
-
-    .topbar.studying .notice-label {
-      display: none;
-    }
-  }
-
-  .studio-status {
-    animation: enter-fade var(--settle) var(--ease-out);
-    gap: 0.4rem;
-    border-color: var(--rule);
-    background: var(--raised);
-    color: var(--ink-soft);
-  }
-
-  .studio-status.needs {
-    border-color: var(--caution);
-    background: var(--caution-wash);
-    color: var(--caution);
-    font-weight: 600;
-  }
-
-  .needs .live-dot {
-    background: currentColor;
-    animation: none;
   }
 
   .narrow-only {

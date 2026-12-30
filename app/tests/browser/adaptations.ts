@@ -85,6 +85,37 @@ export const REWRITES: SpecRewrite[] = [
   },
   {
     spec: 'studio.spec.ts',
+    reason: 'What Studio is doing shows on its own tab, not in a notice at the right of the top bar.',
+    find: "  const status = page.locator('.studio-status');",
+    replace: "  const status = page.locator('#open-course');\n  const label = (await status.locator('.wide-only').boundingBox())!;",
+  },
+  {
+    spec: 'studio.spec.ts',
+    reason: 'The Studio tab has no dot while Studio is on screen.',
+    find: '  await expect(status).toHaveCount(0);',
+    replace: "  await expect(status.locator('.dot')).toHaveCount(0);",
+  },
+  {
+    spec: 'studio.spec.ts',
+    reason: "The Studio tab's dot pulses while Codex works, and the label stays where it was.",
+    find: "  await expect(status).toHaveText('Studio working…');",
+    replace: `  await expect(status.locator('.dot.live-dot')).toBeVisible();
+  await expect(status).toHaveAttribute('title', 'Codex is working on your course in Studio');
+  expect(await status.locator('.wide-only').boundingBox()).toEqual(label);`,
+  },
+  {
+    spec: 'studio.spec.ts',
+    reason: 'The whole Studio tab changes colour when Codex waits, and opens the chat it asks in from another one.',
+    find: `  await page.locator('#open-study').click();
+  await expect(status).toHaveText('Studio needs you');`,
+    replace: `  await page.getByRole('button', { name: 'New chat' }).click();
+  await expect(page.locator('#course-studio').getByRole('group', { name: 'Codex wants to run a command' })).toHaveCount(0);
+  await page.locator('#open-study').click();
+  await expect(status).toHaveClass(/needs/);
+  await expect(status).toHaveAttribute('title', 'Codex is waiting for your answer in Studio');`,
+  },
+  {
+    spec: 'studio.spec.ts',
     reason: 'A skill named in a message is a .token; .chip is kept for status pills.',
     find: "  await expect(panel.locator('.user .chip')).toHaveText('$throughline');",
     replace: "  await expect(panel.locator('.user .token')).toHaveText('$throughline');",

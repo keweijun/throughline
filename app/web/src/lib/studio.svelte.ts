@@ -424,9 +424,9 @@ class StudioStore {
     return `${studioRequest(prompt).trim()} `;
   }
 
-  /** The thread to show when the learner follows the Studio notice: one Codex waits on, else one it works in. */
-  get attention() {
-    return this.waiting[0]?.params.threadId ?? this.working[0] ?? null;
+  /** The thread the Studio tab opens while Codex waits for the learner: the one it asks in. */
+  get asking() {
+    return this.waiting[0]?.params.threadId ?? null;
   }
 
   // One list read at a time, and one more after it for whatever asked meanwhile: a burst of events must not hold several
@@ -723,7 +723,7 @@ class StudioStore {
       return;
     }
     const thread = params.threadId ?? params.thread?.id;
-    // The Studio notice follows every thread of the course, not only the open one.
+    // The Studio tab's dot follows every thread of the course, not only the open one.
     if (method === 'turn/started' && !this.working.includes(thread)) this.working.push(thread);
     if (method === 'turn/completed') {
       this.working = this.working.filter((t) => t !== thread);

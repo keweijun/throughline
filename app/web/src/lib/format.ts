@@ -68,9 +68,8 @@ export const partLabels: Record<PartStatus, { label: MessageKey; tone: Tone }> =
 /** Open until solved; a skipped exercise is closed without an outcome (ADR 0011). */
 export const open = (task: Task) => task.status !== 'skipped' && !solved(task);
 
-/** A wait says how long it has taken once it passes the first of these, and that it is a long one after the second (ms). */
+/** A wait says how long it has taken once it passes this (ms). */
 export const NOTICEABLE_WAIT = 2_000;
-export const LONG_WAIT = 8_000;
 
 /** When the learner began waiting for a turn, in milliseconds: a step written ahead starts before it is asked for. */
 export const waitingSince = (turn: Turn) => Math.max(turn.started_at, turn.revealed_at ?? 0) * 1000;

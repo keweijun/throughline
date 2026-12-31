@@ -47,8 +47,8 @@ export const newId = () => crypto.randomUUID();
 /** A path under the open course: `/api/courses/<key><path>`. */
 export const courseApi = (path: string) => `/api/courses/${encodeURIComponent(live.key ?? '')}${path}`;
 
-/** Adds a scope to an endpoint that names it by query: the open course, or the library page's Studio. */
-export function scoped(path: string, scope: 'course' | 'library' = 'course') {
-  const query = scope === 'library' ? 'scope=library' : `course=${encodeURIComponent(live.key ?? '')}`;
+/** Adds a scope to an endpoint that names it by query: a course (the open one unless named), or the library page's Studio. */
+export function scoped(path: string, scope: 'course' | 'library' = 'course', key = live.key) {
+  const query = scope === 'library' ? 'scope=library' : `course=${encodeURIComponent(key ?? '')}`;
   return `${path}${path.includes('?') ? '&' : '?'}${query}`;
 }

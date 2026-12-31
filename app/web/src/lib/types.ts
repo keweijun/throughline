@@ -47,6 +47,8 @@ export type LibraryCourse = {
   /** The course's colour, one of courseColour's inks, given by the library so its courses tell apart. */
   ink?: number;
   studio?: 'working' | 'waiting' | null;
+  /** The chats begun on the library page that may be making it or have made it; more than one when unclear. */
+  makers?: string[];
   convert?: CourseConversion;
 };
 
@@ -73,6 +75,8 @@ export type Library = {
   root: string | null;
   active: string | null;
   courses: LibraryCourse[];
+  /** The library page's chats Codex works in or waits in. */
+  making?: { thread: string; state: 'working' | 'waiting' }[];
   trash?: DeletedCourse[];
   trash_folder?: string | null;
 };

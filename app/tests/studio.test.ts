@@ -9,6 +9,7 @@ import type { Offers } from '../core/server/seams';
 import { FolderCourses, localSeams, localStudio } from '../local/seams';
 import { CodexAgent } from '../core/studio/codex-agent';
 import { LIMITS, Studio, StudioError, TIMEOUTS, messageInput } from '../core/studio/studio';
+import { execute } from '../core/ops/registry';
 import { fixtureCourse, tempDir } from './fixtures';
 import { Scripted } from './scripted';
 
@@ -416,6 +417,65 @@ describe('Studio', () => {
     for (let i = 0; i < 50 && ((await (await h.call('/api/studio/activity?scope=library')).json()) as Doc).running.length; i++) await Bun.sleep(50);
     await (await h.call(library)).json();
     expect(JSON.parse(readFileSync(h.config, 'utf8')).courses[resolve(made)]).toEqual([sent.thread]);
+  }, 20000);
+
+  const library = (h: Harness, path: string, body: Doc) =>
+    h.call(`${path}?scope=library`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const idle = async (h: Harness) => {
+    for (let i = 0; i < 50 && h.studio.making().length; i++) await Bun.sleep(50);
+  };
+
+  test("a library chat is not a course's: the course neither lists, reads, stops nor continues it", async () => {
+    const h = await harness();
+    const { thread } = await (await library(h, '/api/studio/messages', { text: 'wait for me' })).json();
+    expect((await h.get('/api/studio')).threads).toEqual([]);
+    expect((await h.get('/api/studio/activity')).running).toEqual([]);
+    expect((await h.call(h.at(`/api/studio/threads/${thread}`))).status).toBe(404);
+    expect((await h.post(`/api/studio/threads/${thread}/interrupt`)).status).toBe(404);
+    expect((await h.post('/api/studio/messages', { text: 'more', thread_id: thread })).status).toBe(404);
+    expect(JSON.parse(readFileSync(h.config, 'utf8')).courses).toEqual({ library: [thread] });
+    expect((await library(h, `/api/studio/threads/${thread}/interrupt`, {})).status).toBe(200);
+  }, 20000);
+
+  test('library chats side by side: a course goes to the chat that made it, and one imported goes to none', async () => {
+    const h = await harness();
+    const start = async (text: string) => (await (await library(h, '/api/studio/messages', { text })).json()).thread as string;
+    const first = await start('one course');
+    const second = await start('another course');
+    await idle(h);
+    const add = (name: string) => {
+      fixtureCourse(7, join(h.library, name));
+      convert(join(h.library, name));
+    };
+    const filed = () => JSON.parse(readFileSync(h.config, 'utf8')).courses as Record<string, string[]>;
+    add('imported');
+    h.studio.arrived('imported');
+    h.studio.settle();
+    expect(filed().library.toSorted()).toEqual([first, second].toSorted());
+    // Which chat made it is not known: neither moves by itself.
+    add('optics');
+    h.studio.settle();
+    expect(h.studio.makers('optics').toSorted()).toEqual([first, second].toSorted());
+    expect(filed().library).toHaveLength(2);
+    // A command of the second chat names it; one on a course whose name only contains its name does not count.
+    const say = (h.studio as unknown as { message(m: unknown): void }).message.bind(h.studio);
+    for (const id of [first, second]) (h.studio.active as Map<string, string>).set(id, 'u');
+    say({ method: 'item/completed', params: { threadId: first, turnId: 'u', item: { type: 'commandExecution', id: 'w', command: 'throughline --workspace optics-2' } } });
+    expect(h.studio.makers('optics')).toHaveLength(2);
+    say({ method: 'item/completed', params: { threadId: second, turnId: 'u', item: { type: 'commandExecution', id: 'x', command: 'throughline --workspace "C:\\Library\\optics"' } } });
+    h.studio.active.clear();
+    h.studio.settle();
+    expect(filed()[resolve(h.library, 'optics')]).toEqual([second]);
+    expect(filed().library).toEqual([first]);
+    expect(h.studio.makers('optics')).toEqual([second]);
+  }, 20000);
+
+  test('a chat asked to build a course that has no route yet is the one making it', async () => {
+    const h = await harness();
+    await execute(join(h.library, 'optics'), { op: 'course.init', title: 'Optics' });
+    const { thread } = await (await library(h, '/api/studio/messages', { text: 'Build the route for the course optics, not waves' })).json();
+    expect(h.studio.makers('optics')).toEqual([thread]);
+    expect(h.studio.makers('waves')).toEqual([]);
   }, 20000);
 
   test('unscoped /api/studio falls back to the active course when the deployment has one', async () => {

@@ -9,7 +9,7 @@
   import { course as app } from '../lib/course.svelte';
   import { live } from '../lib/live.svelte';
   import { drafts } from '../lib/drafts.svelte';
-  import { showStudio, startCourse } from '../lib/places.svelte';
+  import { showLibraryChat, showStudio, startCourse } from '../lib/places.svelte';
   import type { CodexCheck, CodexChecks, DeletedCourse, LibraryCourse } from '../lib/types';
   import CodexLink from './CodexLink.svelte';
   import Studio from './Studio.svelte';
@@ -91,12 +91,11 @@
   // (ADR 0027), over a contour map, with no heading or frame of its own.
   const starting = $derived(making && studio.starting);
 
-  // A new course still being made, so leaving the chat never loses it: asked without starting Codex.
-  let unfinished = $state<{ running: string[]; waiting: unknown[] } | null>(null);
-  $effect(() => {
-    if (!studioHere || making) return;
-    api.get<{ running: string[]; waiting: unknown[] }>('/api/studio/activity?scope=library').then((a) => (unfinished = a), () => {});
-  });
+  // New courses still being made, so leaving a chat never loses it. A course whose folder is already there has its own
+  // card, which leads to the chat; a chat that has not begun one yet has a card of its own.
+  const underWay = $derived(studioHere ? (library?.making ?? []) : []);
+  const makerOf = (course: LibraryCourse) => underWay.find((chat) => course.makers?.includes(chat.thread)) ?? null;
+  const unfinished = $derived(underWay.filter((chat) => !listed.some((course) => !course.error && makerOf(course) === chat)));
 
   /** Opens the course at its own Studio with the request filled in; one already open is handed it at once. */
   function courseStudio(name: string, prompt: string) {
@@ -411,6 +410,13 @@
       <CodexLink class="btn btn-primary" prompt={newCourse}>{t('New course in Codex')}</CodexLink>
     </div>
   {:else}
+    {#snippet beingMade(chat: { thread: string; state: 'working' | 'waiting' }, whole: boolean)}
+      <p class="status" class:waiting={chat.state === 'waiting'} class:working={chat.state === 'working'}>
+        <span class="dot" class:live-dot={chat.state === 'working'}></span>{chat.state === 'waiting' ? t('Codex is waiting for your answer.') : t('Codex is making it.')}
+        <!-- The whole card opens the chat, unless it already opens the course. -->
+        <button class="link link-strong" class:open={whole} onclick={() => showLibraryChat(chat.thread)}>{t('Open the chat')}</button>
+      </p>
+    {/snippet}
     {#snippet card(course: LibraryCourse, leading = false)}
       {@const active = course.path === library?.active}
       {@const ready = !course.error && !!course.concepts}
@@ -461,6 +467,8 @@
             <p class="status working"><span class="live-dot"></span>{t('Opening…')}</p>
           {:else if typeof course.convert === 'object' && course.convert.phase === 'failed'}
             <p class="problem error-message">{course.convert.error ?? t('This course could not be read: {error}', { error: '' })}</p>
+          {:else if makerOf(course)}
+            {@render beingMade(makerOf(course)!, !ready)}
           {:else if course.studio === 'waiting'}
             <p class="status waiting"><span class="dot"></span>{t('Studio needs your answer')}</p>
           {:else if course.studio === 'working'}
@@ -468,7 +476,10 @@
           {:else if !course.concepts}
             <p class="status">
               {t('Route not built yet')}
-              {#if library?.root && studioHere}
+              {#if studioHere && course.makers?.length}
+                <!-- The chat that began it carries on, rather than a second one starting over. -->
+                <button class="link link-strong" onclick={() => showLibraryChat(course.makers![0])}>{t('Open the chat')}</button>
+              {:else if library?.root && studioHere}
                 <button class="link link-strong" onclick={() => startCourse(t('$throughline build the route for the course {course}', { course: course.name }))}>{t('Build the route')}</button>
               {:else if library?.root}
                 <CodexLink prompt={t('$throughline build the route for the course {course}', { course: course.name })}>{t('Build the route in Codex')}</CodexLink>
@@ -524,19 +535,15 @@
       {#each others as course (course.path)}
         {@render card(course)}
       {/each}
-      {#if unfinished && (unfinished.running.length || unfinished.waiting.length)}
-        <!-- A new course still being made, so leaving its chat never loses it. -->
+      {#each unfinished as chat (chat.thread)}
+        <!-- A new course with nothing in the library yet, so leaving its chat never loses it. -->
         <li class="course unfinished">
           <div class="text">
             <h2>{t('New course')}</h2>
-            <p class="status" class:waiting={unfinished.waiting.length > 0} class:working={!unfinished.waiting.length}>
-              <span class="dot" class:live-dot={!unfinished.waiting.length}></span>{unfinished.waiting.length ? t('Codex is waiting for your answer.') : t('Codex is making it.')}
-              <!-- The whole card opens the chat. -->
-              <button class="link link-strong open" onclick={() => (app.libraryView = 'new')}>{t('Open the chat')}</button>
-            </p>
+            {@render beingMade(chat, true)}
           </div>
         </li>
-      {/if}
+      {/each}
     </ul>
     {#if !listed.length && archivedCourses.length}
       <p class="muted all-archived">{t('All your courses are archived.')}</p>

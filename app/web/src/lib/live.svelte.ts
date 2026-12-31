@@ -93,7 +93,7 @@ export class Live {
     this.loaded = false;
     this.key = key;
     await this.#load();
-    this.#connect();
+    if (this.key === key) this.#connect();
   }
 
   close() {
@@ -127,13 +127,15 @@ export class Live {
   }
 
   async #load() {
-    const response = await fetch(site(`/api/courses/${encodeURIComponent(this.key!)}/live`));
+    const key = this.key!;
+    const response = await fetch(site(`/api/courses/${encodeURIComponent(key)}/live`));
     if (!response.ok) {
       const data = (await response.json().catch(() => ({}))) as { error?: string | { message?: string } };
       const message = typeof data.error === 'string' ? data.error : data.error?.message;
       throw new Error(message ?? `Request failed (${response.status})`);
     }
     const first = (await response.json()) as FirstLoad;
+    if (this.key !== key) return; // another course was opened meanwhile
     for (const [name, table] of Object.entries(first.tables)) {
       this.#columns.set(name, table.columns);
       const rows = this.rows(name);

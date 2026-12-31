@@ -2,6 +2,14 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.5.5
+
+- **A new course's chat no longer turns up inside another course.** If you opened a course while Codex was still working on a new one, that course's Studio could show the new course's chat, with its questions. Each chat now stays where you began it, and the Studio tab only signals work on the course you have open.
+- **A course being made has one card in the library, not two.** Once Codex has created the course, its own card says that Codex is making it and opens the chat. It used to offer **Build the route** as well, which would have started a second chat on the same course.
+- **Making several courses at once keeps their chats apart.** Each course opens with the chat that made it, and importing or restoring a course meanwhile no longer attracts a chat that had nothing to do with it.
+- **A course cannot be deleted while Codex is still making it.**
+- **Leaving a course while something is being sent is safe.** A message that fails comes back in the course you wrote it in, and a request to Studio never goes to the course you opened next.
+
 ## 1.5.4
 
 - **Waiting for a reply looks tidier.** The sign with its seconds and the moving lines stay; the sentences around them, which said the same thing again, are gone.

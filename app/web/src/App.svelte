@@ -137,6 +137,12 @@
     if (live.loaded) void untrack(handOver);
   });
 
+  // Studio's chats are those of the course on screen, whichever of its places is shown: what was open in another course
+  // or on the library page is left there.
+  $effect(() => {
+    if (live.loaded && live.key && !app.libraryOpen) untrack(() => studio.setScope('course'));
+  });
+
   // Going to Studio and back returns Learn or Review to where the learner was on it: the stage is one scroller for every place.
   const place = $derived(
     app.libraryOpen
@@ -184,7 +190,7 @@
       section: app.viewing,
       chapter: app.viewingChapter,
       review: { tab: learning.reviewTab, drill: learning.drillOpen, sheet: learning.sheetOpen },
-      thread: studio.threadId,
+      thread: studio.scope === 'course' ? studio.threadId : null,
       panel: {
         open: reader.panelOpen,
         tab: reader.panelTab,

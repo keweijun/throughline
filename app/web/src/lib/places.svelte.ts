@@ -5,7 +5,8 @@ import { host } from './host.svelte';
 import { course as app, type Handoff } from './course.svelte';
 import { learning } from './learning.svelte';
 import { drafts } from './drafts.svelte';
-import { notify } from './notify.svelte';
+import { live } from './live.svelte';
+import { notifications, notify } from './notify.svelte';
 import { reader } from './reader.svelte';
 import { studio, studioProblem, studioRequest, type StudioOrigin } from './studio.svelte';
 
@@ -40,6 +41,14 @@ export function startCourse(prompt = '') {
   studio.focusRequest++;
 }
 
+/** Opens a chat of the library page's Studio, such as a course still being made. */
+export function showLibraryChat(thread: string) {
+  if (!app.libraryOpen) app.showLibrary();
+  app.libraryView = 'new';
+  studio.setScope('library');
+  if (studio.threadId !== thread) void studio.open(thread);
+}
+
 /** Shows Review on what was open there last in this course (its home the first time). */
 export function showReview() {
   learning.showReview();
@@ -69,7 +78,16 @@ export async function handOff(value: Omit<Handoff, 'thread_id' | 'created_at'>, 
   host.events.track?.('handoff', { via: 'card', id: value.id, place: value.place.kind });
   // A hand-off is course work: after the library's Studio, Studio may still be on the library's scope.
   studio.setScope('course');
+  const course = live.key;
+  const place = studio.place;
   await studio.load();
+  if (studio.available && !studio.skills.length) await studio.loadSkills();
+  if (place !== studio.place) {
+    // Another course opened while Codex was starting: its Studio must not get this course's request.
+    const problem = t('The request was not sent to Studio, because its course was closed first. Open the course and send it again.');
+    app.error = problem;
+    return { problem };
+  }
   if (!studio.available) {
     try {
       await navigator.clipboard.writeText(`$throughline ${value.request}`);
@@ -78,7 +96,6 @@ export async function handOff(value: Omit<Handoff, 'thread_id' | 'created_at'>, 
     }
     return { problem: studio.error || t('Studio cannot run here.') };
   }
-  if (!studio.skills.length) await studio.loadSkills();
   const previous = { thread: studio.threadId, origin: studio.origin };
   // Codex names the hand-off when it saves what it made (`handoff_id`, as the skill says), so the card that asked can
   // link to it. The learner sees this note under their message, so it stays short.
@@ -88,15 +105,18 @@ export async function handOff(value: Omit<Handoff, 'thread_id' | 'created_at'>, 
     sent = await studio.send(studio.messageFor(value.request));
   } catch (e) {
     // Studio stays on the chat the learner had open.
-    studio.origin = previous.origin;
-    if (previous.thread) void studio.open(previous.thread);
+    if (place === studio.place) {
+      studio.origin = previous.origin;
+      if (previous.thread) void studio.open(previous.thread);
+    }
     return { problem: studioProblem(e) };
   }
-  void studio.loadActivity();
+  // Known before the card follows the chat, which would otherwise read as done.
+  await studio.loadActivity();
   // Studio has the request now; record it for the card, trying once more before saying it could not.
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      await app.recordHandoff({ ...value, thread_id: sent.thread });
+      await app.recordHandoff({ ...value, thread_id: sent.thread }, course);
       return { problem: null, thread: sent.thread };
     } catch {
       // tried again below
@@ -120,14 +140,18 @@ export function showResult(result: NonNullable<Handoff['result']>, thread: strin
 }
 
 // Studio's work can take minutes; a learner who turned on notifications hears when it ends or needs them.
+// The chat may be the open course's, the library page's (a new course being made) or another course's.
 studio.onNotice = async (kind, thread) => {
-  const title = studio.scope === 'course' ? app.title : undefined;
-  // A chat begun moments ago is named only once the list is read again.
-  await studio.refreshThreads();
-  const chat = studio.label(thread);
-  const body = kind === 'waiting' ? t('Studio needs your answer in “{chat}”.', { chat }) : t('Studio finished in “{chat}”.', { chat });
-  notify(title || t('Throughline'), body, `studio-${thread}`, () => {
-    if (studio.scope === 'course') showStudio({ thread });
+  if (!notifications.on) return;
+  const key = live.key;
+  const found = await studio.whose(thread);
+  const chat = found?.name;
+  const body = !chat
+    ? kind === 'waiting' ? t('Studio needs your answer in another course.') : t('Studio finished in another course.')
+    : kind === 'waiting' ? t('Studio needs your answer in “{chat}”.', { chat }) : t('Studio finished in “{chat}”.', { chat });
+  notify((found?.scope === 'course' && app.title) || t('Throughline'), body, `studio-${thread}`, () => {
+    if (found?.scope === 'library') showLibraryChat(thread);
+    else if (found && live.key === key) showStudio({ thread });
   });
 };
 

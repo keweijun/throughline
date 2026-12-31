@@ -73,7 +73,7 @@ export function startServer(options: ServerOptions): Started {
     app.route('/', server.app);
   }
   libraryRoutes(app, courses, server, { open: options.openPath, studio: options.studio });
-  packageRoutes(app, courses);
+  packageRoutes(app, courses, options.studio);
   activityRoutes(app, courses);
   const settings = options.settings ?? new TeacherSettings();
   const seen = new Seen(join(dirname(settings.path), 'seen.json'));

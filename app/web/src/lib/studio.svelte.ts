@@ -207,9 +207,9 @@ class StudioStore {
   turns = $state<StudioTurn[]>([]);
   activeTurn = $state<string | null>(null);
   pending = $state<StudioRequest[]>([]);
-  /** The course's threads Codex is working in, and what it waits on in any of them, for the Studio notice beside the places. */
-  working = $state<string[]>([]);
-  waiting = $state<StudioRequest[]>([]);
+  /** What Codex is doing in one course, as the host last said, for the Studio tab and hand-off cards. Kept with its
+   * course, so it never shows in another. */
+  #activity = $state.raw<{ key: string | null; running: string[]; waiting: StudioRequest[] }>({ key: null, running: [], waiting: [] });
   /** The hand-off the next message comes from, until it is sent or removed. */
   origin = $state<StudioOrigin | null>(null);
   skills = $state<StudioSkill[]>([]);
@@ -234,10 +234,29 @@ class StudioStore {
 
   #events: EventSource | null = null;
   #courseKey: string | null = null;
+  /** Counts the places Studio has moved to (`setScope`): an answer asked for in an earlier one is not this one's. */
+  #place = 0;
+  /** Counts the chats the learner turned to, so a message's answer does not bring back a chat they have left. */
+  #view = 0;
 
-  /** An endpoint for this scope: `?course=<key>` for the open course, `?scope=library` for the library page's Studio. */
+  /** Changes when Studio moves to another course or the library page, for work that must stay with the one it began in. */
+  get place() {
+    return this.#place;
+  }
+
+  /** The open course's threads Codex is working in. */
+  get working() {
+    return this.#activity.key === live.key ? this.#activity.running : [];
+  }
+
+  /** What Codex waits on in any of the open course's threads. */
+  get waiting() {
+    return this.#activity.key === live.key ? this.#activity.waiting : [];
+  }
+
+  /** An endpoint for this scope: `?course=<key>` for Studio's course, `?scope=library` for the library page's Studio. */
   url(path: string) {
-    return scoped(path, this.scope);
+    return scoped(path, this.scope, this.#courseKey ?? live.key);
   }
 
   /** Studio's notifications arrive on their own stream, opened when Studio is first needed and kept open. */
@@ -253,7 +272,9 @@ class StudioStore {
   setScope(scope: StudioScope) {
     const key = scope === 'course' ? live.key : null;
     if (scope === this.scope && (scope === 'library' || key === this.#courseKey)) return;
-    const switchedCourse = scope === 'course' && this.#courseKey !== null && key !== this.#courseKey;
+    this.#place++;
+    this.#view++;
+    this.loading = false;
     this.scope = scope;
     if (scope === 'course') this.#courseKey = key;
     this.#loaded = null;
@@ -265,10 +286,6 @@ class StudioStore {
     this.turns = [];
     this.activeTurn = null;
     this.pending = [];
-    if (switchedCourse) {
-      this.working = [];
-      this.waiting = [];
-    }
     this.origin = null;
     this.skills = [];
     this.coursesBefore = null;
@@ -321,18 +338,21 @@ class StudioStore {
   load(fresh = false) {
     if (!this.#loaded || fresh) {
       this.listen();
+      const place = this.#place;
       this.#loaded = (async () => {
         this.loading = true;
         try {
           const view = await api.get<{ available: boolean; error?: string; access: StudioAccess; choice: StudioChoice; threads: StudioThread[] }>(
             this.url('/api/studio'),
           );
+          // Whether Codex runs, and how, is the same everywhere; the chats are only this place's.
           this.available = view.available;
-          this.error = view.error ?? '';
           this.access = view.access;
           this.choice = view.choice;
+          if (!view.available) this.error = view.error ?? '';
+          if (!view.available || place !== this.#place) return;
+          this.error = '';
           this.threads = view.threads;
-          if (!view.available) return;
           const first = view.threads.find((t) => t.id === this.#preferred) ?? view.threads[0];
           this.#preferred = null;
           if (!this.#chosen && this.threadId === null && this.turns.length === 0 && first) {
@@ -343,10 +363,11 @@ class StudioStore {
           }
           if (!this.skills.length) void this.loadSkills();
         } catch (e) {
+          if (place !== this.#place) return;
           this.available = false;
           this.error = e instanceof Error ? e.message : String(e);
         } finally {
-          this.loading = false;
+          if (place === this.#place) this.loading = false;
         }
       })();
     }
@@ -354,8 +375,10 @@ class StudioStore {
   }
 
   async loadSkills() {
+    const place = this.#place;
     try {
-      this.skills = (await api.get<{ skills: StudioSkill[] }>(this.url('/api/studio/skills'))).skills;
+      const { skills } = await api.get<{ skills: StudioSkill[] }>(this.url('/api/studio/skills'));
+      if (place === this.#place) this.skills = skills;
     } catch {
       // Skills are a convenience of the box; Codex still reads `$name` in the text.
     }
@@ -366,13 +389,13 @@ class StudioStore {
    * Studio will open on a chat or on an empty one, so the page is laid out once and nothing moves when Codex is ready.
    */
   async loadKnown() {
-    const scope = this.scope;
+    const place = this.#place;
     try {
       const activity = await api.get<Activity>(this.url('/api/studio/activity'));
-      if (scope === this.scope) this.known = activity.chats ?? -1;
+      if (place === this.#place) this.known = activity.chats ?? -1;
     } catch {
       // Unanswered: the page is laid out as a chat until Codex says.
-      if (scope === this.scope) this.known = -1;
+      if (place === this.#place) this.known = -1;
     }
   }
 
@@ -390,15 +413,45 @@ class StudioStore {
     return this.available === true || this.known === 0;
   }
 
-  /** What Codex is doing in the course, for the Studio notice; cheap, so every page asks when a course opens. */
-  async loadActivity() {
+  #asking: Promise<void> | null = null;
+  #askAgain = false;
+
+  /** What Codex is doing in the open course, for the Studio tab. Events come from every chat, the library's and other
+   * courses' too, and do not say whose they are, so the host is asked, which files the chats; it does not start Codex.
+   * One question at a time, and one more after it for whatever happened meanwhile. */
+  loadActivity(): Promise<void> {
+    this.listen();
+    if (this.#asking) {
+      this.#askAgain = true;
+      return this.#asking;
+    }
+    this.#asking = (async () => {
+      do {
+        this.#askAgain = false;
+        const key = live.key;
+        if (!key) return;
+        try {
+          const { running, waiting } = await api.get<Activity>(scoped('/api/studio/activity', 'course', key));
+          this.#activity = { key, running, waiting };
+        } catch {
+          // The next event asks again.
+        }
+      } while (this.#askAgain);
+    })().finally(() => (this.#asking = null));
+    return this.#asking;
+  }
+
+  /** Whose chat this is and its name: this place's, or the library page's; null for another course's. */
+  async whose(id: string): Promise<{ scope: StudioScope; name: string } | null> {
+    await this.refreshThreads();
+    if (this.threads.some((x) => x.id === id)) return { scope: this.scope, name: this.label(id) };
+    if (this.scope === 'library') return null;
     try {
-      this.listen();
-      const activity = await api.get<Activity>(scoped('/api/studio/activity', 'course'));
-      this.working = activity.running;
-      this.waiting = activity.waiting;
+      const { threads } = await api.get<{ threads: StudioThread[] }>(scoped('/api/studio', 'library'));
+      const found = threads.find((x) => x.id === id);
+      return found ? { scope: 'library', name: found.name || provisionalTitle(found.preview) || t('Untitled chat') } : null;
     } catch {
-      // The events that follow keep it up to date.
+      return null; // a host without a library page
     }
   }
 
@@ -443,9 +496,10 @@ class StudioStore {
     this.#listing = (async () => {
       do {
         this.#listAgain = false;
+        const place = this.#place;
         try {
           const view = await api.get<{ threads: StudioThread[] }>(this.url('/api/studio'));
-          this.threads = view.threads;
+          if (place === this.#place) this.threads = view.threads;
         } catch {
           // The next event or visit tries again.
         }
@@ -505,6 +559,7 @@ class StudioStore {
   async open(id: string) {
     this.#chosen = true;
     if (id !== this.threadId) {
+      this.#view++;
       this.coursesBefore = null;
       this.outgoing = null;
     }
@@ -524,9 +579,6 @@ class StudioStore {
       this.activeTurn = history.active_turn;
       this.pending = history.pending;
       if (this.scope === 'library' && history.courses_before) this.coursesBefore = history.courses_before;
-      // The host's copy also corrects the Studio notice for this thread, whose first events may have come before its name.
-      this.working = [...this.working.filter((t) => t !== id), ...(history.active_turn ? [id] : [])];
-      this.waiting = [...this.waiting.filter((p) => p.params.threadId !== id), ...history.pending];
     } catch (e) {
       // A read Codex's restart cut off: the restart already says so.
       if (e instanceof ApiError && e.code === 'studio_restarted') return;
@@ -538,6 +590,7 @@ class StudioStore {
 
   newThread() {
     this.#chosen = true;
+    this.#view++;
     this.outgoing = null;
     this.coursesBefore = null;
     this.#reading++;
@@ -590,6 +643,7 @@ class StudioStore {
 
   async #send(message: StudioMessage, chips: ChipRange[]) {
     const thread = this.threadId;
+    const view = this.#view;
     const origin = this.origin;
     const url = this.url('/api/studio/messages');
     // A new chat starts with the skill, which then stays in the chat's context.
@@ -611,6 +665,8 @@ class StudioStore {
     if (this.origin === origin) this.origin = null;
     // Answers to Codex's questions go out in a form only Codex reads, so they are not brought back.
     if (message.text.trim() && !parseReply(message.text)) this.sent = [...this.sent.filter((s) => s.text !== message.text), { text: message.text, chips }].slice(-50);
+    // The learner has turned to another chat, course or the library page: the chat carries on where it was sent.
+    if (view !== this.#view) return result;
     if (this.threadId !== result.thread || stale) {
       // A new thread's first events can arrive before this reply names it, and were not taken for this chat: read it.
       const fresh = this.threadId !== result.thread;
@@ -645,7 +701,7 @@ class StudioStore {
       if (!(e instanceof ApiError) || e.status !== 404) throw e;
     }
     this.pending = this.pending.filter((p) => p.id !== request.id);
-    this.waiting = this.waiting.filter((p) => p.id !== request.id);
+    void this.loadActivity();
   }
 
   async rename(id: string, name: string) {
@@ -693,8 +749,7 @@ class StudioStore {
       this.activeTurn = null;
       this.outgoing = null;
       this.pending = [];
-      this.working = [];
-      this.waiting = [];
+      this.#activity = { key: null, running: [], waiting: [] };
       // Its turns ended with it, whatever they last said.
       for (const turn of this.turns) if (turn.status === 'inProgress') turn.status = 'interrupted';
       this.error = (params as { restarted?: boolean }).restarted
@@ -710,27 +765,21 @@ class StudioStore {
     }
     if (method === 'studio/request') {
       const request = params as StudioRequest;
-      if (!this.waiting.some((p) => p.id === request.id)) {
-        this.waiting.push(request);
-        this.onNotice?.('waiting', request.params.threadId);
-      }
+      void this.loadActivity();
+      this.onNotice?.('waiting', request.params.threadId);
       if (request.params.threadId === this.threadId && !this.pending.some((p) => p.id === request.id)) this.pending.push(request);
       return;
     }
     if (method === 'studio/resolved') {
       this.pending = this.pending.filter((p) => p.id !== params.id);
-      this.waiting = this.waiting.filter((p) => p.id !== params.id);
+      void this.loadActivity();
       return;
     }
     const thread = params.threadId ?? params.thread?.id;
     // The Studio tab's dot follows every thread of the course, not only the open one.
-    if (method === 'turn/started' && !this.working.includes(thread)) this.working.push(thread);
-    if (method === 'turn/completed') {
-      this.working = this.working.filter((t) => t !== thread);
-      this.waiting = this.waiting.filter((p) => p.params.turnId !== params.turn.id);
-      // A turn the learner stopped needs no telling.
-      if (params.turn.status !== 'interrupted') this.onNotice?.('finished', thread);
-    }
+    if (method === 'turn/started' || method === 'turn/completed') void this.loadActivity();
+    // A turn the learner stopped needs no telling.
+    if (method === 'turn/completed' && params.turn.status !== 'interrupted') this.onNotice?.('finished', thread);
     if (thread !== this.threadId) {
       if (method === 'turn/started' || method === 'turn/completed') void this.refreshThreads();
       return;

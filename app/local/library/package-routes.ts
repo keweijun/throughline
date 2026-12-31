@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { Hono } from 'hono';
+import type { Studio } from '../../core/studio/studio';
 import { OperationError } from '../../core/course/records';
 import { LEVELS, MODES, SUFFIX, exportCourse, importPackage, inspectPackage, suggestedName, summary } from '../packages';
 import { forget, isCourse } from './library';
@@ -22,7 +23,7 @@ import type { LibraryCourses } from './routes';
 
 const TOKEN = /^[0-9a-f]{32}$/;
 
-export function packageRoutes(app: Hono<any>, courses: LibraryCourses) {
+export function packageRoutes(app: Hono<any>, courses: LibraryCourses, studio?: Studio | null) {
   const root = () => {
     if (!courses.root) throw new OperationError('no_library', 'This host was started for a single course');
     return courses.root;
@@ -61,6 +62,7 @@ export function packageRoutes(app: Hono<any>, courses: LibraryCourses) {
     if (!(MODES as readonly unknown[]).includes(body.mode)) return c.json({ detail: 'mode must be continue, fresh or fresh-with-notes' }, 422);
     if (body.name !== undefined && body.name !== null && typeof body.name !== 'string') return c.json({ detail: 'name must be a string' }, 422);
     const result = await importPackage(path, root(), { name: (body.name as string) || null, mode: body.mode as string });
+    studio?.arrived(result.name);
     rmSync(path, { force: true });
     return c.json({ name: result.name, title: result.title });
   });

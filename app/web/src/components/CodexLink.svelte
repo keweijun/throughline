@@ -54,7 +54,9 @@
     if (!inStudio) return void copy();
     event.preventDefault();
     studio.setScope('course');
+    const place = studio.place;
     await studio.load();
+    if (place !== studio.place) return; // the learner went elsewhere while Codex started
     if (studio.available) {
       drafts.set('studio:new', studio.handoff(prompt, origin));
       showStudio({ focus: true });

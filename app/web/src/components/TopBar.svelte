@@ -1,6 +1,7 @@
 <script lang="ts">
   import CourseSwitcher from './CourseSwitcher.svelte';
   import { BookOpen, Menu, RotateCcw, Sparkles } from 'lucide';
+  import { untrack } from 'svelte';
   import Icon from './Icon.svelte';
   import { t } from '../lib/i18n.svelte';
   import { course as app } from '../lib/course.svelte';
@@ -11,14 +12,10 @@
 
   let { local }: { local: boolean } = $props();
   const studying = $derived(live.loaded && !app.libraryOpen);
-  // Whether Codex is already busy in this course's Studio, say in a chat left running before a reload; asking does not
-  // start Codex. Events keep it current from then on.
-  let activityAsked = false;
+  // Whether Codex is already busy in this course's Studio, say in a chat left running before a reload or while another
+  // course was open; asking does not start Codex. Events keep it current from then on.
   $effect(() => {
-    if (studying && !activityAsked && host.offer.studio !== false) {
-      activityAsked = true;
-      void studio.loadActivity();
-    }
+    if (studying && live.key && host.offer.studio !== false) untrack(() => void studio.loadActivity());
   });
 
   const suggested = $derived([...live.rows('memory_entries').values()].some((e) => e.status === 'suggested'));

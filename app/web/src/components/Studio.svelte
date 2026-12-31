@@ -9,6 +9,7 @@
   import { api, ApiError } from '../lib/api';
   import { course as app } from '../lib/course.svelte';
   import { drafts } from '../lib/drafts.svelte';
+  import { live } from '../lib/live.svelte';
   import { untrack } from 'svelte';
   import { progressFor } from '../lib/questionProgress.svelte';
   import { questionId, studio, studioProblem, type AsyncQuestion, type StudioMessage, type StudioScope } from '../lib/studio.svelte';
@@ -147,11 +148,14 @@
     // in the box when Codex cannot.
     if (studio.available !== true) {
       busy = true;
+      const place = studio.place;
       const ready = await studio.load().then(() => studio.available);
       busy = false;
-      if (!ready) return;
+      // Left for another course or the library page meanwhile: the message stays in the box it was written in.
+      if (!ready || place !== studio.place) return;
     }
     const key = draftKey;
+    const from = live.key;
     const text = draft;
     const attached = images;
     const sent = message(text);
@@ -175,11 +179,13 @@
       // Without Windows' sandbox, the choice to make shows in the transcript rather than as an error.
       if (e instanceof ApiError && e.code === 'studio_needs_sandbox') void studio.loadAccess();
       else app.error = studioProblem(e);
-      if (!drafts.get(key)) {
-        drafts.setChips(key, sent.chips ?? []);
-        drafts.set(key, text);
-      }
-      if (!drafts.images(key).length) drafts.setImages(key, attached);
+      drafts.of(from, () => {
+        if (!drafts.get(key)) {
+          drafts.setChips(key, sent.chips ?? []);
+          drafts.set(key, text);
+        }
+        if (!drafts.images(key).length) drafts.setImages(key, attached);
+      });
     }
     busy = false;
     recalled = 0;
@@ -187,11 +193,13 @@
 
   /** Files are copied into the course's `inputs/` folder and named in the message, so Codex registers them there. */
   async function attachFiles(files: File[]) {
+    const place = studio.place;
     for (const file of files) {
+      if (place !== studio.place) return;
       attaching += 1;
       try {
         const saved = await studio.upload(file);
-        if (view) insertChip(view, { kind: 'mention', name: saved.name, path: saved.absolute }, `@${saved.path}`);
+        if (view && place === studio.place) insertChip(view, { kind: 'mention', name: saved.name, path: saved.absolute }, `@${saved.path}`);
       } catch (e) {
         app.error = e instanceof Error ? e.message : String(e);
       }
@@ -199,10 +207,11 @@
     }
   }
 
-  // Courses that appeared in the library since this chat began, offered once Codex has finished with them.
+  // Courses that appeared in the library since this chat began, offered once Codex has finished with them. The host
+  // knows which of them are another chat's, or were imported.
   const made = $derived(
     library && studio.coursesBefore && !studio.running
-      ? (app.library?.courses ?? []).filter((c) => !c.error && c.concepts && !studio.coursesBefore!.includes(c.name))
+      ? (app.library?.courses ?? []).filter((c) => !c.error && c.concepts && !studio.coursesBefore!.includes(c.name) && (!c.makers || c.makers.includes(studio.threadId ?? '')))
       : [],
   );
 
@@ -211,6 +220,7 @@
   async function openMade(name: string) {
     if (moving) return;
     moving = true;
+    const place = studio.place;
     const thread = studio.threadId;
     try {
       if (thread) await api.post(`/api/studio/threads/${encodeURIComponent(thread)}/course`, { name });
@@ -219,12 +229,13 @@
       moving = false;
       return;
     }
+    if (place !== studio.place) return; // the learner went elsewhere; the chat waits in its course
     app.askCourseStudio(name, '', thread);
   }
 
   // Once Codex has finished and the course it made has a route, the chat moves into that course by itself.
   $effect(() => {
-    if (library && active && made.length === 1) void openMade(made[0].name);
+    if (library && active && made.length === 1 && (made[0].makers?.length ?? 1) === 1) void openMade(made[0].name);
   });
 
   async function stop() {

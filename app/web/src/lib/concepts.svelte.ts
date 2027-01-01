@@ -1,7 +1,7 @@
 /**
  * The course's concept graph, for concept links: a lesson links a concept as `[words](concept:<id>)`, and pointing at
  * the link shows the concept's card. Loaded from the course when it opens, and again when a sections' or chapters' row
- * changes, since Codex saves the graph with the route it builds.
+ * changes, since Codex saves the graph with the route it builds, or a lesson step's, since a step teaches concepts.
  */
 import { api, courseApi } from './api';
 import { live } from './live.svelte';
@@ -13,13 +13,15 @@ type Graph = { nodes: ConceptNode[]; edges: ConceptEdge[]; updated_at?: number }
 
 class Concepts {
   graph = $state<Graph | null>(null);
+  /** The concepts lesson steps have taught, which count before their section's lesson is finished. */
+  #inSteps = $state<Set<string>>(new Set());
   #byId = $derived(new Map((this.graph?.nodes ?? []).map((n) => [n.id, n])));
   #loadedFor: string | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     live.onRow((table) => {
-      if (table === 'sections' || table === 'chapters') {
+      if (table === 'sections' || table === 'chapters' || table === 'lesson_steps') {
         clearTimeout(this.#timer);
         this.#timer = setTimeout(() => void this.load(true), 400);
       }
@@ -32,8 +34,10 @@ class Concepts {
     if (!key || (!fresh && this.#loadedFor === key)) return;
     this.#loadedFor = key;
     try {
-      const { graph } = await api.get<{ graph: Graph }>(courseApi('/concept-graph'));
-      if (live.key === key) this.graph = graph.nodes.length ? graph : null;
+      const { graph, taught } = await api.get<{ graph: Graph; taught: string[] }>(courseApi('/concept-graph'));
+      if (live.key !== key) return;
+      this.graph = graph.nodes.length ? graph : null;
+      this.#inSteps = new Set(taught);
     } catch {
       if (live.key === key) this.graph = null;
     }
@@ -43,9 +47,9 @@ class Concepts {
     return this.#byId.get(id);
   }
 
-  /** A concept counts as taught once its section has a completed lesson. */
+  /** A concept counts as taught once a lesson step taught it or its section has a completed lesson. */
   taught(node: ConceptNode) {
-    return course.studied(node.section);
+    return this.#inSteps.has(node.id) || course.studied(node.section);
   }
 
   /** What a concept rests on, what uses it, and what it is easily confused with. */

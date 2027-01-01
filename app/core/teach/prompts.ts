@@ -10,7 +10,7 @@ import * as ops from '../course/operations';
 import * as W from './wording';
 import * as F from './features';
 import { withoutStep } from './reply';
-import { linkable, readGraph } from '../ops/concept-graph';
+import { linkable, readGraph, taughtInSteps } from '../ops/concept-graph';
 
 export const STABLE = ['route', 'chapters', 'learner_profile', 'language', 'context'];
 const WIDGETS = 'widgets';
@@ -304,12 +304,15 @@ function courseChanges(r: Records, turn: Doc): string {
  * course folder (attached images). Chapter builds are lane B's, registered on the teacher as a channel handler. */
 // Concept links: a lesson's teacher is given the concepts it may link, when the course has a concept graph.
 const CONCEPT_LINKS = `This course has a concept graph. "Concepts you may link" below lists ideas of this course, each with its id, name, level (core or supporting), section and whether lessons have taught it (taught). When the learner points at a linked concept, the app shows its definition, where it is taught and what it connects to, so a link is a way back to an idea the learner may want to look up. Link the ideas this step relies on without explaining them again, at the point where it leans on them, as a Markdown link [shown words](concept:<id>), for instance [本征态](concept:eigenstate) or [the Born rule](concept:born-rule). Do not link a concept this step is defining or explaining now. The shown words may be any form that reads well in the sentence. Link each concept at most once in the whole lesson (earlier steps are shown to you; do not link again what they linked), never inside formulas, code or headings, and only ids in the list. Link those that matter to the reasoning, not every passing mention.`;
+const CONCEPTS_TAUGHT = 'The <lesson-step> JSON also carries "concepts": the ids from the list of the concepts this step defined or explained, not those it only mentioned or linked; [] when there are none.';
 
 function conceptLinks(r: Records, turn: Doc): string | null {
   const channel = turn.channel as string;
   if (channel !== 'mainline' && channel !== 'prepared_step') return null;
-  const list = linkable(readGraph({ records: r }), ops.readModel(r), turn.concept_id as string);
-  return list ? CONCEPT_LINKS + '\nConcepts you may link (data): ' + pyDumps(list) : null;
+  const list = linkable(readGraph({ records: r }), ops.readModel(r), turn.concept_id as string, taughtInSteps({ records: r }));
+  if (!list) return null;
+  const inSteps = ((turn.prompt_snapshot as Doc | undefined) ?? {}).lesson_step || stepOf(r, turn.id as string)[0];
+  return CONCEPT_LINKS + (inSteps ? '\n' + CONCEPTS_TAUGHT : '') + '\nConcepts you may link (data): ' + pyDumps(list);
 }
 
 export function buildPrompt(r: Records, turn: Doc, folder = ''): Prompt {

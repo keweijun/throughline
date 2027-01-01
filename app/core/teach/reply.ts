@@ -63,7 +63,7 @@ const STEP_BLOCK = /\s*<lesson-step>[\s\S]*$/;
 /** The same block written as a JSON code block without its tag, which some models do: the last thing in the reply but for
  * other tagged blocks, told from a lesson's own JSON by its list of remaining steps. The page's copy is in
  * web/src/lib/markdown.ts. */
-const STEP_FENCE = /\s*^```(?:json|lesson-step)?[ \t]*\n\s*(\{\s*"(?:title|remaining|check|key_points)"\s*:(?:(?!\n[ \t]*```)[\s\S])*)\n[ \t]*```[ \t]*(?=\s*(?:<[a-z]+-[a-z]+>|$(?![\s\S])))/m;
+const STEP_FENCE = /\s*^```(?:json|lesson-step)?[ \t]*\n\s*(\{\s*"(?:title|remaining|check|key_points|concepts)"\s*:(?:(?!\n[ \t]*```)[\s\S])*)\n[ \t]*```[ \t]*(?=\s*(?:<[a-z]+-[a-z]+>|$(?![\s\S])))/m;
 const stepFence = (text: string) => {
   const match = STEP_FENCE.exec(text);
   return match && /"remaining"\s*:\s*\[/.test(match[1]) ? match : null;

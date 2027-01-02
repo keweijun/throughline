@@ -1159,6 +1159,13 @@ dialog::backdrop {
   contain: inline-size;
 }
 
+/* A plain \\ or \newline in display math outside an environment like gather or aligned renders as an empty
+   block with no extra gap, so tall fractions on consecutive lines can touch. Match the 0.3em gap KaTeX adds
+   between rows in those environments. Explicit spacing such as \\[1em] still wins via KaTeX's inline style. */
+.prose .katex-display > .katex > .katex-html > .katex-newline {
+  margin-top: 0.3em;
+}
+
 /* Callouts: > [!NOTE] and the like (ADR 0013). */
 .prose blockquote.callout {
   --callout: var(--accent);

@@ -6,9 +6,10 @@
 import type { Context, Hono } from 'hono';
 import type { Doc } from '../db/record';
 import type { Course } from '../course/course';
-import { OperationError } from '../course/records';
+import { OperationError, type Records } from '../course/records';
 import type { Teacher } from '../teach/teacher';
 import { executeOn } from '../ops/registry';
+import { readGraph, taughtInSteps } from '../ops/concept-graph';
 
 type Open = { course: Course; teacher: Teacher };
 
@@ -86,7 +87,7 @@ export function learningRoutes<E extends { Variables: { open: Open } }>(app: Hon
   app.get(`${base}/mistakes`, async (c) => c.json(await executeOn(c.get('open').course, { op: 'mistakes.list' })));
   app.get(`${base}/drills`, async (c) => c.json(await executeOn(c.get('open').course, { op: 'drill.list' })));
   app.get(`${base}/sheets`, async (c) => c.json(await executeOn(c.get('open').course, { op: 'sheet.list' })));
-  app.get(`${base}/concept-graph`, async (c) => c.json(await executeOn(c.get('open').course, { op: 'concept_graph.view' })));
+  app.get(`${base}/concept-graph`, (c) => c.json(c.get('open').course.read((records: Records) => ({ graph: readGraph({ records }), taught: [...taughtInSteps({ records })] }))));
   app.post(`${base}/drills`, (c) =>
     act(c, ({ teacher }, body) => {
       const request: Doc = Object.fromEntries(Object.entries(body).filter(([, v]) => v !== null && v !== undefined));

@@ -15,6 +15,7 @@ import { api } from './api';
 import { host } from './host.svelte';
 import { t } from './i18n.svelte';
 import { drafts } from './drafts.svelte';
+import { letGo, placeIs } from './keep-place';
 import { scrollStage, stageHeight, stageOffset, stageScroll } from './stage';
 import { flash, locate, occurrences } from './highlight';
 import type { Ref } from './reader.svelte';
@@ -710,7 +711,9 @@ class Learning {
       if (range) top = stageOffset(range.getBoundingClientRect().top) - stageHeight() / 3;
       else if (options.fallback !== undefined) top = options.fallback;
       else if (lesson) top = stageOffset(lesson.getBoundingClientRect().top) - 24;
+      letGo();
       if (top !== null) scrollStage(Math.max(0, top));
+      if (range) placeIs(range);
       if (range && options.flash) flash(range);
     };
     requestAnimationFrame(() => run());
@@ -727,8 +730,10 @@ class Learning {
       const range = passage
         ? [...exercise.querySelectorAll<HTMLElement>('[data-exercise], [data-check]')].map((block) => occurrences(block, passage)[options.occurrence ?? 0]).find(Boolean)
         : undefined;
+      letGo();
       if (range) scrollStage(Math.max(0, stageOffset(range.getBoundingClientRect().top) - stageHeight() / 3));
       else exercise.scrollIntoView({ block: 'center', behavior: 'instant' });
+      if (range) placeIs(range);
       if (range && options.flash) flash(range);
     };
     requestAnimationFrame(() => run());
@@ -740,8 +745,10 @@ class Learning {
       const area = document.querySelector<HTMLElement>(selector);
       if (!area) return;
       const range = passage ? occurrences(area, passage)[options.occurrence ?? 0] : undefined;
+      letGo();
       if (range) scrollStage(Math.max(0, stageOffset(range.getBoundingClientRect().top) - stageHeight() / 3));
       else area.scrollIntoView({ block: 'center', behavior: 'instant' });
+      if (range) placeIs(range);
       if (range && options.flash) flash(range);
     });
   }

@@ -33,6 +33,7 @@
   import { panelCoversLesson } from './lib/media';
   import { readScreen, saveScreen, scrollToSpot, spotOf, type ScrollSpot, type Screen } from './lib/screen';
   import { drawEverything } from './lib/inview';
+  import { keepPlace, letGo } from './lib/keep-place';
 
   import { host } from './lib/host.svelte';
 
@@ -239,6 +240,7 @@
    * moves the page themselves, the view changes, or a few seconds pass. */
   function settle(node: HTMLElement, target: ScrollSpot) {
     cancelSettle?.();
+    letGo();
     settling = true;
     spot = target;
     drawEverything(true);
@@ -291,6 +293,16 @@
 
   // The route folds when the reading column has no room beside it, and is a drawer on a phone.
   let expanded = $state(false);
+
+  // What changes the reading column's width leaves the learner at the same words. Runs before the page is redrawn, while
+  // the place can still be measured.
+  let widths = '';
+  $effect.pre(() => {
+    const now = [reader.panelShown, reader.panelWidth, app.folded, expanded].join();
+    if (widths && now !== widths && !settling) untrack(keepPlace);
+    widths = now;
+  });
+
   let sidebar = $state<AppSidebar>();
   let stage = $state<HTMLElement>();
   let room = $state(Infinity);

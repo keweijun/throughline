@@ -2,6 +2,10 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
+## 1.5.6
+
+- **The lesson stays where you were reading when the side panel opens or closes.** After **Back to the passage**, closing the panel could leave the page well below the passage. The passage now stays where it is on screen, and the same goes for scrolling by hand, resizing the panel and folding the route.
+
 ## 1.5.5
 
 - **A new course's chat no longer turns up inside another course.** If you opened a course while Codex was still working on a new one, that course's Studio could show the new course's chat, with its questions. Each chat now stays where you began it, and the Studio tab only signals work on the course you have open.

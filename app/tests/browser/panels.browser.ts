@@ -112,3 +112,72 @@ test('the ways out of an open question work while its empty box is being written
   await expect(tools).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+for (const motion of ['no-preference', 'reduce'] as const) {
+  test(`the lesson stays at the same words as the panel opens and closes (motion: ${motion})`, async ({ page, course }) => {
+    // Narrow enough that the panel takes its room from the reading column, whose lines wrap anew.
+    await page.setViewportSize({ width: 1300, height: 900 });
+    await page.emulateMedia({ reducedMotion: motion });
+    const { errors } = await course('long_paragraphs_browser_fixture');
+    await page.getByRole('button', { name: 'Start lesson' }).click();
+    await expect(page.getByRole('button', { name: 'Teach again' })).toBeVisible();
+    const passage = page.locator('.lesson-body p').filter({ hasText: 'Passage 25 begins' });
+    const close = page.locator('#close-aux');
+    const width = () => passage.evaluate((node) => node.clientWidth);
+    /** The passage's distance from the top of the window, once the column has its new width. */
+    const top = async () => {
+      await page.waitForTimeout(800);
+      return (await passage.boundingBox())!.y;
+    };
+    const near = (a: number, b: number, by: number) => expect(Math.abs(a - b), `${a} is near ${b}`).toBeLessThan(by);
+
+    await passage.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.waitForTimeout(300);
+    const box = (await passage.boundingBox())!;
+    await page.mouse.move(box.x + 2, box.y + 14);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 150, box.y + 14, { steps: 10 });
+    await page.mouse.up();
+    await page.getByRole('button', { name: 'Ask about this passage' }).click();
+    await page.getByRole('textbox', { name: 'Side question' }).fill('Why does the phase matter?');
+    await page.locator('#branch-panel').getByRole('button', { name: 'Ask', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => CSS.highlights.get('asked')?.size)).toBe(1);
+    await close.click();
+    const before = await top();
+    const wide = await width();
+
+    // Opened from the passage and closed again, the page is exactly where it was.
+    const openFromPassage = async () => {
+      const at = await page.evaluate(() => {
+        const line = ([...CSS.highlights.get('asked')!][0] as Range).getClientRects()[0];
+        return { x: line.left + 20, y: line.top + line.height / 2 };
+      });
+      await page.mouse.click(at.x, at.y);
+      await expect(close).toBeVisible();
+    };
+    await openFromPassage();
+    near(await top(), before, 60);
+    expect(await width()).toBeLessThan(wide);
+    await close.click();
+    near(await top(), before, 3);
+
+    // Back to the passage moves it to a third of the way down; closing the panel leaves it there.
+    await openFromPassage();
+    await page.locator('#branch-panel').getByRole('button', { name: 'Back to the passage' }).first().click();
+    const returned = await top();
+    await close.click();
+    near(await top(), returned, 3);
+    expect(await width()).toBe(wide);
+
+    // So does scrolling by hand while it is open, as far as rewrapped lines allow.
+    await page.locator('#toggle-questions').click();
+    near(await top(), returned, 3);
+    await page.mouse.move(500, 500);
+    await page.mouse.wheel(0, -150);
+    const scrolled = await top();
+    near(scrolled, returned + 150, 5);
+    await close.click();
+    near(await top(), scrolled, 60);
+    expect(errors).toEqual([]);
+  });
+}

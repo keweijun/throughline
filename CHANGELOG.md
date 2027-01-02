@@ -2,9 +2,13 @@
 
 What changed for learners in each release of Throughline, newest first. Each release is tagged `v<version>` on GitHub, and the `stable` branch points at the latest one. Every pull request that bumps the version adds its entry here (AGENTS.md, Versions); CI publishes the entry as the release's notes.
 
-## 1.5.6
+## 1.5.7
 
 - **The lesson stays where you were reading when the side panel opens or closes.** After **Back to the passage**, closing the panel could leave the page well below the passage. The passage now stays where it is on screen, and the same goes for scrolling by hand, resizing the panel and folding the route.
+
+## 1.5.6
+
+- **An idea taught earlier in the same lesson no longer says "Not taught yet".** Its card waited for the whole section to be finished. It now says **Taught** as soon as the step that explains it is done, and the teacher is told so too. In a lesson you have already begun, this covers the ideas its later steps link to.
 
 ## 1.5.5
 

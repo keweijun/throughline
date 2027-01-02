@@ -11,6 +11,7 @@ import type { Doc } from '../db/record';
 import { OperationError } from '../course/records';
 import type { Plan } from '../course/operations';
 import { pyLen, pyRepr, pyStrip } from '../course/pystr';
+import { stepReply } from '../teach/reply';
 import { recordResult } from './handoffs';
 import { get, isDoc, now, pyStr } from './python';
 import type { OpContext, Operations } from './registry';
@@ -127,10 +128,30 @@ function view(ctx: OpContext): Doc {
   return { graph: readGraph(ctx) };
 }
 
+/** The concepts the lesson steps shown so far have taught, so one counts before its section's lesson is finished: those
+ * each step's reply names (`concepts` in its <lesson-step> block), and those of the lesson's own section that a later
+ * step links, since a step links only what it relies on: replies written before steps named their concepts have none. */
+export function taughtInSteps({ records: r }: Pick<OpContext, 'records'>): Set<string> {
+  const taught = new Set<string>();
+  const { nodes } = readGraph({ records: r });
+  if (!nodes.length) return taught;
+  const sectionOf = new Map(nodes.map((n) => [n.id as string, n.section as string]));
+  const steps = r.db.all<{ position: number; section_id: string; text: string }>(
+    `SELECT s.position, t.section_id, x.text FROM lesson_steps s JOIN turns t ON t.id = s.turn_id JOIN turn_texts x ON x.turn_id = t.id
+     WHERE t.status = 'completed' AND (x.text LIKE '%"concepts"%' OR x.text LIKE '%](concept:%')`,
+  );
+  for (const step of steps) {
+    const named = stepReply(step.text)?.concepts;
+    if (Array.isArray(named)) for (const id of named) if (sectionOf.has(id)) taught.add(id);
+    if (step.position > 0) for (const [, id] of step.text.matchAll(/\]\(concept:([a-z0-9-]+)\)/g)) if (sectionOf.get(id) === step.section_id) taught.add(id);
+  }
+  return taught;
+}
+
 /** What a lesson's teacher may link: the concepts of the section's chapter, the concepts they connect to, and every core
  * concept of an earlier section, each {id, name, level, section, taught}; `taught` means its section comes before this
- * one on the route. Null when the course has no graph. */
-export function linkable(graph: ConceptGraph, plan: Plan, sectionId: string): Doc[] | null {
+ * one on the route or a lesson step taught it (`inSteps`, taughtInSteps). Null when the course has no graph. */
+export function linkable(graph: ConceptGraph, plan: Plan, sectionId: string, inSteps: Set<string> = new Set()): Doc[] | null {
   if (!graph.nodes.length) return null;
   const chapter = plan.chapters.find((c) => (c.concept_ids as string[]).includes(sectionId));
   const sections = new Set<string>((chapter?.concept_ids as string[] | undefined) ?? [sectionId]);
@@ -147,7 +168,7 @@ export function linkable(graph: ConceptGraph, plan: Plan, sectionId: string): Do
   };
   return graph.nodes
     .filter((n) => reached.has(n.id as string) || (n.level === 'core' && before(n)))
-    .map((n) => ({ id: n.id, name: n.name, level: n.level, section: n.section, taught: before(n) }));
+    .map((n) => ({ id: n.id, name: n.name, level: n.level, section: n.section, taught: before(n) || inSteps.has(n.id as string) }));
 }
 
 export const OPERATIONS: Operations = {

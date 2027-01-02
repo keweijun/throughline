@@ -15,9 +15,9 @@ const CITATION = /\[(?:Source|来源)\s+([^\s/\]]+)\s*\/\s*([^\]\s]+)\]/g;
 // Structured blocks a teacher reply ends with; the host reads them and the learner never sees them.
 const DECISION = /<teaching-decision>[\s\S]*$|\s*<lesson-step>[\s\S]*$/;
 // The lesson-step block written as a JSON code block without its tag, as the host reads it (core/teach/reply.ts).
-const STEP_FENCE = /\s*^```(?:json|lesson-step)?[ \t]*\n\s*(\{\s*"(?:title|remaining|check|key_points)"\s*:(?:(?!\n[ \t]*```)[\s\S])*)\n[ \t]*```[ \t]*(?=\s*(?:<[a-z]+-[a-z]+>|$(?![\s\S])))/m;
+const STEP_FENCE = /\s*^```(?:json|lesson-step)?[ \t]*\n\s*(\{\s*"(?:title|remaining|check|key_points|concepts)"\s*:(?:(?!\n[ \t]*```)[\s\S])*)\n[ \t]*```[ \t]*(?=\s*(?:<[a-z]+-[a-z]+>|$(?![\s\S])))/m;
 // The code block a text being written ends in, while it could still become one.
-const STEP_FENCE_OPEN = /\s*^```(?:[a-z-]*|(?:json|lesson-step)?[ \t]*\n\s*(?:\{\s*(?:"[a-z_]*|"(?:title|remaining|check|key_points)"(?:(?!\n[ \t]*```)[\s\S])*)?)?)$(?![\s\S])/m;
+const STEP_FENCE_OPEN = /\s*^```(?:[a-z-]*|(?:json|lesson-step)?[ \t]*\n\s*(?:\{\s*(?:"[a-z_]*|"(?:title|remaining|check|key_points|concepts)"(?:(?!\n[ \t]*```)[\s\S])*)?)?)$(?![\s\S])/m;
 // The teacher's course memory note (ADR 0010), suggested course change, key points (ADR 0024) and a drill's questions
 // and Studio offer (ADR 0025), wherever they are and while they are still streaming.
 const MEMORY = /\s*<(course-memory|course-change|key-points|drill-questions|studio-request)>[\s\S]*?(<\/\1>|$)/g;
